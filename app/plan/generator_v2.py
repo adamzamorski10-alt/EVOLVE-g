@@ -21,6 +21,13 @@ from app.exercises.data import (
     SELECTION_RANK,
 )
 from app.exercises.loader import build_exercise_pool, KNOWN_GROUPS
+from app.plan.progression_engine import get_rep_range_for_goal, EXPLOSIVE_EXERCISE_IDS
+from app.plan.weekly_planner import (
+    build_weekly_volume_plan,
+    remaining_for_session,
+    total_remaining_for_session,
+    record_sets,
+)
 from app.legacy_routes import (
     _MUSCLE_MAP,
     _day_type,
@@ -46,6 +53,146 @@ _SPLIT_DAYS: dict[int, list[str]] = {
 _WEEKDAY_ORDER = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]
 
 # ---------------------------------------------------------------------------
+# Obciążenie partii ciała przez sport (jakościowe, bez mnożników objętości).
+# Klucz: sport_focus (znormalizowany, lowercase). Wartość: mapowanie
+# partii ciała -> poziom obciążenia ("low" | "moderate" | "high").
+# Intensywność sesji sportowej modyfikuje poziom: demanding podnosi o jeden
+# stopień (capped at high), light obniża o jeden stopień (floored at low).
+# Brak mapowania dla danego sportu = brak obciążenia (neutralnie).
+# ---------------------------------------------------------------------------
+_SPORT_BODY_REGION_LOAD: dict[str, dict[str, str]] = {
+    "koszykówka": {
+        "nogi": "high",
+        "barki": "moderate",
+        "klatka": "low",
+        "plecy": "low",
+        "biceps": "low",
+        "triceps": "low",
+        "brzuch": "low",
+    },
+}
+
+
+def _sport_region_load(
+    sport_focus: str,
+    intensity: str | None,
+    region: str,
+) -> str:
+    """Zwraca jakościowy poziom obciążenia danej partii ciała przez sport.
+
+    intensity: "light" | "moderate" | "demanding" | None (unknown).
+    Zwraca "low" | "moderate" | "high". Nieznany sport/partia = "low".
+    """
+    base = _SPORT_BODY_REGION_LOAD.get(sport_focus, {}).get(region, "low")
+    if intensity is None:
+        return base
+    order = {"low": 0, "moderate": 1, "high": 2}
+    idx = order.get(base, 0)
+    if intensity == "demanding":
+        idx = min(idx + 1, 2)
+    elif intensity == "light":
+        idx = max(idx - 1, 0)
+    # moderate nie zmienia bazowego poziomu
+    return ["low", "moderate", "high"][idx]
+
+
+def _day_has_high_lower_body_sport_load(
+    day_name: str,
+    sport_focus: str,
+    sport_days: set[str],
+    sport_intensities: dict[str, str],
+) -> bool:
+    """True gdy dzień ma sport z wysokim obciążeniem nóg."""
+    if day_name not in sport_days:
+        return False
+    intensity = sport_intensities.get(day_name)
+    return _sport_region_load(sport_focus, intensity, "nogi") == "high"
+
+
+def _previous_weekday(day_name: str) -> str | None:
+    """Zwraca poprzedni dzień tygodnia w kalendarzu (z owinięciem: poniedziałek → niedziela)."""
+    try:
+        idx = _WEEKDAY_ORDER.index(day_name)
+    except ValueError:
+        return None
+    return _WEEKDAY_ORDER[idx - 1] if idx > 0 else _WEEKDAY_ORDER[-1]
+
+
+def _cross_day_sport_fatigue_region(
+    day_name: str,
+    sport_focus: str,
+    sport_days: set[str],
+    sport_intensities: dict[str, str],
+    sport_windows: dict[str, dict[str, str]] | None = None,
+) -> str | None:
+    """Zwraca część ciała zmęczoną przez sport z poprzedniego dnia kalendarzowego.
+
+    Zwraca "nogi" gdy poprzedni dzień był dniem sportowym o intensywności "demanding"
+    z wysokim obciążeniem nóg. W przeciwnym razie None (brak zmęczenia lub brak danych).
+    Nieznana intensywność traktowana jako niezmęczająca (konserwatywnie).
+
+    Świadomość przerwy czasowej: gdy dostępne są potwierdzone okna sportowe
+    (sport_windows z godziną końcową), oblicza minimalną przerwę do następnego
+    dnia (koniec sportu → północ, gdyż trening siłowy jest następnego dnia).
+    Jeśli nawet minimalna przerwa jest wystarczająca (>= 8h, nocny odpoczynek),
+    nie stosuje zmęczenia krzyżowego. Gdy nie można ustalić rzeczywistej przerwy,
+    zachowuje konserwatywną regułę sąsiednich dni (zmęczenie stosowane).
+    """
+    prev = _previous_weekday(day_name)
+    if prev is None or prev not in sport_days:
+        return None
+    intensity = sport_intensities.get(prev)
+    if intensity != "demanding":
+        return None
+    if _sport_region_load(sport_focus, intensity, "nogi") == "high":
+        # Time-gap awareness: jeśli znany jest potwierdzony koniec treningu sportowego,
+        # sprawdź, czy nawet najkrótsza możliwa przerwa do treningu siłowego
+        # następnego dnia jest wystarczająca.
+        if sport_windows and prev in sport_windows:
+            sport_win = sport_windows[prev]
+            if isinstance(sport_win, dict):
+                sport_end = sport_win.get("end")
+                end_min = _parse_hhmm(sport_end)
+                if end_min is not None:
+                    min_gap_hours = (24 * 60 - end_min) / 60.0
+                    if min_gap_hours >= _MIN_GAP_HOURS:
+                        # Nawet najwcześniejszy możliwy trening siłowy następnego
+                        # dnia daje wystarczający nocny odpoczynek — bez zmęczenia.
+                        return None
+        # Przerwa nieuznana lub zbyt krótka — reguła konserwatywna sąsiednich dni.
+        return "nogi"
+    return None
+
+
+def _parse_hhmm(value: str | None) -> int | None:
+    """Parsuje 'HH:MM' na minuty od północy, lub None gdy nieprawidłowe."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parts = value.strip().split(":")
+        if len(parts) != 2:
+            return None
+        h = int(parts[0])
+        m = int(parts[1])
+        if 0 <= h <= 23 and 0 <= m <= 59:
+            return h * 60 + m
+        return None
+    except (ValueError, TypeError):
+        return None
+
+
+_MIN_GAP_HOURS = 8.0  # minimalna przerwa (nocny odpoczynek) unikająca zmęczenia krzyżowego
+
+# Ćwiczenia eksplozywne z ISTNIEJĄCEJ puli, nadające się do programowania mocy
+# i eksplozywności (charakter szybki/balistyczny). Nie dodajemy nowych ćwiczeń
+# — korzystamy wyłącznie z tego, co już jest w bazie (respektuje sprzęt i poziom).
+# box_jumps (plyometric, przysiad), kettlebell_swing (wycisk biodrowy),
+# clean_and_press (podrzut+wycisk, tylko poziom advanced).
+EXPLOSIVE_EXERCISE_IDS: frozenset[str] = frozenset(
+    {"box_jumps", "kettlebell_swing", "clean_and_press"}
+)
+
+# ---------------------------------------------------------------------------
 # Cele objętości (serie robocze w tygodniu) dla celu "masa", poziom intermediate.
 # Klucz: primary_muscle (angielski klucz mięśnia). Wartość: (min, max).
 # Początkujący: około 30 procent niższe (zaokrąglone w dół).
@@ -54,11 +201,51 @@ VOLUME_TARGETS_INTERMEDIATE: dict[str, tuple[int, int]] = {
     "chest": (10, 14),
     "back": (12, 16),
     "side_delts": (8, 12),
+    "front_delts": (4, 12),
+    "rear_delts": (4, 10),
     "biceps": (6, 10),
     "triceps": (6, 10),
+    "abs": (4, 8),
     "quads": (10, 14),
     "hamstrings": (8, 12),
     "calves": (6, 10),
+}
+
+# Ranga przypisana ćwiczeniom nieobecnym w SELECTION_RANK. Neutralna (środkowa),
+# nie najgorsza — brak rangi nie może wykluczyć ćwiczenia z doboru, gdy jest
+# jedynym pasującym do wzorca, sprzętu i poziomu.
+_UNRANKED_RANK = 50
+
+# Model objętości: każda śledzona partia ma podłogę (utrzymanie), cel (priorytet)
+# i sufit (twardy limit tygodniowy, którego priorytet nie może przekroczyć).
+CEILING_FACTOR = 1.25  # sufit = target_high * 1.25 (spójne z testem R11)
+SECONDARY_MUSCLE_COEFF = 0.35  # wkład serie pomocniczych do objętości efektywnej
+GOAL_VOLUME_FACTORS: dict[str, float] = {
+    "masa mięśniowa": 1.00,
+    "masa": 1.00,
+    "hipertrofia": 1.00,
+    "siła": 0.80,
+    "strength": 0.80,
+    "redukcja": 0.90,
+    "cut": 0.90,
+    "rekompozycja": 1.00,
+    "recomposition": 1.00,
+}
+
+# Mapowanie kluczy objętości (angielskie) na polskie etykiety priorytetów.
+_VOLUME_KEY_TO_POLISH: dict[str, str] = {
+    "chest": "klatka",
+    "back": "plecy",
+    "side_delts": "barki",
+    "front_delts": "barki",
+    "rear_delts": "barki",
+    "biceps": "biceps",
+    "triceps": "triceps",
+    "abs": "brzuch",
+    "quads": "nogi",
+    "hamstrings": "nogi",
+    "glutes": "pośladki",
+    "calves": "nogi",
 }
 
 _MUSCLE_TO_VOLUME_SUBGROUP: dict[str, str] = {
@@ -70,6 +257,8 @@ _MUSCLE_TO_VOLUME_SUBGROUP: dict[str, str] = {
     "lower_back": "back",
     "traps": "back",
     "side_delts": "side_delts",
+    "front_delts": "front_delts",
+    "rear_delts": "rear_delts",
     "biceps": "biceps",
     "triceps": "triceps",
     "quads": "quads",
@@ -305,24 +494,62 @@ def _equipment_aliases(items: list[str]) -> set[str]:
     return out
 
 
-def _selection_rank_key(ex: Any, priority_scores: dict[str, int] | None = None) -> tuple[int, int, int, str]:
+def _goal_suitability(ex_obj: Any, goal_category: str) -> int:
+    """Zwraca bonus za przydatność ćwiczenia dla danego celu (0-2).
+
+    Większa wartość = lepiej dopasowane do celu. Służy wyłącznie jako
+    remisitant w rankingu slotu — nie przewyższa selection_rank ani
+    priorytetu mięśniowego użytkownika (training_focus_json /
+    improvement_areas_json). Nie wymusza różnych ćwiczeń dla każdego celu;
+    rozstrzyga jedynie remisy między równie dobrze rangowanymi kandydatami.
+    """
+    if goal_category == "strength":
+        # Ćwiczenia złożone lepiej służą budowie siły (ciężkie obciążenie,
+        # wielostawowe wzorce ruchowe). Izolacje są neutralne — są potrzebne
+        # jako uzupełnienie, nie jako baza siły.
+        if ex_obj.type == "compound":
+            return 1
+        return 0
+    if goal_category == "explosiveness":
+        # Ćwiczenia plyometryczne i balistyczne są najbardziej przydatne dla
+        # rozwijania eksplozji / skoczności. Pozostałe złożone są neutralne.
+        tags = getattr(ex_obj, "tags", None) or []
+        if _is_explosive_exercise(ex_obj):
+            return 2
+        if ex_obj.type == "compound":
+            return 1
+        return 0
+    # hypertrophy, reduction, recomposition, other: neutralny dobór ćwiczeń.
+    return 0
+
+
+def _selection_rank_key(
+    ex: Any,
+    priority_scores: dict[str, int] | None = None,
+    goal_category: str = "other",
+) -> tuple[int, int, int, int, str]:
     """Klucz sortowania slotu: selection_rank, ocena priorytetu (wyższa = lepiej),
-    bonus za kompletny opis, potem stabilnie po id.
+    bonus za kompletny opis, dopasowanie do celu, potem stabilnie po id.
 
     Priorytet jest drugim kluczem sortowania — zwiększa szansę wyboru
     ćwiczenia na mięśnie o wyższym priorytecie, ale nie przewyższa
     wyraźnie lepiej rangowanego ćwiczenia (selection_rank jest pierwszym
     kluczem), więc jeden priorytet nie dominuje całego planu.
 
+    goal_category: cel treningowy (strength / explosiveness / hypertrophy /
+    reduction / recomposition / other). Wpływa tylko jako remisitant między
+    ćwiczeniami o tej samej jakości (selection_rank) i priorytecie mięśnia.
+
     priority_scores: mapa grupa mięśniowa (etykieta po polsku) -> wynik 0-10.
     Mięśnie niewymienione przez użytkownika mają wynik 0.
     """
     ex_id = ex.id
-    rank = 999
+    rank = _UNRANKED_RANK
     pattern_ranks = SELECTION_RANK.get(ex.movement_pattern, {})
     if ex_id in pattern_ranks:
         rank = pattern_ranks[ex_id]
     desc_bonus = 0 if ex_id in _described_exercise_ids() else 1
+    goal_suitability = _goal_suitability(ex, goal_category)
 
     priority_score = 0
     if priority_scores:
@@ -338,37 +565,128 @@ def _selection_rank_key(ex: Any, priority_scores: dict[str, int] | None = None) 
                 if sm_score > priority_score:
                     priority_score = sm_score // 2
 
-    return (rank, -priority_score, desc_bonus, ex_id)
+    return (rank, -priority_score, desc_bonus, -goal_suitability, ex_id)
 
 
-def _repeat_penalty(ex: Any, used_names_global: set[str] | None) -> int:
-    """Kara za ponowne użycie ćwiczenia w innym dniu tego samego tygodnia.
+def _cross_session_repeat_penalty(
+    ex: Any,
+    used_names_global: set[str] | None,
+    weekly_pattern_muscle_usage: dict[tuple[str, str], int] | None,
+    current_pattern: str,
+    current_primary_muscle: str,
+) -> int:
+    """Kara za powtórzenie ćwiczenia lub tego samego wzorca+mięśnia między sesjami.
 
-    Zwraca 0 dla ćwiczeń nieuzwanych jeszcze w tym tygodniu oraz 1 dla
-    powtórzeń (tylko allow_repeat_across_sensation może się powtórzyć, więc
-    kara dotyczy właśnie nich). Zachęca do różnorodności między sesjami bez
-    eliminowania powtórzeń całkowicie. Jakość (selection_rank, tier) jest
-    ważniejsza niż ta kara.
+    Zwraca 0 dla nowych ćwiczeń, 1 dla powtórzeń ćwiczeń (allow_repeat
+    może być 1), oraz dodatkową karę za powtórzenie tego samego
+    (wzorzec, primary_muscle) w innym dniu tygodnia.
     """
-    if not used_names_global:
+    penalty = 0
+    if used_names_global:
+        if ex.name_pl in used_names_global:
+            if getattr(ex, "allow_repeat_across_sessions", False):
+                penalty += 1
+            else:
+                penalty += 3  # mocniejsza kara za powtórzenie ćwiczenia bez allow_repeat
+    if weekly_pattern_muscle_usage:
+        key = (current_pattern, current_primary_muscle)
+        count = weekly_pattern_muscle_usage.get(key, 0)
+        if count > 0:
+            penalty += 2 * count  # wzrastająca kara za każde kolejne powtórzenie wzorca+mięśnia
+    return penalty
+
+
+def _volume_need_penalty(
+    ex: Any,
+    volume_sets: dict[str, int] | None,
+    secondary_volume: dict[str, float] | None,
+    allocated_by_muscle: dict[str, int] | None,
+    ceiling_by_muscle: dict[str, int] | None,
+    weekly_remaining: dict[str, int] | None = None,
+) -> int:
+    """Kara/bonus zależny od pozostałej objętości do przydziału dla primary mięśnia.
+
+    Ujemna wartość = mięsień potrzebuje więcej objętości (preferuj ćwiczenie).
+    Dodatnia wartość = mięsień przy lub powyżej sufitu (unikaj ćwiczenia).
+
+    Uwzględnia również pozostały tygodniowy budżet podgrupy (weekly_remaining):
+    partie, którym jeszcze brakuje większości zaplanowanej objętości, są
+    preferowane; partie wyczerpane są unikane. Dzięki temu wybór ćwiczenia
+    bierze pod uwagę cały tydzień, nie tylko bieżący slot.
+    """
+    if not volume_sets or not allocated_by_muscle or not ceiling_by_muscle:
         return 0
-    if ex.name_pl not in used_names_global:
+    pm = ex.primary_muscles[0] if ex.primary_muscles else ""
+    sg = _volume_subgroup(ex.primary_muscles)
+    if not sg or sg not in allocated_by_muscle:
         return 0
-    if getattr(ex, "allow_repeat_across_sessions", False):
-        return 1
-    return 0
+    primary = volume_sets.get(sg, 0)
+    secondary = secondary_volume.get(sg, 0.0) if secondary_volume else 0.0
+    effective = primary + secondary
+    allocated = allocated_by_muscle[sg]
+    ceiling = ceiling_by_muscle.get(sg, allocated)
+    if effective >= ceiling:
+        return 5  # przy sufitu — unikaj
+    if effective < allocated:
+        base = -2  # poniżej przydziału — preferuj
+    else:
+        base = 0  # w zakresie — neutralnie
+    # Korekta ze względu na pozostały tygodniowy budżet podgrupy.
+    if weekly_remaining:
+        wr = int(weekly_remaining.get(sg, 0))
+        if allocated > 0:
+            frac = wr / allocated
+            if wr <= 0:
+                weekly_bonus = 3  # tygodniowy budżet wyczerpany — unikaj
+            elif frac > 0.6:
+                weekly_bonus = -3  # nadal potrzebuje większości objętości — silnie preferuj
+            elif frac > 0.2:
+                weekly_bonus = -1  # umiarkowane pozostałe zapotrzebowanie — delikatnie preferuj
+            else:
+                weekly_bonus = 0
+        else:
+            weekly_bonus = 0
+    else:
+        weekly_bonus = 0
+    return base + weekly_bonus
 
 
 def _slot_rank_key(
     ex: Any,
     priority_scores: dict[str, int] | None,
     used_names_global: set[str] | None,
-) -> tuple[int, int, int, int, str]:
-    """Klucz sortowania kandydatów w slocie: selection_rank, ocena priorytetu,
-    bonus opisu, kara za powtórzenie między sesjami, id."""
-    base = _selection_rank_key(ex, priority_scores)
-    penalty = _repeat_penalty(ex, used_names_global)
-    return (base[0], base[1], base[2], penalty, base[3])
+    weekly_pattern_muscle_usage: dict[tuple[str, str], int] | None = None,
+    current_pattern: str | None = None,
+    current_primary_muscle: str | None = None,
+    volume_sets: dict[str, int] | None = None,
+    secondary_volume: dict[str, float] | None = None,
+    allocated_by_muscle: dict[str, int] | None = None,
+    ceiling_by_muscle: dict[str, int] | None = None,
+    weekly_remaining: dict[str, int] | None = None,
+    goal_category: str = "other",
+) -> tuple[int, int, int, int, int, int, int, str]:
+    """Klucz sortowania kandydatów w slocie:
+    selection_rank, ocena priorytetu, bonus opisu, dopasowanie do celu,
+    potrzeba objętości, kara powtórzenia ćwiczenia, kara powtórzenia wzorca+mięśnia, id.
+
+    selection_rank jest pierwszym kluczem (jakość ćwiczenia dominuje).
+    Potem priorytet mięśnia, potem bonus opisu, potem dopasowanie do celu
+    (tylko remisitant), potem potrzeba objętości (mięśnie poniżej celu
+    są preferowane, przy suficie unikane), potem kary za powtórzenia
+    między sesjami.
+    """
+    base = _selection_rank_key(ex, priority_scores, goal_category)
+    vol_penalty = _volume_need_penalty(
+        ex, volume_sets, secondary_volume, allocated_by_muscle, ceiling_by_muscle,
+        weekly_remaining,
+    )
+    repeat_pen = _cross_session_repeat_penalty(
+        ex, used_names_global, weekly_pattern_muscle_usage,
+        current_pattern or "", current_primary_muscle or "",
+    )
+    return (
+        base[0], base[1], base[2], base[3], vol_penalty, repeat_pen, base[4]
+    )
 
 
 def _available_weekdays(configured_availability: list[str] | None) -> list[str]:
@@ -486,7 +804,6 @@ SLOT_TEMPLATES: dict[str, list[dict[str, Any]]] = {
         {"pattern": "isolation", "group": "klatka", "kind": "isolation", "prefer_ids": ["cable_crossover", "pec_deck"], "sets": 3},
         {"pattern": "isolation", "group": "barki", "kind": "isolation", "prefer_ids": ["lateral_raise"], "sets": 4},
         {"pattern": "isolation", "group": "triceps", "kind": "isolation", "sets": 3},
-        {"pattern": "isolation", "group": "triceps", "kind": "isolation", "sets": 3},
     ],
     "pull": [
         {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound"},
@@ -587,9 +904,128 @@ def _volume_subgroup(primary_muscles: list[str]) -> str | None:
     return _MUSCLE_TO_VOLUME_SUBGROUP.get(primary_muscles[0])
 
 
+def _goal_volume_factor(goal: str | None) -> float:
+    """Zwróć mnożnik objętości dla celu treningowego (1.00 = domyślnie/hiperetrofia)."""
+    if not goal:
+        return 1.0
+    g = str(goal).strip().casefold()
+    if any(k in g for k in ("siła", "sila", "strength", "dynamika", "skoczność", "skocznosc", "eksplozywność", "eksplozywnosc")):
+        return 0.80
+    if any(k in g for k in ("redukcja", "cut", "spalanie", "odchudzanie")):
+        return 0.90
+    if any(k in g for k in ("rekompozycj", "recomposition")):
+        return 1.00
+    if any(k in g for k in ("masa", "hipertrof", "hypertrophy", "mięśni", "miesni", "budowa")):
+        return 1.00
+    return 1.0
+
+def _goal_category(goal: str | None) -> str:
+    """Klasyfikuj cel treningowy: 'strength', 'explosiveness', 'hypertrophy', 'reduction', 'other'.
+
+    Używa tych samych słów kluczowych co progression_engine.get_rep_range_for_goal,
+    aby zachować spójność kontraktu wejściowego. Nie wprowadza nowych pól profilu.
+    """
+    if not goal:
+        return "other"
+    g = str(goal).strip().casefold()
+    if any(k in g for k in ("siła", "sila", "strength", "dynamika", "skoczność", "skocznosc", "eksplozywność", "eksplozywnosc", "wybuchowość", "wybuchowosc")):
+        if any(k in g for k in ("skoczność", "skocznosc", "eksplozywność", "eksplozywnosc", "dynamika", "wybuchowość", "wybuchowosc")):
+            return "explosiveness"
+        return "strength"
+    if any(k in g for k in ("masa", "hipertrof", "hypertrophy", "mięśni", "miesni", "budowa")):
+        return "hypertrophy"
+    if any(k in g for k in ("redukcja", "cut", "spalanie", "odchudzanie")):
+        return "reduction"
+    if any(k in g for k in ("rekompozycj", "recomposition")):
+        return "other"
+    return "other"
+
+
+def _should_include_plyometrics(goal_category: str) -> bool:
+    """Czy uwzględniać ćwiczenia plyometryczne (tags: plyometric) w doborze.
+
+    Tylko dla celu eksplozywności — dla pozostałych celów są pomijane,
+    aby nie wprowadzać nieodpowiednich ćwiczeń balistycznych.
+    """
+    return goal_category == "explosiveness"
+
+
+def _goal_reps_string(goal_category: str, ex_obj: Any) -> str:
+    """Zwróć zakres powtórzeń dla celu i typu ćwiczenia jako napis (np. '3-6').
+
+    Używa istniejącego kontraktu z progression_engine.get_rep_range_for_goal.
+    Dla celów innych niż siła/eksplozywność/hipertrofia/redukcja zwraca oryginalny reps_range
+    z metadanych ćwiczenia (zachowanie domyślne).
+    """
+    if goal_category in ("strength", "explosiveness"):
+        rmin, rmax = get_rep_range_for_goal("siła", ex_obj.type)
+    elif goal_category == "hypertrophy":
+        rmin, rmax = get_rep_range_for_goal("masa mięśniowa", ex_obj.type)
+    elif goal_category == "reduction":
+        rmin, rmax = get_rep_range_for_goal("redukcja", ex_obj.type)
+    else:
+        return str(getattr(ex_obj, "reps_range", "") or "")
+    return f"{rmin}-{rmax}"
+
+
+def _priority_weight_for_muscle(volume_key: str, priority_scores: dict[str, int]) -> float:
+    """Przelicz priorytet użytkownika (0-10) na wagę 0.0-1.0 dla klucza objętości.
+
+    Waga 0.0 = tylko utrzymanie (podłoga), 1.0 = pełny cel (górny zakres).
+    """
+    polish = _VOLUME_KEY_TO_POLISH.get(volume_key, "")
+    score = priority_scores.get(polish, 0)
+    return max(0.0, min(1.0, score / 10.0))
+
+
+def _compute_allocated_volumes(
+    volume_targets: dict[str, tuple[int, int]],
+    priority_scores: dict[str, int],
+    goal_factor: float,
+) -> dict[str, dict]:
+    """Oblicz przydzieloną objętość tygodniową per partia.
+
+    Zwraca dict: volume_key -> {"floor", "target", "allocated", "ceiling", "weight"}.
+
+    Zasady:
+      - allocated = floor + waga * (target - floor), zaokrąglone.
+      - nigdy nie poniżej podłogi (utrzymanie dla niewymienionych mięśni).
+      - nigdy powyżej sufitu (target_high * CEILING_FACTOR) — priorytet nie omija limitu.
+      - mnożnik celu skaluje w obrębie [podłoga, sufit].
+    """
+    result: dict[str, dict] = {}
+    for muscle, (low, high) in volume_targets.items():
+        weight = _priority_weight_for_muscle(muscle, priority_scores)
+        allocated = low + int(round(weight * (high - low)))
+        ceiling = max(low, int(high * CEILING_FACTOR))
+        allocated = max(low, min(ceiling, allocated))
+        # Mnożnik celu — skaluje w obrębie dozwolonego zakresu.
+        goal_adjusted = max(low, min(ceiling, int(round(allocated * goal_factor))))
+        result[muscle] = {
+            "floor": low,
+            "target": high,
+            "allocated": goal_adjusted,
+            "ceiling": ceiling,
+            "weight": weight,
+        }
+    return result
+
+
+
+
 def _is_bodyweight(ex: dict[str, Any]) -> bool:
     ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
     return ex_obj is not None and set(ex_obj.equipment or []) <= {"bodyweight"}
+
+
+def _is_explosive_exercise(ex_obj: Any) -> bool:
+    """True gdy ćwiczenie z istniejącej puli nadaje się do pracy eksplozywnej.
+
+    Klasyfikacja opiera się na metadanych (tag "plyometric"), a nie na ręcznie
+    prowadzonej liście ID — baza ćwiczeń jest źródłem prawdy. Respektuje poziom
+    (_level_allowed) oraz sprzęt (_exercise_allowed).
+    """
+    return ex_obj is not None and "plyometric" in (getattr(ex_obj, "tags", None) or [])
 
 
 def _filter_candidates_for_pattern(
@@ -609,9 +1045,10 @@ def _filter_candidates_for_pattern(
     session_isolation_ids: set[str] | None,
     volume_sets: dict[str, int] | None,
     slot_sets: int | None,
+    goal_category: str = "other",
+    is_minor: bool = False,
 ) -> list[dict[str, Any]]:
     out = []
-    exclude_names = exclude_names or set()
     for ex in raw_list:
         ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
         if ex_obj is None:
@@ -627,7 +1064,14 @@ def _filter_candidates_for_pattern(
                 continue
         if not _exercise_allowed(ex["name"], equipment, avoid_exercises):
             continue
-        if ex_obj.type == "cardio" or "plyometric" in (getattr(ex_obj, "tags", None) or []):
+        if ex_obj.type == "cardio" or (
+            "plyometric" in (getattr(ex_obj, "tags", None) or [])
+            and not _should_include_plyometrics(goal_category)
+        ):
+            continue
+        if is_minor and _is_explosive_exercise(ex_obj):
+            # Nie przepisuj ćwiczeń plyometrycznych/balistycznych użytkownikom
+            # niepełnoletnim — wymagają zaawansowanej techniki i nadzoru.
             continue
         if not _level_allowed(ex_obj.level, training_level):
             continue
@@ -678,6 +1122,87 @@ def _filter_candidates_for_pattern(
     return out
 
 
+def _find_alternative_for_group(
+    group: str,
+    pool: dict[str, list[dict[str, Any]]],
+    equipment: set[str],
+    avoid_exercises: list[str],
+    training_level: str | None,
+    used_names_session: set[str],
+    used_patterns_in_session: dict[str, int],
+    used_primary_muscles_in_session: dict[str, int],
+    used_families_in_session: set[str],
+    exclude_names: set[str] | None,
+    has_equipment_preset: bool,
+    session_isolation_ids: set[str] | None,
+    slot_pattern: str | None = None,
+    used_names_global: set[str] | None = None,
+    slot_kind: str | None = None,
+) -> dict[str, Any] | None:
+    """Znajdź alternatywne ćwiczenie dla tej samej grupy mięśniowej z pool,
+    pomijając ćwiczenia już użyte w tej sesji i w used_names_global.
+
+    Używane jako fallback gdy _fill_slot zwraca None na powtarzanym
+    szablonie (full_body_3) — szuka innego ćwiczenia dla tej samej partii
+    zamiast po prostu pominąć slot.
+    """
+    exclude_names = exclude_names or set()
+    for ex in pool.get(group, []):
+        ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+        if ex_obj is None:
+            continue
+        if ex["name"] in used_names_session or ex["name"] in exclude_names:
+            continue
+        # Dla powtarzanych szablonów nie blokuj po used_names_global —
+        # szukamy innego ćwiczenia dla tej samej partii, nie powtórzenia
+        # tego samego.
+        if used_names_global and ex["name"] in used_names_global:
+            continue
+        # R9: nie łącz pompek klasycznych z kolanymi w jednym tygodniu
+        if used_names_global:
+            if ex_obj.id == "pushups_knee" and any(
+                get_exercise(n) and get_exercise(n).id == "pushups_classic"
+                for n in used_names_global
+            ):
+                continue
+            if ex_obj.id == "pushups_classic" and any(
+                get_exercise(n) and get_exercise(n).id == "pushups_knee"
+                for n in used_names_global
+            ):
+                continue
+        if slot_pattern and ex_obj.movement_pattern != slot_pattern:
+            continue
+        if not _exercise_allowed(ex["name"], equipment, avoid_exercises):
+            continue
+        if ex_obj.type == "cardio" or (
+            "plyometric" in (getattr(ex_obj, "tags", None) or [])
+            and not _should_include_plyometrics("other")
+        ):
+            continue
+        if not _level_allowed(ex_obj.level, training_level):
+            continue
+        if slot_kind == "isolation" and ex_obj.type != "isolation":
+            continue
+        if slot_kind == "compound" and ex_obj.type != "compound":
+            continue
+        if ex_obj.id == "front_raise":
+            shoulder_isos = {"lateral_raise", "rear_delt_fly", "face_pull"}
+            if session_isolation_ids and (session_isolation_ids & shoulder_isos):
+                continue
+        if ex_obj.type != "isolation":
+            if used_patterns_in_session.get(ex_obj.movement_pattern, 0) >= 2:
+                continue
+        pm = ex_obj.primary_muscles[0] if ex_obj.primary_muscles else ""
+        pm_limit = 3 if (slot_kind == "isolation" or ex_obj.type == "isolation") else 2
+        if used_primary_muscles_in_session.get(pm, 0) >= pm_limit:
+            continue
+        fam = getattr(ex_obj, "family", None)
+        if fam and fam in used_families_in_session:
+            continue
+        return ex
+    return None
+
+
 def _fill_slot(
     slot: dict[str, Any],
     pool: dict[str, list[dict[str, Any]]],
@@ -693,9 +1218,16 @@ def _fill_slot(
     session_isolation_ids: set[str] | None = None,
     session_focus: str | None = None,
     used_names_global: set[str] | None = None,
+    weekly_pattern_muscle_usage: dict[tuple[str, str], int] | None = None,
     volume_sets: dict[str, int] | None = None,
+    secondary_volume: dict[str, float] | None = None,
+    allocated_by_muscle: dict[str, int] | None = None,
+    ceiling_by_muscle: dict[str, int] | None = None,
+    weekly_remaining: dict[str, int] | None = None,
     priority_scores: dict[str, int] | None = None,
+    goal_category: str = "other",
     is_repeat_template: bool = False,
+    is_minor: bool = False,
 ) -> dict[str, Any] | None:
     prefer_ids = slot.get("prefer_ids") or []
     pattern = slot["pattern"]
@@ -712,7 +1244,11 @@ def _fill_slot(
         used_names, used_patterns_in_session, used_primary_muscles_in_session,
         used_families_in_session, exclude_names, blocked_in_session,
         used_names_global, session_isolation_ids, volume_sets, slot.get("sets"),
+        goal_category,
+        is_minor=is_minor,
     )
+
+    # R28: przy sprzęcie obciążeniowym nie podawaj bodyweight w squat/hinge,
 
     # R28: przy sprzęcie obciążeniowym nie podawaj bodyweight w squat/hinge,
     # jeśli w grupie zostały tylko ćwiczenia własnym ciałem - poszukaj w innych grupach.
@@ -735,6 +1271,8 @@ def _fill_slot(
             used_names, used_patterns_in_session, used_primary_muscles_in_session,
             used_families_in_session, exclude_names, blocked_in_session,
             used_names_global, session_isolation_ids, volume_sets, slot.get("sets"),
+            goal_category,
+            is_minor=is_minor,
         )
 
     if not candidates and fallback_pattern:
@@ -743,6 +1281,8 @@ def _fill_slot(
             used_names, used_patterns_in_session, used_primary_muscles_in_session,
             used_families_in_session, exclude_names, blocked_in_session,
             used_names_global, session_isolation_ids, volume_sets, slot.get("sets"),
+            goal_category,
+            is_minor=is_minor,
         )
         if not candidates:
             other_pool = []
@@ -754,6 +1294,7 @@ def _fill_slot(
                 used_names, used_patterns_in_session, used_primary_muscles_in_session,
                 used_families_in_session, exclude_names, blocked_in_session,
                 used_names_global, session_isolation_ids, volume_sets, slot.get("sets"),
+                goal_category,
             )
 
     # R24: Masa własna bez sprzętu ciągnącego
@@ -812,11 +1353,38 @@ def _fill_slot(
 
     candidates.sort(
         key=lambda ex: _slot_rank_key(
-            get_exercise(ex.get("exercise_id", ex["name"])),
+            (ex_obj := get_exercise(ex.get("exercise_id", ex["name"]))),
             priority_scores,
             used_names_global,
+            weekly_pattern_muscle_usage,
+            pattern,
+            ex_obj.primary_muscles[0] if ex_obj and ex_obj.primary_muscles else "",
+            volume_sets,
+            secondary_volume,
+            allocated_by_muscle,
+            ceiling_by_muscle,
+            weekly_remaining,
+            goal_category,
         )
     )
+    if goal_category == "explosiveness" and candidates:
+        # Aktywnie priorytetyzuj istniejące ćwiczenia eksplozywne (box jumps,
+        # kettlebell swing, clean and press) przed pozostałymi kandydatami.
+        # Ćwiczenie trafia do slota tylko gdy dopuszcza je sprzęt i poziom
+        # (_exercise_allowed, _level_allowed w _filter_candidates_for_pattern).
+        # Wewnątrz grupy zachowuje się porządek jakościowy ustalony powyżej.
+        ranked_objs = {
+            ex["name"]: get_exercise(ex.get("exercise_id", ex["name"]))
+            for ex in candidates
+        }
+        explosive_names = {
+            name for name, obj in ranked_objs.items()
+            if obj is not None and _is_explosive_exercise(obj)
+        }
+        candidates = (
+            [ex for ex in candidates if ex["name"] in explosive_names]
+            + [ex for ex in candidates if ex["name"] not in explosive_names]
+        )
     return candidates[0]
 
 
@@ -961,21 +1529,21 @@ def _try_add_isolation(
             fam = getattr(ex, "family", None)
             if fam and fam in fam_set:
                 continue
-            exercises.append({
-                "exercise_id": ex.id,
-                "name": ex.name_pl,
-                "sets": _parse_sets(ex.sets_range, False),
-                "reps": ex.reps_range,
-                "how_to": "",
-                "alternatives": [],
-            })
-            sets_val = _parse_sets(ex.sets_range, False)
-            volume_sets[muscle] += sets_val
-            used_names_global.add(ex.name_pl)
-            group = _summary_group(ex.primary_muscles) if ex.primary_muscles else ""
-            if group in weekly_sets:
-                weekly_sets[group] += sets_val
-            return  # Only one exercise per muscle group
+                exercises.append({
+                    "exercise_id": ex.id,
+                    "name": ex.name_pl,
+                    "sets": _parse_sets(ex.sets_range, False),
+                    "reps": _goal_reps_string(goal_category, ex),
+                    "how_to": "",
+                    "alternatives": [],
+                    **({"effort": "submaximal"} if is_minor else {}),
+                })
+                used_names_global.add(ex.name_pl)
+                sets_val = _parse_sets(ex.sets_range, False)
+                group = _summary_group(ex.primary_muscles) if ex.primary_muscles else ""
+                if group in weekly_sets:
+                    weekly_sets[group] += sets_val
+                return  # Only one exercise per muscle group
 
 
 def _ensure_bodyweight_minimums(
@@ -989,6 +1557,7 @@ def _ensure_bodyweight_minimums(
     volume_sets: dict[str, int],
     weekly_sets: dict[str, int],
     diagnostics: list[str],
+    goal_category: str = "other",
 ) -> None:
     """Dla użytkowników masy własnej gwarantuje w tygodniu co najmniej jedno
     ćwiczenie na plecy (superman, prone_ytw_raises, reverse_snow_angel),
@@ -1043,9 +1612,9 @@ def _ensure_bodyweight_minimums(
     for day in days:
         if day["day_type"] == "rest":
             continue
-        exercises = day["workout"]["exercises"]
-        if len(exercises) >= 5:
-            continue
+            exercises = day["workout"]["exercises"]
+            if len(exercises) >= 6:
+                continue
         # Śledź grupy i rodziny w tej sesji.
         pm_count: dict[str, int] = {}
         fam_set: set[str] = set()
@@ -1101,15 +1670,16 @@ def _ensure_bodyweight_minimums(
             fam = getattr(ex, "family", None)
             if fam and fam in fam_set:
                 continue
-            exercises.append({
-                "exercise_id": ex.id,
-                "name": ex.name_pl,
-                "sets": _parse_sets(ex.sets_range, False),
-                "reps": ex.reps_range,
-                "how_to": "",
-                "alternatives": [],
-            })
-            used_names_global.add(ex.name_pl)
+                exercises.append({
+                    "exercise_id": ex.id,
+                    "name": ex.name_pl,
+                    "sets": _parse_sets(ex.sets_range, False),
+                    "reps": _goal_reps_string(goal_category, ex),
+                    "how_to": "",
+                    "alternatives": [],
+                    **({"effort": "submaximal"} if is_minor else {}),
+                })
+                used_names_global.add(ex.name_pl)
             names_in_session.add(ex.id)
             pm = ex.primary_muscles[0] if ex.primary_muscles else ""
             pm_count[pm] = pm_count.get(pm, 0) + 1
@@ -1159,13 +1729,12 @@ def _ensure_bodyweight_minimums(
                     "exercise_id": ex.id,
                     "name": ex.name_pl,
                     "sets": _parse_sets(ex.sets_range, False),
-                    "reps": ex.reps_range,
+                    "reps": _goal_reps_string(goal_category, ex),
                     "how_to": "",
                     "alternatives": [],
+                    **({"effort": "submaximal"} if is_minor else {}),
                 })
                 used_names_global.add(ex.name_pl)
-                pm = ex.primary_muscles[0] if ex.primary_muscles else ""
-                subgroup = _volume_subgroup(ex.primary_muscles)
                 sets_val = _parse_sets(ex.sets_range, False)
                 if subgroup and subgroup in volume_sets:
                     volume_sets[subgroup] += sets_val
@@ -1185,6 +1754,8 @@ def _ensure_beginner_full_body_rules(
     has_equipment_preset: bool,
     volume_sets: dict[str, int],
     weekly_sets: dict[str, int],
+    is_minor: bool = False,
+    goal_category: str = "other",
 ) -> None:
     """Początkujący full body: co najmniej jedno vertical_push w tygodniu,
     nie więcej niż dwa wyciskania poziome w tygodniu, rotacja wzorców zamiast
@@ -1249,8 +1820,9 @@ def _ensure_beginner_full_body_rules(
                 exercises.append({
                     "exercise_id": ex.id,
                     "name": ex.name_pl,
+                    "effort": "submaximal",
                     "sets": _parse_sets(ex.sets_range, False),
-                    "reps": ex.reps_range,
+                    "reps": _goal_reps_string(goal_category, ex),
                     "how_to": "",
                     "alternatives": [],
                 })
@@ -1266,10 +1838,215 @@ def _ensure_beginner_full_body_rules(
         # Po uzupełnieniu ciągnięcia, nie dokładaj już wyciskania.
         return
 
+    # Upewnij się, że w tygodniu jest choć jedna izolacja na triceps (jeśli sesja ma miejsce).
+    week_has_triceps = False
+    for day in days:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj and _volume_subgroup(ex_obj.primary_muscles) == "triceps":
+                week_has_triceps = True
+                break
+        if week_has_triceps:
+            break
+
+    if not week_has_triceps:
+        for day in days:
+            if day["day_type"] == "rest":
+                continue
+            exercises = day["workout"]["exercises"]
+            if len(exercises) >= 6:
+                continue
+            pm_count: dict[str, int] = {}
+            for e in exercises:
+                eo = get_exercise(e.get("exercise_id", e["name"]))
+                if eo is None:
+                    continue
+                p = eo.primary_muscles[0] if eo.primary_muscles else ""
+                pm_count[p] = pm_count.get(p, 0) + 1
+            if pm_count.get("triceps", 0) >= 1:
+                continue
+            for ex_id in ("triceps_pushdown", "band_pushdown", "dumbbell_overhead_extension"):
+                ex = get_exercise(ex_id)
+                if ex is None:
+                    continue
+                if not _exercise_allowed(ex.name_pl, equipment, avoid_exercises):
+                    continue
+                if not _level_allowed(ex.level, training_level):
+                    continue
+                if ex.name_pl in used_names_global:
+                    continue
+                exercises.append({
+                    "exercise_id": ex.id,
+                    "name": ex.name_pl,
+                    "effort": "submaximal",
+                    "sets": _parse_sets(ex.sets_range, False),
+                    "reps": _goal_reps_string(goal_category, ex),
+                    "how_to": "",
+                    "alternatives": [],
+                })
+                used_names_global.add(ex.name_pl)
+                sets_val = _parse_sets(ex.sets_range, False)
+                subgroup = _volume_subgroup(ex.primary_muscles)
+                if subgroup and subgroup in volume_sets:
+                    volume_sets[subgroup] += sets_val
+                tg = _summary_group(ex.primary_muscles)
+                if tg in weekly_sets:
+                    weekly_sets[tg] += sets_val
+                break
+
     # Nie dokładaj wyciskania na już obciążony popychający tydzień
     # (maksymalnie dwa wyciskania tygodniowo dla początkującego).
     if week_push_count >= 2:
         return
+
+
+def _ensure_high_priority_coverage(
+    days: list[dict],
+    pool: dict[str, list[dict[str, Any]]],
+    equipment: set[str],
+    avoid_exercises: list[str],
+    training_level: str | None,
+    priority_scores: dict[str, int],
+    volume_targets: dict[str, tuple[int, int]],
+    ceiling_by_muscle: dict[str, int],
+    used_names_global: set[str],
+    session_duration_minutes: int | None,
+    exercise_limit: int,
+    volume_sets: dict[str, int],
+    secondary_volume: dict[str, float],
+    weekly_sets: dict[str, int],
+    is_minor: bool,
+    goal_category: str = "other",
+) -> None:
+    """Dodaje izolację dla wysokopriorytetowych mięśni bez bezpośredniej pracy,
+    gdy w sesji jest czas i miejsce. Nie narusza sufitu objętości, limitu
+    ćwiczeń na sesję ani limitu czasu.
+
+    Rozróżnia pracę bezpośrednią (primary) od pomocniczej (secondary) — samo
+    poboczne zaangażowanie mięśnia w ćwiczeniu złożonym nie liczy się jako
+    bezpośrednia praca dla tej partii.
+
+    Twardy sufit liczby ćwiczeń na sesję to exercise_limit (bez +1): priorytet
+    nie może popchnąć sesji ponad dozwolony limit ćwiczeń.
+    """
+    tl = (training_level or "").strip().casefold()
+    is_beginner = tl in {"początkujący", "beginner"}
+
+    polish_to_volume_key = {v: k for k, v in _VOLUME_KEY_TO_POLISH.items()}
+    volume_key_to_polish = {k: v for k, v in _VOLUME_KEY_TO_POLISH.items()}
+
+    day_info: dict[str, dict] = {}
+    for day in days:
+        if day["day_type"] == "rest":
+            continue
+        dn = day["day"]
+        day_info[dn] = {
+            "count": len(day["workout"]["exercises"]),
+            "minutes": day["workout"].get("estimated_minutes", 0),
+        }
+
+    priority_muscles = sorted(
+        [(polish, score) for polish, score in priority_scores.items() if score >= 7],
+        key=lambda x: -x[1],
+    )
+
+    for polish, score in priority_muscles:
+        volume_key = polish_to_volume_key.get(polish)
+        if volume_key is None or volume_key not in volume_targets:
+            continue
+        # Bez bezpośredniej pracy (primary) — dopiero wtedy dokładamy izolację.
+        if volume_sets.get(volume_key, 0) > 0:
+            continue
+        ceiling = ceiling_by_muscle.get(volume_key, 0)
+        if ceiling <= 0:
+            continue
+
+        polish_group = volume_key_to_polish.get(volume_key, polish)
+        candidates = []
+        for ex in pool.get(polish_group, []):
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or ex_obj.type != "isolation":
+                continue
+            if ex["name"] in used_names_global:
+                continue
+            if not _exercise_allowed(ex["name"], equipment, avoid_exercises):
+                continue
+            if not _level_allowed(ex_obj.level, training_level):
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg != volume_key:
+                continue
+            candidates.append(ex)
+
+        if not candidates:
+            continue
+
+        candidates.sort(key=lambda ex: _selection_rank_key(
+            get_exercise(ex.get("exercise_id", ex["name"])), priority_scores,
+            goal_category
+        ))
+        ex = candidates[0]
+        ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+
+        sets_val = _parse_sets(ex_obj.sets_range, False)
+        if is_minor:
+            sets_val = 1
+        if is_beginner:
+            sets_val = min(sets_val, 3)
+        sets_val = min(sets_val, 2)
+
+        # Nie przekraczaj twardego sufitu objętości efektywnej.
+        existing_effective = volume_sets.get(volume_key, 0) + secondary_volume.get(volume_key, 0.0)
+        if existing_effective + sets_val > ceiling:
+            continue
+
+        est_min = sets_val * _SET_EXECUTION_MIN + max(0, sets_val - 1) * _REST_INTERVAL_MIN + _TRANSITION_MIN
+        if _is_unilateral_exercise(ex_obj):
+            est_min += _UNILATERAL_EXTRA_MIN
+
+        # Znajdź pierwszą sesję z miejscem w limicie ćwiczeń i czasie.
+        # Twardy sufit to exercise_limit (bez +1): priorytet nie może
+        # popchnąć sesji ponad dozwolony limit ćwiczeń. Dla początkujących
+        # limitem absolutnym jest 6 ćwiczeń na sesję (R27), więc nie
+        # pozwól wyjść ponad to nawet gdy exercise_limit jest wyższy.
+        hard_ceiling = min(exercise_limit + 1, 6)
+        target_day = None
+        for day in days:
+            if day["day_type"] == "rest":
+                continue
+            dn = day["day"]
+            info = day_info[dn]
+            if info["count"] >= hard_ceiling:
+                continue
+            if session_duration_minutes is not None and info["minutes"] + est_min > session_duration_minutes:
+                continue
+            target_day = day
+            break
+
+        if target_day is None:
+            continue
+
+        target_day["workout"]["exercises"].append({
+            "exercise_id": ex_obj.id,
+            "name": ex_obj.name_pl,
+            "effort": "submaximal" if is_minor else "",
+            "sets": sets_val,
+            "reps": _goal_reps_string(goal_category, ex_obj),
+            "how_to": "",
+            "alternatives": [],
+        })
+        used_names_global.add(ex_obj.name_pl)
+        volume_sets[volume_key] = volume_sets.get(volume_key, 0) + sets_val
+        tg = _summary_group(ex_obj.primary_muscles)
+        if tg in weekly_sets:
+            weekly_sets[tg] = weekly_sets.get(tg, 0) + sets_val
+        day_info[dn]["count"] += 1
+        day_info[dn]["minutes"] += round(est_min)
+        target_day["workout"]["estimated_minutes"] = round(day_info[dn]["minutes"])
+
+
 
 
 # ---------------------------------------------------------------------------
@@ -1357,6 +2134,51 @@ def calculate_push_pull_sets(days: list[dict[str, Any]]) -> tuple[int, int]:
     return push_sets, pull_sets
 
 
+def _recompute_plan_volumes(
+    days: list[dict], volume_targets: dict[str, tuple[int, int]]
+) -> tuple[dict[str, int], dict[str, float], dict[str, int], dict[str, int]]:
+    """Przelicz objętość bezpośrednio z gotowego planu.
+
+    Zwraca (volume_sets, secondary_volume, weekly_sets, weekly_sessions).
+    weekly_sets to objętość EFEKTYWNA (główne 1.0 + pomocnicze 0.35)
+    przeliczona na polskie grupy podsumowania — taka sama jak w diagnostyce,
+    aby różne sekcje raportu nie pokazywały rozbieżnych totals.
+    """
+    volume_sets = {m: 0 for m in volume_targets}
+    secondary_volume = {m: 0.0 for m in volume_targets}
+    weekly_sets = {g: 0.0 for g in _SUMMARY_GROUPS}
+    weekly_sessions = {g: 0 for g in _SUMMARY_GROUPS}
+    for day in days:
+        if day["day_type"] == "rest":
+            continue
+        day_groups = set()
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or not ex_obj.primary_muscles:
+                continue
+            subgroup = _volume_subgroup(ex_obj.primary_muscles)
+            if subgroup and subgroup in volume_sets:
+                volume_sets[subgroup] += ex["sets"]
+            if ex_obj.secondary_muscles:
+                for sm in ex_obj.secondary_muscles:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key and sm_key in secondary_volume:
+                        secondary_volume[sm_key] += ex["sets"] * SECONDARY_MUSCLE_COEFF
+                        sm_polish = _MUSCLE_TO_SUMMARY_GROUP.get(sm_key)
+                        if sm_polish and sm_polish in weekly_sets:
+                            weekly_sets[sm_polish] += ex["sets"] * SECONDARY_MUSCLE_COEFF
+                            day_groups.add(sm_polish)  # partia pracuje też pomocniczo w tej sesji
+            g = _summary_group(ex_obj.primary_muscles)
+            if g and g in weekly_sets:
+                weekly_sets[g] += ex["sets"]  # praca bezpośrednia (primary)
+                day_groups.add(g)
+        for g in day_groups:
+            if g in weekly_sessions:
+                weekly_sessions[g] += 1
+    weekly_sets = {g: int(round(v)) for g, v in weekly_sets.items()}
+    return volume_sets, secondary_volume, weekly_sets, weekly_sessions
+
+
 def build_split_plan(
     user: Any,
     assessment: Any = None,
@@ -1399,6 +2221,7 @@ def build_split_plan(
     availability_raw = getattr(user, "training_availability_json", "{}")
     configured_availability: list[str] | None = None
     session_duration_minutes: int | None = None
+    parsed: dict[str, Any] = {}
     if isinstance(availability_raw, str) and availability_raw.strip():
         import json as _json
         try:
@@ -1436,20 +2259,15 @@ def build_split_plan(
         # Domyślna lista używana tylko do objętości celów, nie do priorytetów.
         focus_areas = ["klatka", "plecy", "nogi", "brzuch", "barki"]
 
-    # Gdy użytkownik zadeklarował wszystkie główne grupy mięśniowe jako
-    # obszary skupienia, traktuj to jako brak konkretnego priorytetu
-    # (wszystkie mięśnie są równie ważne — nie wynalazuj hiérarchii).
-    _ALL_MAIN_GROUPS = {"klatka", "plecy", "nogi", "brzuch", "barki"}
-    all_main_declared = _ALL_MAIN_GROUPS.issubset(set(focus_areas))
-
     # Ocena priorytetów mięśniowych: kolejność na liście użytkownika ma znaczenie
     # (pierwszy wymieniony = najwyższy priorytet), a niewymienione mięśnie
     # otrzymują priorytet 0. Nie wymuszamy wartości numerycznych, których
     # użytkownik nie podał — kolejność na liście jest jedynym dostępnym
-    # sygnałem stopniowania. Gdy użytkownik nic nie zadeklarował lub zadeklarował
-    # wszystkie główne grupy, wszystkie mięśnie mają priorytet 0.
+    # sygnałem stopniowania. Gdy użytkownik nic nie zadeklarował, wszystkie
+    # mięśnie mają priorytet 0 (brak preferencji). Zadeklarowanie wszystkich
+    # głównych grup NIE wyłącza priorytetów — kolejność nadal determinuje wagę.
     priority_scores: dict[str, int] = {}
-    if user_declared_focus and not all_main_declared:
+    if user_declared_focus:
         n = len(focus_areas)
         for i, area in enumerate(focus_areas):
             # Pierwszy na liście = 10, ostatni = 1 (spośród wymienionych).
@@ -1462,6 +2280,34 @@ def build_split_plan(
         if nd:
             sport_days.add(nd)
     sport_focus = (getattr(user, "sport_focus", None) or "").strip().lower()
+
+    # Read reserved sport time windows (optional). Only compared against strength
+    # availability windows when both exist for the same day.
+    sport_windows: dict[str, dict[str, str]] = {}
+    sport_schedule_raw = getattr(user, "sport_training_schedule_json", "{}")
+    if isinstance(sport_schedule_raw, str) and sport_schedule_raw.strip():
+        import json as _json
+        try:
+            _sport_schedule = _json.loads(sport_schedule_raw)
+        except (TypeError, ValueError):
+            _sport_schedule = {}
+        if isinstance(_sport_schedule, dict):
+            sport_windows = {
+                day: win
+                for day, win in _sport_schedule.get("windows", {}).items()
+                if isinstance(win, dict) and win.get("start") and win.get("end")
+            }
+            sport_intensities_raw = _sport_schedule.get("intensities", {})
+            if isinstance(sport_intensities_raw, dict):
+                sport_intensities: dict[str, str] = {
+                    day: val
+                    for day, val in sport_intensities_raw.items()
+                    if isinstance(val, str) and val in {"light", "moderate", "demanding"}
+                }
+            else:
+                sport_intensities = {}
+        else:
+            sport_intensities = {}
 
     raw_equipment = user.get_list("available_equipment_json")
     if not raw_equipment and getattr(user, "equipment", None):
@@ -1502,32 +2348,59 @@ def build_split_plan(
     weekly_sets: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
     weekly_sessions: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
 
-    SECONDARY_MUSCLE_COEFF = 0.35
-    VOLUME_CAP_FACTOR = 1.30
-
     _GROUP_TO_VOLUME_KEY = {
         "klatka": "chest", "plecy": "back", "barki": "side_delts",
         "biceps": "biceps", "triceps": "triceps", "nogi": "quads", "brzuch": "abs",
     }
     _VOLUME_KEY_TO_GROUP = {v: k for k, v in _GROUP_TO_VOLUME_KEY.items()}
-    # Dostosuj cele objętości tylko gdy użytkownik jawnie zadeklarował priorytety
-    # (i nie zadeklarował wszystkich głównych grup naraz, co oznacza brak preferencji).
-    if user_declared_focus and not all_main_declared:
-        for key in volume_targets:
-            low, high = volume_targets[key]
-            group_label = _VOLUME_KEY_TO_GROUP.get(key, "")
-            score = priority_scores.get(group_label, 0)
-            if score >= 7:
-                # Wysoki priorytet: zwiększ górny limit objętości (ograniczony przez cap).
-                volume_targets[key] = (low, min(int(high * VOLUME_CAP_FACTOR), high + 3))
-            elif score >= 4:
-                # Średni priorytet: modeste zwiększenie górnego limitu.
-                volume_targets[key] = (low, min(int(high * VOLUME_CAP_FACTOR), high + 1))
-            # score <= 3 lub brak deklaracji: cel objętości pozostaje bez zmian
-            # (nigdy nie obniżamy dolnej granicy dla niewymienionych mięśni).
+
+    # Unified allocation: maintenance floor + priority-weighted target, hard ceiling.
+    goal_factor = _goal_volume_factor(getattr(user, "goal", None))
+    goal_category = _goal_category(getattr(user, "goal", None))
+    allocated_volumes = _compute_allocated_volumes(volume_targets, priority_scores, goal_factor)
+    ceiling_by_muscle = {m: d["ceiling"] for m, d in allocated_volumes.items()}
+    allocated_by_muscle = {m: d["allocated"] for m, d in allocated_volumes.items()}
+
+    # --- Tygodniowy plan objętości (warstwa decyzyjna przed wypełnianiem slotów) ---
+    # Wyznaczamy budżet serii bezpośrednich per podgrupa i per sesję oraz
+    # budżet łączny sesji (z limitu czasu), zanim pętla slotów zacznie dobierać
+    # ćwiczenia. Dzięki temu tydzień jest planowany jako całość, a nie slot po
+    # slocie niezależnie.
+    _day_infos: list[dict[str, Any]] = []
+    for _day_name in selected_days:
+        _is_sport_day = _day_name in sport_days
+        _fatigued_region = _cross_day_sport_fatigue_region(
+            _day_name, sport_focus, sport_days, sport_intensities, sport_windows
+        )
+        _leg_fatigue = (
+            _day_has_high_lower_body_sport_load(
+                _day_name, sport_focus, sport_days, sport_intensities
+            )
+            or _fatigued_region == "nogi"
+        )
+        _day_infos.append(
+            {
+                "day": _day_name,
+                "leg_fatigue": _leg_fatigue,
+                "is_sport_day": _is_sport_day,
+                "duration_minutes": session_duration_minutes,
+            }
+        )
+
+    weekly_plan = build_weekly_volume_plan(
+        _day_infos,
+        volume_targets,
+        ceiling_by_muscle,
+        allocated_by_muscle,
+        priority_scores,
+        strength_level,
+        session_duration_minutes,
+        exercise_limit,
+    )
 
     days: list[dict] = []
     used_names_global: set[str] = set()
+    weekly_pattern_muscle_usage: dict[tuple[str, str], int] = {}
     templates_used_this_week: set[str] = set()
     day_index = 0
     diagnostics: list[str] = list(schedule_notes)
@@ -1558,6 +2431,18 @@ def build_split_plan(
 
     for day_name in selected_days:
         is_sport_day = day_name in sport_days
+        # Zmęczenie krzyżowe: jeśli poprzedni dzień kalendarzowy był dniem sportowym
+        # o intensywności demanding z wysokim obciążeniem danej partii, należy
+        # łagodnie obciążyć tę partię w dzisiejszej sesji siłowej. Nieznana
+        # intensywność lub brak danych sportowych = brak zmęczenia krzyżowego.
+        fatigued_region = _cross_day_sport_fatigue_region(
+            day_name, sport_focus, sport_days, sport_intensities, sport_windows
+        )
+        if fatigued_region == "nogi":
+            diagnostics.append(
+                f"Dzień {day_name}: zmęczenie krzyżowe po sportowym treningu nóg "
+                f"({sport_focus}) z poprzedniego dnia — zmniejszono objętość dolnej części ciała."
+            )
         template_idx = day_index % len(template_names)
         template_name = SPLIT_TEMPLATES[split_key][template_idx] if False else template_names[template_idx]
         if is_beginner and template_name in ("upper_a", "upper_b"):
@@ -1609,9 +2494,9 @@ def build_split_plan(
         selected_exercises: list[dict[str, Any]] = []
         first_compound_done = False
         session_limit = 8 if template_name in ("upper_a", "upper_b") else exercise_limit
-        if is_sport_day:
-            # Dni sportowe: mniejsza liczba ćwiczeń siłowych, lekki charakter
-            session_limit = max(2, session_limit // 2)
+        # Dni sportowe nie automatycznie skracają całej sesji siłowej.
+        # Obciążenie specyficzne dla partii ciała oraz redukcje objętości są
+        # obsługiwane w późniejszych etapach integracji sport-regeneracja.
         for slot in slots:
             if len(selected_exercises) >= session_limit:
                 break
@@ -1624,7 +2509,24 @@ def build_split_plan(
                 if calf_sessions_in_full_body >= 1 and calves_actual >= calves_target_low:
                     continue
 
-            # Planer objętości: jeśli to slot izolacji, a objętość podgrupy przekroczy limit górny (R11), pomiń slot
+            # Obciążenie sportowe: w dniach z wysokim obciążeniem nóg (np.
+            # demanding koszykówka) oraz w dniu po takim treningu sportowym
+            # (zmęczenie krzyżowe) pomijaj izolacje nóg, aby nie nakładać
+            # dodatkowego zmęczenia dolnej części ciała. Ćwiczenia złożone
+            # nóg zostają — nie usuwamy całego treningu nóg.
+            leg_fatigue = _day_has_high_lower_body_sport_load(
+                day_name, sport_focus, sport_days, sport_intensities
+            ) or fatigued_region == "nogi"
+            if (
+                slot.get("kind") == "isolation"
+                and slot.get("group") == "nogi"
+                and leg_fatigue
+            ):
+                continue
+
+            # Planer objętości: jeśli objętość skuteczna podgrupy (główne + pomocnicze)
+            # przekroczy twardy sufit tygodniowy, pomiń slot izolacji. Priorytet nigdy
+            # nie omija sufitu.
             if slot.get("kind") == "isolation":
                 target_sg = None
                 p_ids = slot.get("prefer_ids") or []
@@ -1640,11 +2542,36 @@ def build_split_plan(
                     target_sg = "biceps"
                 elif slot.get("group") == "klatka":
                     target_sg = "chest"
-                if target_sg and target_sg in VOLUME_TARGETS_INTERMEDIATE:
-                    base_high = VOLUME_TARGETS_INTERMEDIATE[target_sg][1] * (0.7 if is_beginner else 1.0)
-                    max_allowed = base_high * 1.25
+                if target_sg and target_sg in volume_targets:
                     est_sets = slot.get("sets") or 3
-                    if volume_sets.get(target_sg, 0) + est_sets > max_allowed:
+                    # Uwzględnij możliwy bonus serii za wysoki priorytet (poniżej).
+                    if (
+                        priority_scores
+                        and target_sg
+                    ):
+                        group_label = _VOLUME_KEY_TO_GROUP.get(target_sg, "")
+                        score = priority_scores.get(group_label, 0)
+                        if score >= 7:
+                            est_sets += 1
+                    # Twardy sufit objętości skutecznej: główne 1.0 + pomocnicze 0.35.
+                    # Priorytet nigdy nie omija limitu, z wyjątkiem ochrony R19
+                    # (biceps/triceps potrzebują >= 2 sesji w planach >= 4 dni).
+                    effective_ceiling = int(volume_targets[target_sg][1] * CEILING_FACTOR)
+                    effective_before = volume_sets.get(target_sg, 0) + secondary_volume.get(target_sg, 0.0)
+                    allow_ceiling_breach = False
+                    if (
+                        target_days >= 4
+                        and target_sg in ("biceps", "triceps")
+                        and template_names
+                    ):
+                        remaining_of_type = sum(
+                            1 for t in template_names[day_index:] if t == template_name
+                        )
+                        if remaining_of_type <= 1:
+                            # Ostatnia sesja tego typu w tygodniu — zezwól na
+                            # przekroczenie sufitu o jeden slot, aby zachować >=2 sesje.
+                            allow_ceiling_breach = True
+                    if not allow_ceiling_breach and effective_before + est_sets > effective_ceiling:
                         continue
             # Dostosuj serie izolacji do priorytetu mięśnia (tylko gdy użytkownik zadeklarował priorytety).
             # Wysoki priorytet zwiększa serie; niski lub brak priorytetu nigdy nie obniża poniżej bazy.
@@ -1666,8 +2593,14 @@ def build_split_plan(
                 used_primary_muscles_in_session, used_families_in_session,
                 exclude_names, has_equipment_preset,
                 session_isolation_ids, template_name, used_names_global,
-                volume_sets, priority_scores,
+                weekly_pattern_muscle_usage,
+                volume_sets, secondary_volume,
+                allocated_by_muscle, ceiling_by_muscle,
+                weekly_remaining=weekly_plan.weekly_remaining,
+                priority_scores=priority_scores,
+                goal_category=goal_category,
                 is_repeat_template=is_repeat_template,
+                is_minor=is_minor,
             )
             if ex is None:
                 # Fallback dla masy własnej: to samo mięsień, inny wzorzec.
@@ -1680,6 +2613,20 @@ def build_split_plan(
                         exclude_names, has_equipment_preset,
                         slot.get("pattern"), used_names_global,
                     )
+                # Na powtórzonym szablonie (full_body_3) spróbuj innego ćwiczenia dla
+                # tej samej partii, gdy _fill_slot zwróci None (np. gdy ćwiczenie
+                # było już użyte wcześniej w tygodniu). Dotyczy zarówno ćwiczeń
+                # złożonych jak i izolacji — izolacje nie są już pomijane bez
+                # próby znalezienia sensownej alternatywy.
+                if ex is None and is_repeat_template:
+                    ex = _find_alternative_for_group(
+                        slot["group"], pool, equipment, avoid_exercises, strength_level,
+                        used_names_session, used_patterns_in_session,
+                        used_primary_muscles_in_session, used_families_in_session,
+                        exclude_names, has_equipment_preset,
+                        session_isolation_ids, slot.get("pattern"), used_names_global,
+                        slot.get("kind"),
+                    )
                 if ex is None:
                     continue
             ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
@@ -1689,27 +2636,68 @@ def build_split_plan(
             is_first_compound = (not first_compound_done) and is_compound
             sets_val = slot.get("sets") or _parse_sets(ex.get("sets"), is_first_compound)
             if is_beginner:
-                # Wysoki priorytet mięśnia pozwala na 4 serie nawet na poziomie beginner.
                 pm = ex_obj.primary_muscles[0] if ex_obj and ex_obj.primary_muscles else ""
-                priority_score = 0
-                if priority_scores:
-                    pg = _MUSCLE_TO_SUMMARY_GROUP.get(pm, "")
-                    priority_score = priority_scores.get(pg, 0)
-                    if priority_score == 0:
-                        for sm in (ex_obj.secondary_muscles or []):
-                            sg = _MUSCLE_TO_SUMMARY_GROUP.get(sm, "")
-                            sm_score = priority_scores.get(sg, 0)
-                            if sm_score > priority_score:
-                                priority_score = sm_score // 2
-                if pm != "chest" and priority_score < 7:
+                sg = _volume_subgroup(ex_obj.primary_muscles) if ex_obj and ex_obj.primary_muscles else None
+                # Nogi dla początkujących zawsze max 3 serie (regeneracja, technika);
+                # priorytet "nogi" nie zwiększa serii compound dolnej części ciała.
+                if sg in ("quads", "hamstrings", "calves", "glutes"):
                     sets_val = min(sets_val, 3)
+                elif pm != "chest":
+                    # Wysoki priorytet górnej partii pozwala na 4 serie nawet na poziomie beginner.
+                    priority_score = 0
+                    if priority_scores:
+                        pg = _MUSCLE_TO_SUMMARY_GROUP.get(pm, "")
+                        priority_score = priority_scores.get(pg, 0)
+                        if priority_score == 0:
+                            for sm in (ex_obj.secondary_muscles or []):
+                                sm_g = _MUSCLE_TO_SUMMARY_GROUP.get(sm, "")
+                                sm_score = priority_scores.get(sm_g, 0)
+                                if sm_score > priority_score:
+                                    priority_score = sm_score // 2
+                    if priority_score < 7:
+                        sets_val = min(sets_val, 3)
             if is_beginner and ex_obj and "calves" in (ex_obj.primary_muscles or []):
                 sets_val = min(sets_val, 2)
+            # Zmęczenie krzyżowe z poprzedniego dnia sportowego: zmniejsz serie
+            # złożonych nóg o jedną (minimum 1), aby dać dolnej części ciała czas
+            # na regenerację, nie usuwając jednak całego wzorca ruchu.
+            if (
+                is_compound
+                and fatigued_region == "nogi"
+                and slot.get("group") == "nogi"
+                and sets_val > 1
+            ):
+                sets_val -= 1
+            # Eksplozywność: niski dystans objętościowy, maksymalnie 3 serie na
+            # ćwiczenie balistyczne, aby nie przerodzić się w wysokonapięciowe
+            # kondycjonowanie. Jakość ruchu nad ilością — nie maksymalne liftingi.
+            if goal_category == "explosiveness" and ex_obj and _is_explosive_exercise(ex_obj):
+                sets_val = min(sets_val, 3)
             # R21: policz sesje ze wspieciami na palce w full_body
             if slot.get("calf_slot") and "full_body" in template_name and ex_obj and "calves" in (ex_obj.primary_muscles or []):
                 calf_sessions_in_full_body += 1
+
+            # Warstwa tygodniowa: ogranicz serie bezpośrednie podgrupy do
+            # budżetu sesji i łącznego budżetu sesji (czas). Złożone
+            # (wzorce ruchu) nie są pomijane przy wyczerpanym budżecie —
+            # istniejąca logika już redukuje serie nóg na dniach zmęczonych
+            # sportowo; izolacje są pomijane, gdy budżet części się wyczerpał.
+            _weekly_subgroup = (
+                _volume_subgroup(ex_obj.primary_muscles) if ex_obj and ex_obj.primary_muscles else None
+            )
+            if _weekly_subgroup and _weekly_subgroup in volume_targets:
+                _sess_cap = remaining_for_session(weekly_plan, day_name, _weekly_subgroup)
+                _total_cap = total_remaining_for_session(weekly_plan, day_name)
+                _hard_cap = min(_sess_cap, _total_cap)
+                if _hard_cap <= 0:
+                    if slot.get("kind") == "isolation":
+                        continue
+                else:
+                    sets_val = min(sets_val, _hard_cap)
+
             ex_with_sets = dict(ex)
             ex_with_sets["sets"] = sets_val
+            ex_with_sets["reps"] = _goal_reps_string(goal_category, ex_obj) if ex_obj else ex.get("reps", "")
             # Aktualizuj szacowany czas sesji (wykonanie + przerwy + przejście).
             _rest_sets = max(0, sets_val - 1)
             session_minutes_so_far += sets_val * _SET_EXECUTION_MIN + _rest_sets * _REST_INTERVAL_MIN + _TRANSITION_MIN
@@ -1718,6 +2706,8 @@ def build_split_plan(
             selected_exercises.append(ex_with_sets)
             used_names_session.add(ex["name"])
             used_names_global.add(ex["name"])
+            if _weekly_subgroup and _weekly_subgroup in volume_targets:
+                record_sets(weekly_plan, day_name, _weekly_subgroup, sets_val)
             if is_compound:
                 first_compound_done = True
                 mp = ex_obj.movement_pattern
@@ -1736,6 +2726,10 @@ def build_split_plan(
                         sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
                         if sm_key and sm_key in secondary_volume:
                             secondary_volume[sm_key] += sets_val * SECONDARY_MUSCLE_COEFF
+                # Śledź użycie wzorca+mięśnia między sesjami (kara za powtórzenia cross-session).
+                if ex_obj:
+                    pm_key = (ex_obj.movement_pattern, pm)
+                    weekly_pattern_muscle_usage[pm_key] = weekly_pattern_muscle_usage.get(pm_key, 0) + 1
             group = _summary_group(ex_obj.primary_muscles) if ex_obj else ""
             if group in weekly_sets:
                 weekly_sets[group] += sets_val
@@ -1784,6 +2778,15 @@ def build_split_plan(
                 subgroup = _volume_subgroup(ex_obj.primary_muscles) if ex_obj else None
                 if subgroup and subgroup in volume_sets:
                     volume_sets[subgroup] += sets_val
+                    # Mięśnie pomocnicze: dolicz ułamek serii do ich objętości
+                    if ex_obj and ex_obj.secondary_muscles:
+                        for sm in ex_obj.secondary_muscles:
+                            sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                            if sm_key and sm_key in secondary_volume:
+                                secondary_volume[sm_key] += sets_val * SECONDARY_MUSCLE_COEFF
+                if ex_obj:
+                    pm_key = (ex_obj.movement_pattern, pm)
+                    weekly_pattern_muscle_usage[pm_key] = weekly_pattern_muscle_usage.get(pm_key, 0) + 1
                 group_sg = _summary_group(ex_obj.primary_muscles) if ex_obj else ""
                 if group_sg in weekly_sets:
                     weekly_sets[group_sg] += sets_val
@@ -1894,6 +2897,11 @@ def build_split_plan(
                 "sport": sport_focus if is_sport_day else None,
                 "specialization": None,
                 "scheduled_time": None,
+                "sport_time_window": sport_windows.get(day_name) if is_sport_day else None,
+                "sport_intensity": sport_intensities.get(day_name) if is_sport_day else None,
+                "sport_lower_body_load": _sport_region_load(
+                    sport_focus, sport_intensities.get(day_name) if is_sport_day else None, "nogi"
+                ) if is_sport_day else None,
                 "exercises": workout_items,
             },
             "meals": meals,
@@ -1931,54 +2939,169 @@ def build_split_plan(
         day["workout"]["estimated_minutes"] = round(minutes)
         day["workout"]["session_exceeds_cap"] = minutes > session_cap
 
-    # Przelicz weekly_sets, weekly_sessions i volume_sets bezpośrednio z gotowego planu.
-    volume_sets = {m: 0 for m in volume_targets}
-    secondary_volume = {m: 0.0 for m in volume_targets}
-    weekly_sets = {g: 0 for g in _SUMMARY_GROUPS}
-    weekly_sessions = {g: 0 for g in _SUMMARY_GROUPS}
+    # Reguły specjalne dla początkujących na full body (np. dodanie tricepsa,
+    # gdy sesja ma miejsce i brak pracy na tę partię).
+    if is_beginner:
+        _ensure_beginner_full_body_rules(
+            days, pool, equipment, avoid_exercises, strength_level,
+            used_names_global, has_equipment_preset,
+            volume_sets, weekly_sets,
+            is_minor,
+            goal_category=goal_category,
+        )
+
+    # Upewnij się, że wysokopriorytetowe mięśnie mają bezpośrednią pracę,
+    # gdy czas i sprzęt na to pozwalają (nie narusza sufitu objętości ani czasu).
+    _ensure_high_priority_coverage(
+        days, pool, equipment, avoid_exercises, strength_level,
+        priority_scores, volume_targets, ceiling_by_muscle,
+        used_names_global,
+        session_duration_minutes, exercise_limit,
+        volume_sets, secondary_volume, weekly_sets,
+        is_minor,
+        goal_category=goal_category,
+    )
+
+    # Po dokładaniu izolacji priorytetowych sprawdź ponownie limity czasu sesji
+    # (dodane ćwiczenia mogły przekroczyć cap — przycinaj izolacje od końca).
+    session_cap = session_duration_minutes if session_duration_minutes is not None else 75
     for day in days:
         if day["day_type"] == "rest":
             continue
-        day_groups = set()
-        for ex in day["workout"]["exercises"]:
-            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
-            if ex_obj is None or not ex_obj.primary_muscles:
+        exs = day["workout"]["exercises"]
+        minutes = _calculate_estimated_minutes(exs)
+        min_exercises = 7 if (strength_level == "średniozaawansowany" and day["workout"]["focus"] in ("upper_a", "upper_b")) else 3
+        while minutes > session_cap and len(exs) > min_exercises:
+            removed = False
+            # Najpierw usuń izolację nie-będącą core, potem core (ostatnia deska ratunku).
+            for prefer_core in (False, True):
+                if removed:
+                    break
+                for i in range(len(exs) - 1, -1, -1):
+                    ex_i = get_exercise(exs[i].get("exercise_id", exs[i]["name"]))
+                    if ex_i is None:
+                        continue
+                    if ex_i.type != "isolation":
+                        continue
+                    if prefer_core and ex_i.movement_pattern != "core":
+                        continue
+                    if not prefer_core and ex_i.movement_pattern == "core":
+                        continue
+                    exs.pop(i)
+                    removed = True
+                    break
+            if not removed:
+                break
+            minutes = _calculate_estimated_minutes(exs)
+        day["workout"]["exercises"] = exs
+        day["workout"]["estimated_minutes"] = round(minutes)
+        day["workout"]["session_exceeds_cap"] = minutes > session_cap
+
+    # Pełne przeliczenie objętości bezpośrednio z gotowego planu.
+    volume_sets, secondary_volume, weekly_sets, weekly_sessions = _recompute_plan_volumes(
+        days, volume_targets
+    )
+
+    # Egzekwowanie twardego sufitu objętości skutecznej. Najpierw usuń nadmiarową
+    # Egzekwowanie twardego sufitu objętości skutecznej: usuń nadmiarową izolację
+    # dla partii, której efektywna objętość przekracza sufit. Nigdy nie usuwaj
+    # ćwiczeń złożonych — są niezbędne do pokrycia wzorców ruchu i partii (R15),
+    # a ich usuwanie zaburza bilans pchanie/ciągnięcie (R16). Częściowe
+    # przekroczenie pozostawione przy samych złożonych zostaje zgłoszone w
+    # diagnostyce (ochrona pokrycia partii ma priorytet nad zerowym przepełnieniem sufitu).
+    for _ in range(12):  # ograniczenie bezpieczeństwa pętli
+        worst_muscle = None
+        worst_over = 0.0
+        for muscle in volume_targets:
+            effective = volume_sets.get(muscle, 0) + secondary_volume.get(muscle, 0.0)
+            ceiling = ceiling_by_muscle.get(muscle, effective)
+            over = effective - ceiling
+            if over > worst_over:
+                worst_over = over
+                worst_muscle = muscle
+        if worst_muscle is None or worst_over <= 0:
+            break
+        # Policzoną liczbę sesji z izolacją per partia w tym tygodniu (unikalne dni).
+        iso_sessions_per_muscle: dict[str, set[int]] = {m: set() for m in volume_targets}
+        for day_idx, day in enumerate(days):
+            if day["day_type"] == "rest":
                 continue
-            subgroup = _volume_subgroup(ex_obj.primary_muscles)
-            if subgroup and subgroup in volume_sets:
-                volume_sets[subgroup] += ex["sets"]
-            # Mięśnie pomocnicze: dolicz ułamek serii do ich objętości
-            # niezależnie od tego, czy główna grupa podlega śledzeniu objętości.
-            if ex_obj.secondary_muscles:
-                for sm in ex_obj.secondary_muscles:
-                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
-                    if sm_key and sm_key in secondary_volume:
-                        secondary_volume[sm_key] += ex["sets"] * SECONDARY_MUSCLE_COEFF
-            g = _summary_group(ex_obj.primary_muscles)
-            if g:
-                if g in weekly_sets:
-                    weekly_sets[g] += ex["sets"]
-                day_groups.add(g)
-        for g in day_groups:
-            if g in weekly_sessions:
-                weekly_sessions[g] += 1
+            for ex in day["workout"]["exercises"]:
+                ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+                if ex_obj is None or ex_obj.type != "isolation":
+                    continue
+                sg = _volume_subgroup(ex_obj.primary_muscles)
+                if sg and sg in iso_sessions_per_muscle:
+                    iso_sessions_per_muscle[sg].add(day_idx)
+        removed = False
+        for day_idx in range(len(days) - 1, -1, -1):
+            day = days[day_idx]
+            if day["day_type"] == "rest":
+                continue
+            exs = day["workout"]["exercises"]
+            for i in range(len(exs) - 1, -1, -1):
+                ex = exs[i]
+                ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+                if ex_obj is None:
+                    continue
+                sg = _volume_subgroup(ex_obj.primary_muscles)
+                if sg != worst_muscle:
+                    continue
+                if ex_obj.type != "isolation" or ex_obj.movement_pattern == "core":
+                    continue  # nie usuwaj złożonych ani core
+                if len(iso_sessions_per_muscle.get(sg, set())) <= 1:
+                    continue  # nie usuwaj jedynej izolacji tej partii w tygodniu
+                # R19: dla planów >= 4 dni biceps i triceps potrzebują >= 2 sesji.
+                # Ochrona nie stosuje się, gdy partia znacznie przekracza sufit.
+                if target_days >= 4 and sg in ("biceps", "triceps") and len(iso_sessions_per_muscle.get(sg, set())) <= 2:
+                    worst_effective = volume_sets.get(worst_muscle, 0) + secondary_volume.get(worst_muscle, 0.0)
+                    over = worst_effective - ceiling_by_muscle.get(sg, worst_effective)
+                    if over <= 2:
+                        continue  # ochrona minimalnej częstotliwości biceps/triceps
+                exs.pop(i)
+                iso_sessions_per_muscle[sg].discard(day_idx)
+                removed = True
+                break
+            if removed:
+                break
+        if not removed:
+            break  # nic więcej do usunięcia; pozostałe przekroczenie (same złożone) w diagnostyce
+        volume_sets, secondary_volume, weekly_sets, weekly_sessions = _recompute_plan_volumes(
+            days, volume_targets
+        )
 
     # Diagnostyka objętości.
     volume_notes: list[str] = []
     volume_cap_notes: list[str] = []
-    for muscle, (low, high) in volume_targets.items():
-        actual = volume_sets.get(muscle, 0)
-        if actual < low:
-            pl_name = {
-                "chest": "klatka", "back": "plecy", "side_delts": "barki boczne",
-                "biceps": "biceps", "triceps": "triceps", "quads": "czworogłowe",
-                "hamstrings": "dwugłowe", "calves": "łydki",
-            }.get(muscle, muscle)
-            # Dla początkujących nie raportuj braków biceps, triceps, łydek.
-            if is_beginner and muscle in ("biceps", "triceps", "calves"):
-                continue
+    for muscle in volume_targets:
+        alloc = allocated_by_muscle.get(muscle, 0)
+        ceiling = ceiling_by_muscle.get(muscle, alloc)
+        primary = volume_sets.get(muscle, 0)
+        secondary = secondary_volume.get(muscle, 0.0)
+        effective = primary + secondary
+        pl_name = {
+            "chest": "klatka", "back": "plecy", "side_delts": "barki boczne",
+            "biceps": "biceps", "triceps": "triceps", "quads": "czworogłowe",
+            "hamstrings": "dwugłowe", "calves": "łydki",
+            "abs": "brzuch",
+        }.get(muscle, muscle)
+        # Dla początkujących nie raportuj braków biceps, triceps, łydek.
+        if is_beginner and muscle in ("biceps", "triceps", "calves"):
+            continue
+        if effective < alloc:
             volume_notes.append(
-                f"Grupa {pl_name}: {actual} serii, cel {low}-{high} (brakuje {low - actual})."
+                f"Grupa {pl_name}: {effective:.0f} serii (główne {primary} + pomocnicze {secondary:.0f}), "
+                f"przydzielono {alloc} (brakuje {alloc - effective:.0f})."
+            )
+        if effective > ceiling:
+            volume_cap_notes.append(
+                f"Grupa {pl_name}: {effective:.0f} serii (główne {primary} + pomocnicze {secondary:.0f}), "
+                f"twardy sufit {ceiling} (przekroczenie o {effective - ceiling:.0f})."
+            )
+        elif effective > alloc:
+            volume_cap_notes.append(
+                f"Grupa {pl_name}: {effective:.0f} serii (główne {primary} + pomocnicze {secondary:.0f}), "
+                f"powyżej przydziału {alloc}, w suficie {ceiling}."
             )
 
     # Diagnostyka czasu sesji (>80 min).
@@ -2007,27 +3130,50 @@ def build_split_plan(
         if time_notes:
             diagnostics.extend(time_notes)
 
-    # Diagnostyka objętości z mięśniami pomocniczymi.
-    for muscle, (low, high) in volume_targets.items():
-        primary = volume_sets.get(muscle, 0)
-        secondary = secondary_volume.get(muscle, 0.0)
-        total = primary + secondary
-        cap = int(high * VOLUME_CAP_FACTOR)
-        pl_name = {
-            "chest": "klatka", "back": "plecy", "side_delts": "barki boczne",
-            "biceps": "biceps", "triceps": "triceps", "quads": "czworogłowe",
-            "hamstrings": "dwugłowe", "calves": "łydki",
-        }.get(muscle, muscle)
-        if total > cap:
-            volume_cap_notes.append(
-                f"Grupa {pl_name}: {primary} (+{secondary:.0f} pomocnicze) = {total:.0f} serii, "
-                f"limit {cap} (przekroczenie o {total - cap:.0f})."
+    # Compute overlap between strength and sport days.
+    overlap_days: list[str] = sorted(day for day in selected_days if day in sport_days)
+
+    # Strength availability windows (from training_availability_json) are NOT
+    # confirmed strength-session times — they are user-declared windows in which
+    # training could occur. Time-window conflicts are only reported when both
+    # sport windows and strength availability windows exist for the same day.
+    strength_availability_windows: dict[str, dict[str, str]] = {}
+    if isinstance(parsed, dict):
+        strength_availability_windows = {
+            day: win
+            for day, win in parsed.get("windows", {}).items()
+            if isinstance(win, dict) and win.get("start") and win.get("end")
+        }
+
+    time_window_conflicts: list[str] = []
+    scheduling_information_complete = False
+    if sport_windows and strength_availability_windows:
+        scheduling_information_complete = True
+        for day in overlap_days:
+            if day in sport_windows and day in strength_availability_windows:
+                time_window_conflicts.append(day)
+
+    # Compute sport load per day for diagnostics.
+    sport_load_per_day: dict[str, str] = {}
+    for day_name in selected_days:
+        if day_name in sport_days:
+            sport_load_per_day[day_name] = _sport_region_load(
+                sport_focus, sport_intensities.get(day_name), "nogi"
             )
 
     schedule_diagnostics = {
         "requested_training_days": target_days,
         "scheduled_training_days": len(selected_days),
         "unmet_training_days": max(0, target_days - len(selected_days)),
+        "strength_training_days": sorted(selected_days),
+        "sport_training_days": sorted(sport_days),
+        "overlap_days": overlap_days,
+        "sport_windows": sport_windows,
+        "sport_intensities": sport_intensities,
+        "sport_load_per_day": sport_load_per_day,
+        "strength_availability_windows": strength_availability_windows,
+        "time_window_conflicts": time_window_conflicts,
+        "scheduling_information_complete": scheduling_information_complete,
         "sport_reserved_days": sorted(sport_days),
         "excluded_days": [],
         "split": split_key,

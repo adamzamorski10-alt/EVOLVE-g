@@ -1614,6 +1614,7 @@ _EXERCISES_RAW = [
         "level": "advanced",
         "type": "compound",
         "contraindications": ["low_back", "shoulder", "wrist"],
+        "tags": ["plyometric"],
         "sets_range": "3",
         "reps_range": "5-6",
         "description": {
@@ -1640,6 +1641,7 @@ _EXERCISES_RAW = [
         "level": "intermediate",
         "type": "compound",
         "contraindications": ["low_back"],
+        "tags": ["plyometric"],
         "sets_range": "4",
         "reps_range": "15",
         "description": {
