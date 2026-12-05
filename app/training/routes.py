@@ -1472,6 +1472,231 @@ def get_adaptive_training_preview(
     }
 
 
+# ── Whole-plan adaptation (B3.30): stałe i funkcje pomocnicze ────────────────
+
+_MIN_SESSIONS_FOR_TREND = 3          # minimalna liczba sesji do wykrycia trendu
+_STAGNATION_SESSIONS_THRESHOLD = 3   # sessions_without_progress >= 3 → stagnacja ćwiczenia
+_STAGNATION_EXERCISES_PCT = 0.5      # >= 50% ćwiczeń w stagnacji → problem całego planu
+_MISSED_SESSIONS_THRESHOLD = 2       # >= 2 opuszczone treningi w oknie → przegląd częstotliwości
+_HIGH_RPE_SESSIONS_PCT = 0.5         # >= 50% sesji z RPE >= 9 → obniżenie intensywności
+_VOLUME_ADJUST_STEP = 1              # zmiana serii o ±1 przy adaptacji objętości
+
+
+def _analyze_exercise_stagnation(
+    user_id: str,
+    session: Session,
+    exercise_keys: list[str],
+) -> dict[str, dict]:
+    """Analizuje stagnację progresji dla listy ćwiczeń na podstawie ExerciseProgressionDB.
+
+    Zwraca dict: exercise_key -> {stagnant, sessions_without_progress, calibrated, deload_count, working_weight_kg, current_reps}.
+    """
+    if not exercise_keys:
+        return {}
+
+    rows: dict[str, ExerciseProgressionDB] = {}
+    for row in session.exec(
+        select(ExerciseProgressionDB)
+        .where(ExerciseProgressionDB.user_id == user_id)
+        .where(ExerciseProgressionDB.exercise_key.in_(exercise_keys))
+    ).all():
+        rows[row.exercise_key] = row
+
+    result: dict[str, dict] = {}
+    for key in exercise_keys:
+        prog = rows.get(key)
+        if not prog:
+            result[key] = {
+                "stagnant": False,
+                "sessions_without_progress": 0,
+                "calibrated": False,
+                "deload_count": 0,
+                "working_weight_kg": 0.0,
+                "current_reps": 0,
+            }
+            continue
+        swp = prog.sessions_without_progress or 0
+        result[key] = {
+            "stagnant": swp >= _STAGNATION_SESSIONS_THRESHOLD,
+            "sessions_without_progress": swp,
+            "calibrated": bool(prog.calibrated),
+            "deload_count": prog.deload_count or 0,
+            "working_weight_kg": float(prog.working_weight_kg or 0.0),
+            "current_reps": int(prog.current_reps or 0),
+        }
+    return result
+
+
+def _detect_missed_sessions(completed_sessions: list[TrainingSessionDB]) -> int:
+    """Szacuje liczbę opuszczonych treningów na podstawie przerw między sesjami.
+
+    Przerwa większa niż 7 dni między kolejnymi sesjami oznacza opuszczony trening.
+    Liczba opuszczonych = suma (gap_dni // 7) dla każdej przerwy > 7 dni.
+    Używa wyłącznie sesji z bazy (session_date). Nie wymaga nowych pól.
+    """
+    if len(completed_sessions) < 2:
+        return 0
+
+    session_dates = sorted([s.session_date for s in completed_sessions])
+    missed = 0
+    for i in range(1, len(session_dates)):
+        gap_days = (session_dates[i] - session_dates[i - 1]).days
+        if gap_days > 7:
+            missed += gap_days // 7
+    return missed
+
+
+def _high_rpe_session_pct(completed_sessions: list[TrainingSessionDB]) -> float:
+    """Odsetek sesji w oknie z final_rpe >= 9 (wysokie zmęczenie)."""
+    if not completed_sessions:
+        return 0.0
+    high_rpe = sum(1 for s in completed_sessions if s.final_rpe is not None and s.final_rpe >= 9)
+    return high_rpe / len(completed_sessions)
+
+
+def _whole_plan_adaptation_decision(
+    per_exercise_decisions: list[dict],
+    stagnation: dict[str, dict],
+    completed_sessions: list[TrainingSessionDB],
+    user_goal: str | None,
+) -> dict:
+    """Podejmuje decyzję na poziomie całego planu, nie tylko pojedynczych ćwiczeń.
+
+    Zwraca dict: {decision, reason_codes, volume_adjust, intensity_adjust, frequency_note}.
+    decision ∈ {"maintain", "progress", "reduce_volume", "increase_volume", "deload", "reduce_frequency", "change_exercises"}
+    """
+    if not per_exercise_decisions:
+        return {
+            "decision": "maintain",
+            "reason_codes": ["NO_EXERCISE_DATA"],
+            "volume_adjust": 0,
+            "intensity_adjust": 0.0,
+            "frequency_note": "brak danych",
+        }
+
+    total = len(per_exercise_decisions)
+    progress_count = sum(1 for d in per_exercise_decisions if d.get("decision") == "progress")
+    reduce_count = sum(1 for d in per_exercise_decisions if d.get("decision") == "reduce")
+    maintain_count = sum(1 for d in per_exercise_decisions if d.get("decision") == "maintain")
+    insufficient_count = sum(1 for d in per_exercise_decisions if d.get("decision") == "insufficient_data")
+
+    # Ćwiczenia w długoterminowej stagnacji
+    stagnant_keys = [k for k, v in stagnation.items() if v.get("stagnant")]
+    stagnant_count = len(stagnant_keys)
+
+    # Sygnały z sesji
+    missed = _detect_missed_sessions(completed_sessions)
+    high_rpe_pct = _high_rpe_session_pct(completed_sessions)
+
+    reason_codes: list[str] = []
+    volume_adjust = 0
+    intensity_adjust = 0.0
+    frequency_note = "brak zmian"
+
+    # 1. Długoterminowa stagnacja większości ćwiczeń → deload lub redukcja objętości
+    if stagnant_count >= max(1, int(total * _STAGNATION_EXERCISES_PCT)):
+        reason_codes.append("LONG_TERM_STAGNATION")
+        if stagnant_count == total:
+            decision = "deload"
+            volume_adjust = -_VOLUME_ADJUST_STEP
+            intensity_adjust = -0.10
+            frequency_note = "deload – zmniejsz objętość i intensywność"
+        else:
+            decision = "reduce_volume"
+            volume_adjust = -_VOLUME_ADJUST_STEP
+            frequency_note = "zmniejsz objętość dla stagnujących ćwiczeń"
+    # 2. Wysokie zmęczenie w wielu sesjach → obniż intensywność (priorytet nad częstotliwością)
+    elif high_rpe_pct >= _HIGH_RPE_SESSIONS_PCT:
+        reason_codes.append("HIGH_RPE_PATTERN")
+        decision = "reduce_volume"
+        volume_adjust = -_VOLUME_ADJUST_STEP
+        intensity_adjust = -0.05
+        frequency_note = "wysokie zmęczenie – zmniejsz objętość"
+    # 3. Częste opuszczanie treningów → obniż częstotliwość
+    elif missed >= _MISSED_SESSIONS_THRESHOLD:
+        reason_codes.append("MISSED_SESSIONS")
+        decision = "reduce_frequency"
+        volume_adjust = 0
+        frequency_note = f"opuszczono ~{missed} treningi – rozważ mniejszą częstotliwość"
+    # 4. Większość ćwiczeń progresuje → można zwiększyć objętość
+    elif progress_count >= max(1, int(total * 0.6)) and reduce_count == 0:
+        reason_codes.append("CONSISTENT_PROGRESS")
+        decision = "increase_volume"
+        volume_adjust = _VOLUME_ADJUST_STEP
+        frequency_note = "stały postęp – można zwiększyć objętość"
+    # 5. Większość maintain → bez zmian
+    elif maintain_count >= progress_count and maintain_count >= reduce_count:
+        decision = "maintain"
+        reason_codes.append("STABLE_PROGRESSION")
+    else:
+        decision = "maintain"
+        reason_codes.append("MIXED_SIGNALS")
+
+    return {
+        "decision": decision,
+        "reason_codes": reason_codes,
+        "volume_adjust": volume_adjust,
+        "intensity_adjust": intensity_adjust,
+        "frequency_note": frequency_note,
+        "stagnant_exercises": stagnant_keys,
+        "missed_sessions": missed,
+        "high_rpe_pct": round(high_rpe_pct, 2),
+    }
+
+
+def _apply_volume_adjustment(
+    plan: dict,
+    volume_adjust: int,
+    stagnant_keys: list[str],
+    per_exercise_decisions: list[dict],
+) -> tuple[dict, list[str]]:
+    """Zmienia liczbę serii w ćwiczeniach planu według decyzji objętościowej.
+
+    Zwraca (zmieniony_plan, lista_zmienionych_ćwiczeń).
+    Zmiany są ograniczone: serie nie spadają poniżej 1 ani nie rosną powyżej 5.
+    """
+    if volume_adjust == 0:
+        return plan, []
+
+    changed: list[str] = []
+    days = plan.get("days") if isinstance(plan, dict) else None
+    if not isinstance(days, list):
+        return plan, []
+
+    for entry in days:
+        if not isinstance(entry, dict):
+            continue
+        workout = entry.get("workout")
+        if not isinstance(workout, dict):
+            continue
+        exercises = workout.get("exercises")
+        if not isinstance(exercises, list):
+            continue
+
+        for item in exercises:
+            if not isinstance(item, dict):
+                continue
+            key = str(item.get("exercise_key") or item.get("id") or item.get("item_id") or "")
+            if not key:
+                continue
+
+            # Nie zwiększaj objętości dla ćwiczeń w stagnacji – raczej zmniejsz
+            is_stagnant = key in stagnant_keys
+            current_sets = max(1, int(item.get("sets") or 3))
+
+            if volume_adjust > 0 and not is_stagnant:
+                new_sets = min(5, current_sets + volume_adjust)
+            elif volume_adjust < 0:
+                new_sets = max(1, current_sets + volume_adjust)  # volume_adjust ujemny
+            else:
+                continue
+
+            if new_sets != current_sets:
+                item["sets"] = new_sets
+                changed.append(key)
+
+    return plan, changed
+
 
 def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str], dict]:
     """Build the canonical Stage 8D next-effective plan proposal.
@@ -1514,6 +1739,7 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
         by_key.setdefault(item.exercise_key, []).append(item)
 
     next_exercises = []
+    per_exercise_decisions = []
     summary = {"progress": 0, "maintain": 0, "reduce": 0, "insufficient_data": 0}
     for planned in exercises:
         key = str(planned.get("exercise_key") or "")
@@ -1523,7 +1749,19 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
         next_item["exercise_key"] = key
         next_item["exercise_name"] = planned.get("exercise_name") or "Ćwiczenie"
         next_exercises.append(next_item)
+        per_exercise_decisions.append(decision)
         summary[decision["decision"]] = summary.get(decision["decision"], 0) + 1
+
+    # ── Whole-plan adaptation (B3.30): analiza trendów wielosesyjnych ───────
+    exercise_keys = [str(e.get("exercise_key") or "") for e in exercises if e.get("exercise_key")]
+    stagnation = _analyze_exercise_stagnation(user_id, session, exercise_keys)
+
+    user_row = session.exec(select(UserDB).where(UserDB.id == user_id)).first()
+    user_goal = getattr(user_row, "goal", None) if user_row else None
+
+    whole_plan = _whole_plan_adaptation_decision(
+        per_exercise_decisions, stagnation, sessions, user_goal
+    )
 
     adapted = json.loads(json.dumps(plan, ensure_ascii=False))
     target_day = latest.session_date
@@ -1552,12 +1790,22 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
     if not replaced and not isinstance(days, list):
         adapted = latest.planned_snapshot()
     adapted["exercises"] = next_exercises
+
+    # Zastosuj zmianę objętości na poziomie całego planu (jeśli decyzja całego planu tego wymaga)
+    if whole_plan["volume_adjust"] != 0:
+        adapted, volume_changed = _apply_volume_adjustment(
+            adapted, whole_plan["volume_adjust"], whole_plan.get("stagnant_exercises", []), per_exercise_decisions
+        )
+        if volume_changed:
+            whole_plan["volume_changed_exercises"] = volume_changed
+
     adapted["_evolve_adaptation"] = {
         "base_plan_fingerprint": _plan_fingerprint(plan),
         "source_session_ids": source_ids,
         "source_day": target_day.isoformat(),
         "summary": summary,
         "algorithm": ADAPTATION_ALGORITHM,
+        "whole_plan_decision": whole_plan,
     }
     return adapted, source_ids, summary
 
@@ -2290,7 +2538,9 @@ def _update_exercise_progressions(
 
         # Ćwiczenia klasy własnej ciała (gumy, drążek, poręcze, ab-wheel, core ...)
         # nie mają mierzalnego obciążenia kg — nie zakładaj progresji numerycznej.
-        eq_set_flow = {str(e).lower().strip() for e in (ex_obj.equipment or []) if ex_obj}
+        eq_set_flow = set()
+        if ex_obj:
+            eq_set_flow = {str(e).lower().strip() for e in (ex_obj.equipment or [])}
         movement_flow = getattr(ex_obj, "movement_pattern", "") or "" if ex_obj else ""
         is_weight_free = (
             movement_flow == "core"
@@ -2378,7 +2628,22 @@ def _update_exercise_progressions(
             equipment=equipment2,
             sessions_without_progress=prog.sessions_without_progress,
             target_rir=prog.target_rir,
+            goal=getattr(user, "goal", None),
+            exercise_key=key,
+            reps_at_current_weight=prog.reps_at_current_weight,
         )
+
+        # Regulacja zmęczenia na poziomie sesji: bardzo trudna sesja
+        # (final_rpe >= 9) blokuje podwyższenie obciążenia, nawet gdy pojedyncze
+        # ćwiczenie formalmente kwalifikuje się do progresji obciążenia.
+        final_rpe = training_session.final_rpe
+        if final_rpe is not None and final_rpe >= 9 and decision["action"] == "progress_load":
+            decision = {
+                "action": "maintain",
+                "next_weight": prog.working_weight_kg,
+                "next_reps": prog.current_reps,
+                "reason": f"Sesja o wysokim zmęczeniu (RPE {final_rpe}) — blokuję podwyższenie obciążenia, utrzymuję {prog.working_weight_kg} kg",
+            }
 
         # Zaktualizuj stan progresji
         old_weight = prog.working_weight_kg
@@ -2395,7 +2660,14 @@ def _update_exercise_progressions(
             # z powodu późniejszej sesji z niepełnymi lub nieprawidłowymi danymi.
             prog.calibrated = True
 
-        if decision["action"] in ("progress_load", "progress_reps"):
+        if decision["action"] in ("progress_load", "reduce_load"):
+            # Zmiana obciążenia — licznik bez progresu resetuje się, a
+            # reps_at_current_weight musi zostać wyzerowane: dotychczasowa
+            # wartość dotyczyła poprzedniego ciężaru i nie może służyć jako
+            # dowód wykonania pełnego zakresu przy nowym obciążeniu.
+            prog.reps_at_current_weight = 0
+            prog.sessions_without_progress = 0
+        elif decision["action"] == "progress_reps":
             prog.sessions_without_progress = 0
         else:
             prog.sessions_without_progress = (prog.sessions_without_progress or 0) + 1
@@ -2552,6 +2824,8 @@ def complete_training_session(
     # Automatyczna adaptacja kolejnego planu po zakończeniu sesji.
     # Zmiany z ostatniej sesji trafiają do AdaptivePlanRevisionDB i są
     # widoczne w kolejnym efektywnym planie (_effective_plan).
+    # Porównanie z poprzednią rewizją zapobiega duplikatom; decyzje całego planu
+    # (whole_plan_decision) w _build_adaptive_plan już ograniczają niepotrzebne zmiany.
     try:
         proposed_plan, source_ids, summary = _build_adaptive_plan(user.id, session)
         if proposed_plan:
@@ -2568,7 +2842,7 @@ def complete_training_session(
                     source_session_ids_json=json.dumps(source_ids),
                     previous_plan_json=json.dumps(previous, ensure_ascii=False),
                     applied_plan_json=json.dumps(proposed_plan, ensure_ascii=False),
-                    decision_summary_json=json.dumps(summary),
+                    decision_summary_json=json.dumps(summary, ensure_ascii=False),
                     version=version,
                 )
                 session.add(revision)
