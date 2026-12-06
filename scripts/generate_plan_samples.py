@@ -168,7 +168,7 @@ def _plan_markdown(key: str, plan: dict) -> str:
     ratio = (pull_s / push_s) if push_s else 0.0
 
     lines: list[str] = []
-    lines.append(f"## {display_name} ({cfg['days']} dni, siłownia)")
+    lines.append(f"## {display_name} ({cfg['days']} dni, {', '.join(cfg['equipment']) or 'masa własna'})")
     lines.append(
         f"- Split: `{plan['_planner']['split_key']}` | Cel: {plan['weekly_goal']} | "
         f"Poziom: {cfg['level']} | Sprzęt: {', '.join(cfg['equipment']) or 'masa własna'}"
@@ -177,7 +177,7 @@ def _plan_markdown(key: str, plan: dict) -> str:
     diag = _volume_notes(plan)
     lines.append(f"- Diagnostyka: {diag}")
     lines.append("")
-    lines.append(f"- Balans pchanie/ciągnięcie: Pchanie = {push_s} serii, Ciągnięcie = {pull_s} serii (stosunek ciągnięcie/pchanie = {ratio:.2f})")
+    lines.append(f"- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = {push_s} serii, Ciągnięcie = {pull_s} serii (stosunek ciągnięcie/pchanie = {ratio:.2f})")
     lines.append("")
 
     for day in training_days:
@@ -193,8 +193,8 @@ def _plan_markdown(key: str, plan: dict) -> str:
         lines.append(f"| | | **Szacowany czas sesji: {day['workout'].get('estimated_minutes', 0)} min** | | | | |")
         lines.append("")
 
-    # Klasyfikacja
-    lines.append("### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)")
+    # Klasyfikacja (per ćwiczenie, według wzorca ruchu i mięśnia głównego — oddzielna metoda od podsumowania R16 powyżej)
+    lines.append("### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)")
     lines.append("| Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |")
     lines.append("|-------|-----------|-------|---------------|--------------|--------------|")
     push_patterns = {"horizontal_push", "vertical_push"}
@@ -225,7 +225,7 @@ def _plan_markdown(key: str, plan: dict) -> str:
             else:
                 klas = "żadne"
             lines.append(f"| {day['day']} | {ex['name']} | {ex['sets']} | {mp} | {group} | {klas} |")
-    lines.append(f"| **SUMA** | | | | | **Pchanie: {total_push}, Ciągnięcie: {total_pull} (ratio: {total_pull/total_push:.2f})** |")
+    lines.append(f"| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: {total_push}, Ciągnięcie: {total_pull} (ratio: {total_pull/total_push:.2f})** |")
     lines.append("")
 
     # weekly_summary
@@ -270,7 +270,7 @@ def generate_docs_content() -> str:
     lines.append("")
     lines.append("Generowane realnym kodem z `PLAN_GENERATOR=v2` (`app.plan.deterministic.build_deterministic_plan` -> `build_split_plan`).")
     lines.append("Serie są liczbami całkowitymi (pierwsze ćwiczenie złożone sesji dostaje górną wartość zakresu, pozostałe dolną).")
-    lines.append("estimated_minutes = suma serii x 2,5 min + 5 min.")
+    lines.append("estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego samego ćwiczenia × 1,0 min) + rozgrzewka 5 min + przejścia między ćwiczeniami (n−1) × 0,75 min + dodatkowy czas na ćwiczenia jednostronne (obie strony).")
     lines.append("")
     for key in PERSONAS:
         plan = build_plan(key)

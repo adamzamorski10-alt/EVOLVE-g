@@ -891,6 +891,11 @@ def app_onboarding(
         "allergies",
         "meals_per_day",
         "notes",
+        "strength_training_experience",
+        "health_limitations",
+        "dumbbell_type",
+        "dumbbell_max_kg_per_dumbbell",
+        "dumbbell_increment_kg",
     ]
     for field in update_fields:
         if field in payload_dict and payload_dict[field] is not None:
@@ -1727,6 +1732,14 @@ def configure_sport(
             )
         canonical_windows[day] = window.model_dump()
 
+    # Intensities are optional per declared sport day. Unknown/missing intensity
+    # means "not declared" — never inferred from position or sport type.
+    canonical_intensities: dict[str, str] = {}
+    for day in canonical_days:
+        raw_int = (req.sport_training_intensities or {}).get(day, "")
+        if raw_int in {"light", "moderate", "demanding"}:
+            canonical_intensities[day] = raw_int
+
     with Session(engine) as session:
         db_user = upsert_user_from_profile(
             user.user_key,
@@ -1737,7 +1750,10 @@ def configure_sport(
             },
             session,
         )
-        db_user.set_dict("sport_training_schedule_json", {"windows": canonical_windows})
+        db_user.set_dict("sport_training_schedule_json", {
+            "windows": canonical_windows,
+            "intensities": canonical_intensities,
+        })
         db_user.updated_at = datetime.now()
         session.add(db_user)
         session.commit()
@@ -1749,6 +1765,7 @@ def configure_sport(
             "sport_specialization": db_user.sport_specialization,
             "sport_training_days": db_user.get_list("sport_training_days_json"),
             "sport_training_windows": db_user.get_dict("sport_training_schedule_json").get("windows", {}),
+            "sport_training_intensities": db_user.get_dict("sport_training_schedule_json").get("intensities", {}),
         }
 
 

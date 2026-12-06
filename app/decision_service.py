@@ -3,17 +3,58 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
 from sqlmodel import Session, select
 
 from app.decision_engine import build_decision
+from app.fitness.calculations import calc_calories, calc_protein
 from app.goals.routes import _metric_snapshots
 from app.goals.service import list_goals_for_user
 from app.goals.training_state import build_goal_training_state
-from app.models import TrainingSessionDB, TrainingSetResultDB, UserDB
+from app.models import NutritionEntryDB, TrainingSessionDB, TrainingSetResultDB, UserDB
 from app.recovery.routes import recovery_for_date
 from app.training.evaluation import evaluate_session
+
+
+def _nutrition_signal(db: Session, user: UserDB, target_date: date) -> dict:
+    start_day = target_date - timedelta(days=6)
+    start_dt = datetime.combine(start_day, time.min)
+    end_dt = datetime.combine(target_date + timedelta(days=1), time.min)
+    entries = list(
+        db.exec(
+            select(NutritionEntryDB)
+            .where(NutritionEntryDB.user_id == user.id)
+            .where(NutritionEntryDB.consumed_at >= start_dt)
+            .where(NutritionEntryDB.consumed_at < end_dt)
+            .order_by(NutritionEntryDB.consumed_at.asc())
+        ).all()
+    )
+    by_day: dict[date, list[NutritionEntryDB]] = {}
+    for entry in entries:
+        by_day.setdefault(entry.consumed_at.date(), []).append(entry)
+    logged_days = len(by_day)
+    if logged_days < 3:
+        return {
+            "status": "insufficient_data",
+            "logged_days": logged_days,
+            "adaptation_allowed": False,
+        }
+    calorie_target = float(user.calories_target or calc_calories(user) or 0)
+    protein_target = float(user.protein_target or calc_protein(user) or 0)
+    avg_kcal = sum(sum(e.calories_kcal for e in day_entries) for day_entries in by_day.values()) / logged_days
+    avg_protein = sum(sum(e.protein_g for e in day_entries) for day_entries in by_day.values()) / logged_days
+    kcal_ratio = (avg_kcal / calorie_target) if calorie_target > 0 else 1.0
+    protein_ratio = (avg_protein / protein_target) if protein_target > 0 else 1.0
+    return {
+        "status": "ready",
+        "logged_days": logged_days,
+        "calorie_ratio": round(kcal_ratio, 3),
+        "protein_ratio": round(protein_ratio, 3),
+        "energy_deficit_risk": kcal_ratio < 0.80,
+        "low_protein_risk": protein_ratio < 0.75,
+        "adaptation_allowed": False,
+    }
 
 
 def _latest_training_signal(db: Session, user: UserDB) -> dict:
@@ -68,8 +109,10 @@ def decision_for_user(*, user: UserDB, db: Session, target_date: date | None = N
     ]
     recovery = recovery_for_date(db, user.id, target)
     training = _latest_training_signal(db, user)
+    nutrition = _nutrition_signal(db, user, target)
     return build_decision(
         goal_states=goal_states,
         recovery=recovery,
+        nutrition=nutrition,
         training=training,
     )

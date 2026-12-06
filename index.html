@@ -5252,6 +5252,46 @@
                   </select>
                 </div>
 
+                <!-- Doświadczenie siłowe + konfiguracja hantli -->
+                <div class="grid grid-cols-2 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider">Staż siłowy</label>
+                    <select id="pStrengthExperience"
+                      class="profile-input w-full px-4 py-3 rounded-xl text-sm text-white outline-none transition-all duration-300"
+                      style="background:rgba(12,13,20,0.98);border:1px solid rgba(255,255,255,0.1);">
+                      <option value="">Nie określono (bezpieczny start)</option>
+                      <option value="beginner">Początkujący (0–12 mies.)</option>
+                      <option value="intermediate">Średniozaawansowany (1–3 lata)</option>
+                      <option value="advanced">Zaawansowany (3+ lata)</option>
+                    </select>
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider">Typ hantli</label>
+                    <select id="pDumbbellType"
+                      class="profile-input w-full px-4 py-3 rounded-xl text-sm text-white outline-none transition-all duration-300"
+                      style="background:rgba(12,13,20,0.98);border:1px solid rgba(255,255,255,0.1);">
+                      <option value="">Dowolny / siłownia</option>
+                      <option value="adjustable">Regulowane</option>
+                      <option value="fixed_set">Zestaw stałych</option>
+                      <option value="single_pair">Jedna stała para</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider">Maks. ciężar 1 hantla (kg)</label>
+                    <input type="number" id="pDumbbellMaxKg" placeholder="np. 24" min="1" max="200" step="0.5"
+                      class="profile-input w-full px-4 py-3 rounded-xl text-sm text-white outline-none transition-all duration-300"
+                      style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider">Skok hantli (kg)</label>
+                    <input type="number" id="pDumbbellIncKg" placeholder="np. 2" min="0.5" max="25" step="0.5"
+                      class="profile-input w-full px-4 py-3 rounded-xl text-sm text-white outline-none transition-all duration-300"
+                      style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);">
+                  </div>
+                </div>
+
                 <!-- Hidden inputs for backward compatibility with existing JS reads -->
                 <input type="hidden" id="pMealsPerDay" value="4">
                 <input type="hidden" id="pDietType" value="standard">
@@ -10370,6 +10410,14 @@
       });
 
       try { updateNavVisibility(); } catch (e) { console.error('[initApp] updateNavVisibility() failed:', e); }
+
+      // Sprawdź status planu z backendu po inicjalizacji aplikacji (awaitable, deduplikowane).
+      if (typeof refreshPlanStatus === 'function') {
+        refreshPlanStatus().then(function () {
+          if (typeof renderPlanStatusBanner === 'function') renderPlanStatusBanner();
+          if (typeof renderPlanTraining === 'function') renderPlanTraining();
+        }).catch(function () { /* ignore */ });
+      }
     }
 
     function saveState() {
@@ -10650,7 +10698,7 @@
         document.getElementById('myDayWorkoutTitle').textContent = data.day_label || 'Dzisiejszy trening';
         const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
         exercises.innerHTML = (data.exercises || []).map(ex => {
-          const target = [ex.sets + ' × ' + ex.reps, ex.weight_kg ? ex.weight_kg + ' kg' : '', ex.rpe ? 'RPE ' + ex.rpe : ''].filter(Boolean).join(' · ');
+          const target = [ex.sets + ' × ' + ex.reps, ex.calibration_required ? 'ciężar do ustalenia w pierwszej serii' : (ex.weight_kg ? ex.weight_kg + ' kg' : ''), ex.rpe ? 'RPE ' + ex.rpe : ''].filter(Boolean).join(' · ');
           return '<div class="rounded-xl border border-white/10 bg-black/20 p-4"><div class="font-bold text-white">' + esc(ex.exercise_name) + '</div><div class="text-sm text-gray-400 mt-1">' + esc(target) + '</div></div>';
         }).join('');
       } catch (error) { status.textContent = 'Nie udało się połączyć z serwerem.'; }
@@ -11602,6 +11650,192 @@
     }
 
 
+    // ════════════════════════════════════════════════════════════════════
+    // PLAN STATUS — stale / equipment-incompatible warnings from backend
+    // ═════════════════════════════════════════════════════════════════════
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // PLAN STATUS — zentralny, awaitable, deduplikowany, wyścigobezpieczny
+    // Stan przydatności planu (stale / sprzęt-niekompatybilny / błąd API).
+    // ═════════════════════════════════════════════════════════════════════════
+
+    const planStatus = {
+      data: null,       // Ostatnia zweryfikowana odpowiedź /app/plan/current
+      error: null,      // Komunikat błędu (pl) gdy weryfikacja nie powiodła się
+      status: 'idle',   // 'idle' | 'loading' | 'verified' | 'error'
+      _seq: 0,          // Rosnący identyfikator żądania — starsza odpowiedź nie nadpisze nowszego statusu
+      _inflight: null,  // Obietnica bieżącego żądania — deduplikuje równoległe wywołania
+    };
+
+    function _planStatusContainer() {
+      return document.getElementById('planTrainingContainer');
+    }
+
+    function _planStatusRemoveBanner() {
+      var el = document.getElementById('planStatusBanner');
+      if (el) el.remove();
+    }
+
+    function _planStatusShowBanner(message, type, retry) {
+      _planStatusRemoveBanner();
+      var container = _planStatusContainer();
+      if (!container) return;
+      var banner = document.createElement('div');
+      banner.id = 'planStatusBanner';
+      banner.className = 'rounded-xl p-4 mb-4 flex items-start gap-3 ' +
+        (type === 'error'
+          ? 'bg-red-500/10 border border-red-500/30 text-red-200'
+          : 'bg-amber-500/10 border border-amber-500/30 text-amber-200');
+      var retryHtml = retry
+        ? '<button type="button" id="planStatusRetryBtn" class="ml-4 flex-shrink-0 px-3 py-1.5 rounded text-xs font-bold border border-current text-current hover:opacity-80" onclick="window.retryPlanStatus && window.retryPlanStatus()">Ponów</button>'
+        : '';
+      banner.innerHTML =
+        '<span class="flex-shrink-0 text-xl mt-0.5">' + (type === 'error' ? '🚫' : '⚠️') + '</span>' +
+        '<div class="flex-1 min-w-0 flex flex-col gap-1">' +
+        '<p class="text-sm font-semibold text-white leading-tight">' + message + '</p>' +
+        '</div>' +
+        retryHtml;
+      container.parentNode.insertBefore(banner, container);
+    }
+
+    // Pobiera surowy status planu z backendu. Rzuca błąd z komunikatem po PL.
+    async function _fetchPlanStatusRaw() {
+      var token = localStorage.getItem('fitai_token');
+      if (!token) throw new Error('Brak tokena dostępu. Zaloguj się ponownie.');
+      if (!window.API_BASE) throw new Error('Brak adresu API.');
+      var res = await fetch(window.API_BASE + '/app/plan/current', {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token },
+      });
+      if (!res.ok) {
+        throw new Error('Serwer zwrócił błąd (' + res.status + ') podczas pobierania statusu planu. Spróbuj ponownie.');
+      }
+      return await res.json().catch(function () { throw new Error('Nieprawidłowa odpowiedź serwera. Spróbuj ponownie.'); });
+    }
+
+    /**
+     * getPlanStatus(force)
+     * — awaitable,
+     * — deduplikuje równoległe żądania do /app/plan/current (_inflight),
+     * — nie nadpisuje nowszego statusu starszą odpowiedzią (_seq),
+     * — zwraca zweryfikowany wynik z pamięci podręcznej bez ponownego żądania.
+     * Zwraca { ok, plan, error, fromCache, status }.
+     */
+    async function getPlanStatus(force) {
+      if (!force && planStatus.status === 'verified' && planStatus.data) {
+        return { ok: true, plan: planStatus.data, error: null, fromCache: true, status: 'verified' };
+      }
+      if (planStatus._inflight) {
+        return planStatus._inflight;
+      }
+      planStatus.status = 'loading';
+      planStatus.error = null;
+      var seq = ++planStatus._seq;
+      var promise = (async function () {
+        try {
+          var data = await _fetchPlanStatusRaw();
+          if (seq !== planStatus._seq) {
+            // Starsza odpowiedź — nie nadpisuj nowszego statusu.
+            return { ok: true, plan: planStatus.data, error: planStatus.error, fromCache: true, status: planStatus.status || 'verified' };
+          }
+          planStatus.data = data;
+          planStatus.error = null;
+          planStatus.status = 'verified';
+          return { ok: true, plan: data, error: null, fromCache: false, status: 'verified' };
+        } catch (e) {
+          var msg = e && e.message ? e.message : 'Błąd pobierania statusu planu.';
+          if (seq !== planStatus._seq) {
+            return { ok: false, plan: null, error: planStatus.error || msg, fromCache: true, status: planStatus.status || 'error' };
+          }
+          planStatus.error = msg;
+          planStatus.status = 'error';
+          return { ok: false, plan: null, error: msg, fromCache: false, status: 'error' };
+        } finally {
+          if (planStatus._inflight === promise) planStatus._inflight = null;
+        }
+      })();
+      planStatus._inflight = promise;
+      return promise;
+    }
+
+    // Wymusza pobranie świeżego statusu (np. po regeneracji planu).
+    function refreshPlanStatus() {
+      return getPlanStatus(true);
+    }
+
+    // Synchroniczna migawka stanu — używana przy renderowaniu (brak migotania niezbadanego planu).
+    function planStatusSnapshot() {
+      return {
+        status: planStatus.status,
+        data: planStatus.data,
+        error: planStatus.error,
+      };
+    }
+
+    // Czy plan jest w pełni używalny (zweryfikowany, nie stale, sprzęt kompatybilny).
+    function isPlanUsable() {
+      return planStatus.status === 'verified' && !!planStatus.data
+        && planStatus.data.plan_stale !== true
+        && planStatus.data.equipment_compatible !== false;
+    }
+
+    // Przyczyna blokady treningu lub { blocked: false }.
+    function planStatusBlockReason() {
+      var snap = planStatusSnapshot();
+      if (snap.status === 'loading') {
+        return { blocked: true, kind: 'loading', message: 'Sprawdzanie statusu planu…', retry: false };
+      }
+      if (snap.status === 'error') {
+        return { blocked: true, kind: 'error', message: snap.error || 'Nie można zweryfikować statusu planu. Spróbuj ponownie.', retry: true };
+      }
+      var data = snap.data;
+      if (!data) {
+        return { blocked: true, kind: 'loading', message: 'Sprawdzanie statusu planu…', retry: false };
+      }
+      if (data.plan_stale === true) {
+        return { blocked: true, kind: 'stale', message: 'Twój zapisany plan jest nieaktualny względem profilu lub sprzętu. Wygeneruj plan ponownie, zanim rozpoczniesz trening.', retry: false };
+      }
+      if (data.equipment_compatible === false) {
+        var missing = '';
+        if (Array.isArray(data.incompatible_exercises) && data.incompatible_exercises.length > 0) {
+          missing = data.incompatible_exercises.map(function (e) {
+            var me = (e.missing_equipment || []).join(', ');
+            return e.exercise_name + (me ? ' — brak: ' + me : '');
+          }).join(', ');
+        }
+        return { blocked: true, kind: 'equipment', message: 'Plan zawiera ćwiczenia wymagające niedostępnego sprzętu: ' + missing + '. Wygeneruj plan ponownie.', retry: false };
+      }
+      return { blocked: false };
+    }
+
+    // Renderuje (lub usuwa) baner statusu na karcie planu treningowego.
+    function renderPlanStatusBanner() {
+      var reason = planStatusBlockReason();
+      _planStatusRemoveBanner();
+      if (!reason.blocked) return;
+      var type = reason.kind === 'error' ? 'error' : 'warn';
+      _planStatusShowBanner(reason.message, type, reason.retry);
+    }
+
+    // Ponów weryfikację statusu po awarii API i odśwież UI.
+    window.retryPlanStatus = function () {
+      return refreshPlanStatus().then(function () {
+        if (typeof renderPlanStatusBanner === 'function') renderPlanStatusBanner();
+        if (typeof renderPlanTraining === 'function') renderPlanTraining();
+      });
+    };
+
+    // Backwards-compatible wrappers (exportowane do window poniżej).
+    async function fetchPlanStatus() {
+      var result = await getPlanStatus();
+      return result.ok ? result.plan : null;
+    }
+
+    async function checkPlanStatusAndWarn() {
+      var result = await getPlanStatus();
+      renderPlanStatusBanner();
+    }
+
     function renderPlanTraining() {
       const container = document.getElementById('planTrainingContainer');
       if (!container) return;
@@ -11609,6 +11843,30 @@
       const p = getCurrentProfile();
       if (!p) { container.innerHTML = ''; return; }
       if (typeof updateActivePlanBadge === 'function') updateActivePlanBadge();
+
+      // Upewnij się, że żądanie statusu jest w locie (deduplikowane), a następnie
+      // wymuś weryfikację przed renderowaniem interaktywnego treningu.
+      var snap = planStatusSnapshot();
+      if (snap.status === 'idle') {
+        void getPlanStatus();
+      }
+      var reason = planStatusBlockReason();
+
+      // Gdy status nie jest jeszcze rozstrzygnięty, nie renderuj interaktywnego planu
+      // (brak migotania niezbadanego planu). Ponownie renderuj po rozstrzygnięciu.
+      if (reason.kind === 'loading') {
+        _planStatusRemoveBanner();
+        container.innerHTML = '<div class="text-center py-16 text-gray-400 text-sm">Sprawdzanie statusu planu…</div>';
+        getPlanStatus().then(function () { renderPlanTraining(); });
+        return;
+      }
+
+      var blocked = reason.blocked;
+      if (blocked) {
+        renderPlanStatusBanner();
+      } else {
+        _planStatusRemoveBanner();
+      }
 
       const days = Array.isArray(state.days) && state.days.length > 0 ? state.days : ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz'];
       const dayIndex = Number.isInteger(state.currentDay) ? state.currentDay : 0;
@@ -11755,9 +12013,10 @@
                   <input type="checkbox"
                     id="ex_check_${i}"
                     ${isDone ? 'checked' : ''}
+                    ${blocked ? ' disabled' : ''}
                     onchange="toggleExerciseCheck(${i}, this.checked)"
                     onclick="event.stopPropagation()"
-                    class="flex-shrink-0 w-4 h-4 accent-cyan-400 cursor-pointer">
+                    class="flex-shrink-0 w-4 h-4 accent-cyan-400 cursor-pointer${blocked ? ' opacity-50 cursor-not-allowed' : ''}">
                   <span class="text-xs font-bold text-gray-600 w-5 text-center flex-shrink-0">${i + 1}</span>
                   <div class="flex-1 min-w-0">
                     <p class="text-sm font-medium text-white ${isDone ? 'line-through' : ''} truncate">${icon} ${name}</p>
@@ -12149,6 +12408,11 @@
     }
 
     function toggleExerciseCheck(index, isChecked) {
+      var reason = planStatusBlockReason();
+      if (reason.blocked) {
+        if (reason.kind !== 'loading' && typeof showToast === 'function') showToast(reason.message, 'error');
+        return;
+      }
       const p = getCurrentProfile();
       if (!p) return;
       const days = Array.isArray(state.days) && state.days.length > 0 ? state.days : ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz'];
@@ -13519,7 +13783,15 @@
     function fillProfileForm(p) {
       if (!p) return;
       const { bmr, tdee, protein } = calculateNutrition(p);
-      const fields = { pName: p.name, pAge: p.age, pHeight: p.height, pWeight: p.weight, pTargetWeight: p.targetWeight, pGender: p.gender, pFrequency: p.frequency, pDietType: p.dietType, pMealsPerDay: p.mealsPerDay, pAllergies: p.allergies, pGoal: p.goal };
+      const fields = {
+        pName: p.name, pAge: p.age, pHeight: p.height, pWeight: p.weight,
+        pTargetWeight: p.targetWeight, pGender: p.gender, pFrequency: p.frequency,
+        pDietType: p.dietType, pMealsPerDay: p.mealsPerDay, pAllergies: p.allergies,
+        pGoal: p.goal, pStrengthExperience: p.strengthTrainingExperience || '',
+        pDumbbellType: p.dumbbellType || '',
+        pDumbbellMaxKg: p.dumbbellMaxKg != null ? p.dumbbellMaxKg : '',
+        pDumbbellIncKg: p.dumbbellIncKg != null ? p.dumbbellIncKg : ''
+      };
       for (const [id, val] of Object.entries(fields)) { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; }
       document.getElementById('calcBMR').textContent = bmr;
       document.getElementById('calcTDEE').textContent = tdee;
@@ -13544,16 +13816,28 @@
       p.mealsPerDay = parseInt(document.getElementById('pMealsPerDay').value) || p.mealsPerDay;
       p.allergies = document.getElementById('pAllergies').value || p.allergies;
       p.goal = document.getElementById('pGoal').value || p.goal;
+      const strExpEl = document.getElementById('pStrengthExperience');
+      if (strExpEl && strExpEl.value) p.strengthTrainingExperience = strExpEl.value;
+      const dbTypeEl = document.getElementById('pDumbbellType');
+      if (dbTypeEl && dbTypeEl.value) p.dumbbellType = dbTypeEl.value;
+      const dbMaxEl = document.getElementById('pDumbbellMaxKg');
+      if (dbMaxEl && dbMaxEl.value !== '') p.dumbbellMaxKg = parseFloat(dbMaxEl.value);
+      const dbIncEl = document.getElementById('pDumbbellIncKg');
+      if (dbIncEl && dbIncEl.value !== '') p.dumbbellIncKg = parseFloat(dbIncEl.value);
 
-      // Oblicz cele odżywiania i regeneruj plan — zachowaj istniejące zachowanie.
+      // Oblicz cele odżywiania i regeneruj plan lokalnie tylko bez sesji API.
       const { tdee, protein } = calculateNutrition(p);
       p.caloriesTarget = tdee; p.proteinTarget = protein;
       p.completed = !!(p.name && p.age && p.weight && p.height);
-      const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
-      p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
+      const hasToken = !!localStorage.getItem('fitai_token');
+      if (!hasToken) {
+        const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
+        p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
+      }
 
       // Zapisz lokalnie natychmiast — dane użytkownika nie giną przy niedostępności backendu.
-      saveState();
+      window._suppressPlanPersist = hasToken;
+      try { saveState(); } finally { window._suppressPlanPersist = false; }
       renderUserSwitcher();
       fillProfileForm(p);
       updateDashboard();
@@ -13588,6 +13872,10 @@
       if (p.goals && p.goals.length) addIf('training_focus', p.goals);
       if (p.sportFocus) addIf('sport_focus', p.sportFocus);
       if (p.sportSpecialization) addIf('sport_specialization', p.sportSpecialization);
+      addIf('strength_training_experience', p.strengthTrainingExperience);
+      addIf('dumbbell_type', p.dumbbellType);
+      if (p.dumbbellMaxKg != null && !isNaN(p.dumbbellMaxKg)) payload.dumbbell_max_kg_per_dumbbell = p.dumbbellMaxKg;
+      if (p.dumbbellIncKg != null && !isNaN(p.dumbbellIncKg)) payload.dumbbell_increment_kg = p.dumbbellIncKg;
 
       const send = () => fetch(apiBase + '/app/profile', {
         method: 'PUT',
@@ -16152,6 +16440,14 @@
       if (typeof renderPlanWeekView === 'function') renderPlanWeekView();
       if (typeof loadPlanForDay === 'function') loadPlanForDay();
 
+      // Odśwież status planu po zapisie/wygenerowaniu — odblokuj UI dopiero po weryfikacji nowego planu.
+      if (typeof refreshPlanStatus === 'function') {
+        refreshPlanStatus().then(function () {
+          if (typeof renderPlanStatusBanner === 'function') renderPlanStatusBanner();
+          if (typeof renderPlanTraining === 'function') renderPlanTraining();
+        });
+      }
+
       const t = document.createElement('div');
       t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);'
         + 'padding:12px 24px;border-radius:12px;font-size:13px;font-weight:600;z-index:9999;'
@@ -18488,12 +18784,25 @@
       }
     }
 
-    function saveGoals() {
+    async function saveGoals() {
       const p = getCurrentProfile();
-      // Goals already saved via toggles - just rebuild plan
-      const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
-      p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
-      saveState();
+      const token = localStorage.getItem('fitai_token');
+      if (token && window.API_BASE) {
+        try {
+          await fetch(window.API_BASE + '/app/profile', {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ training_focus: p.muscleFocus || p.goals || [] })
+          });
+          if (typeof fetchAndRenderPlan === 'function') await fetchAndRenderPlan(true);
+        } catch (e) { console.warn('[saveGoals]', e); }
+        window._suppressPlanPersist = true;
+        try { saveState(); } finally { window._suppressPlanPersist = false; }
+      } else {
+        const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
+        p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
+        saveState();
+      }
       showToast('✅ Cele zapisane! Plan przebudowany.');
     }
 
@@ -18546,11 +18855,25 @@
       renderExclusionChips();
     }
 
-    function saveExclusions() {
+    async function saveExclusions() {
       const p = getCurrentProfile();
-      const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
-      p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
-      saveState();
+      const token = localStorage.getItem('fitai_token');
+      if (token && window.API_BASE) {
+        try {
+          await fetch(window.API_BASE + '/app/profile', {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ avoid_exercises: p.exclusions || [] })
+          });
+          if (typeof fetchAndRenderPlan === 'function') await fetchAndRenderPlan(true);
+        } catch (e) { console.warn('[saveExclusions]', e); }
+        window._suppressPlanPersist = true;
+        try { saveState(); } finally { window._suppressPlanPersist = false; }
+      } else {
+        const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
+        p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
+        saveState();
+      }
       showToast('✅ Wykluczenia zapisane! Plan przebudowany.');
       if (state.view === 'dashboard') loadPlanForDay();
     }
@@ -18565,12 +18888,26 @@
   `).join('');
     }
 
-    function savePreferences() {
+    async function savePreferences() {
       const p = getCurrentProfile();
       p.equipment = Array.from(document.querySelectorAll('.equip-cb:checked')).map(cb => cb.value);
-      const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
-      p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
-      saveState();
+      const token = localStorage.getItem('fitai_token');
+      if (token && window.API_BASE) {
+        try {
+          await fetch(window.API_BASE + '/app/profile', {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ available_equipment: p.equipment || [] })
+          });
+          if (typeof fetchAndRenderPlan === 'function') await fetchAndRenderPlan(true);
+        } catch (e) { console.warn('[savePreferences]', e); }
+        window._suppressPlanPersist = true;
+        try { saveState(); } finally { window._suppressPlanPersist = false; }
+      } else {
+        const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
+        p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
+        saveState();
+      }
       showToast('✅ Preferencje zapisane! Plan przebudowany.');
     }
 
@@ -26334,6 +26671,8 @@
     window.initApp = initApp;
     window.updateDashboard = updateDashboard;
     window.renderPlanTraining = renderPlanTraining;
+    window.checkPlanStatusAndWarn = checkPlanStatusAndWarn;
+    window.fetchPlanStatus = fetchPlanStatus;
     window.toggleExerciseCheck = toggleExerciseCheck;
     window.toggleExHowTo = toggleExHowTo;
     window.openPlanBuilderModal = openPlanBuilderModal;
@@ -31299,7 +31638,7 @@
           source: item?.source || 'custom',
           sets: Number(item?.sets || 0),
           reps: Number(item?.reps || 0),
-          weight_kg: Number(item?.weight_kg ?? item?.weight ?? 0),
+          weight_kg: item?.weight_kg ?? null,
           rpe: item?.rpe ?? null,
           checked: !!(item?.checked ?? item?.done),
           notes: item?.notes || '',
@@ -31576,15 +31915,15 @@
                   <div class="mt-3 grid gap-2 md:grid-cols-4 items-end">
                     <label class="text-xs text-gray-400 block">
                       Serie
-                      <input type="number" min="1" value="${Number(item.sets || 0)}" class="mt-1 w-full rounded-xl px-3 py-2 text-sm" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);" onchange="swapDayWorkout('${item.item_id}', { sets: Number(this.value) || 0, reps: ${Number(item.reps || 0)}, weight_kg: ${Number(item.weight_kg || 0)} })">
+                      <input type="number" min="1" value="${Number(item.sets || 0)}" class="mt-1 w-full rounded-xl px-3 py-2 text-sm" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);" onchange="swapDayWorkout('${item.item_id}', { sets: Number(this.value) || 0, reps: ${Number(item.reps || 0)}, weight_kg: ${item.weight_kg != null ? Number(item.weight_kg) : 0} })">
                     </label>
                     <label class="text-xs text-gray-400 block">
                       Powt.
-                      <input type="number" min="1" value="${Number(item.reps || 0)}" class="mt-1 w-full rounded-xl px-3 py-2 text-sm" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);" onchange="swapDayWorkout('${item.item_id}', { sets: ${Number(item.sets || 0)}, reps: Number(this.value) || 0, weight_kg: ${Number(item.weight_kg || 0)} })">
+                      <input type="number" min="1" value="${Number(item.reps || 0)}" class="mt-1 w-full rounded-xl px-3 py-2 text-sm" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);" onchange="swapDayWorkout('${item.item_id}', { sets: ${Number(item.sets || 0)}, reps: Number(this.value) || 0, weight_kg: ${item.weight_kg != null ? Number(item.weight_kg) : 0} })">
                     </label>
                     <label class="text-xs text-gray-400 block">
                       Ciężar (kg)
-                      <input type="number" min="0" step="0.5" value="${Number(item.weight_kg || 0)}" class="mt-1 w-full rounded-xl px-3 py-2 text-sm" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);" onchange="swapDayWorkout('${item.item_id}', { sets: ${Number(item.sets || 0)}, reps: ${Number(item.reps || 0)}, weight_kg: Number(this.value) || 0 })">
+                      <input type="number" min="0" step="0.5" value="${item.weight_kg != null ? Number(item.weight_kg) : ''}" class="mt-1 w-full rounded-xl px-3 py-2 text-sm" style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);" onchange="swapDayWorkout('${item.item_id}', { sets: ${Number(item.sets || 0)}, reps: ${Number(item.reps || 0)}, weight_kg: Number(this.value) || 0 })">
                     </label>
                     <div class="flex flex-wrap gap-2">
                       <button onclick="editDayWorkout('${item.item_id}')" class="btn-outline-cyan px-3 py-2 rounded-xl text-xs font-bold">✏️ Edytuj</button>
@@ -31665,18 +32004,20 @@
         if (sets === null) return;
         const reps = prompt('Powtórzenia', String(item.reps ?? 0));
         if (reps === null) return;
-        const weightKg = prompt('Ciężar (kg)', String(item.weight_kg ?? 0));
+        const weightKg = prompt('Ciężar (kg)', item.weight_kg != null ? String(item.weight_kg) : '');
         if (weightKg === null) return;
+        const parsedWeight = weightKg.trim() === '' ? null : (Number(weightKg) || 0);
         await swapItem(itemId, 'workout', {
           new_name: item.name,
           new_kcal: 0,
           new_protein: 0,
           sets: Number(sets) || 0,
           reps: Number(reps) || 0,
-          weight_kg: Number(weightKg) || 0,
+          weight_kg: parsedWeight,
         });
         item.sets = Number(sets) || 0;
         item.reps = Number(reps) || 0;
+        item.weight_kg = parsedWeight;
         item.weight_kg = Number(weightKg) || 0;
         renderActiveDayExercises();
       }
@@ -31761,7 +32102,7 @@
           source: exercise?.source || 'plan',
           sets: Number(exercise?.sets || 0),
           reps: Number(exercise?.reps || 0),
-          weight_kg: Number(exercise?.weight || exercise?.weight_kg || 0),
+          weight_kg: exercise?.weight_kg != null ? Number(exercise?.weight_kg) : null,
           rpe: exercise?.rpe ?? null,
         });
       }
@@ -32420,7 +32761,6 @@
         if (!token) return;
         var base = (typeof window.API_BASE === 'string') ? window.API_BASE : '';
 
-        try {
         var res = await fetch(base + '/app/profile', {
           headers: { 'Authorization': 'Bearer ' + token }
         });
@@ -32471,9 +32811,14 @@
           p.equipment = api.available_equipment;
         if (Array.isArray(api.avoid_exercises) && api.avoid_exercises.length)
           p.exclusions = api.avoid_exercises;
+        if (api.injuries) p.injuries = api.injuries;
         if (api.health_limitations) p.injuries = api.health_limitations;
         if (api.sport_focus) p.sportFocus = api.sport_focus;
         if (api.sport_specialization) p.sportSpecialization = api.sport_specialization;
+        if (api.strength_training_experience) p.strengthTrainingExperience = api.strength_training_experience;
+        if (api.dumbbell_type) p.dumbbellType = api.dumbbell_type;
+        if (api.dumbbell_max_kg_per_dumbbell != null) p.dumbbellMaxKg = api.dumbbell_max_kg_per_dumbbell;
+        if (api.dumbbell_increment_kg != null) p.dumbbellIncKg = api.dumbbell_increment_kg;
         p.caloriesTarget = api.calories_target || p.caloriesTarget;
         p.proteinTarget = api.protein_target || p.proteinTarget;
         p.streak_days = api.streak_days || 0;
@@ -32770,6 +33115,13 @@
 
           if (typeof window.syncProfileFromBackend === 'function') window.syncProfileFromBackend();
           if (typeof window.loadEvolveTodayHub === 'function') window.loadEvolveTodayHub();
+          // Odśwież status planu po regeneracji — odblokuj UI dopiero po zweryfikowaniu nowego planu.
+          if (typeof window.refreshPlanStatus === 'function') {
+            window.refreshPlanStatus().then(function () {
+              if (typeof window.renderPlanStatusBanner === 'function') window.renderPlanStatusBanner();
+              if (typeof window.renderPlanTraining === 'function') window.renderPlanTraining();
+            });
+          }
         } catch (err) {
           if (typeof showToast === 'function') {
             showToast('Błąd generowania planu: ' + err.message, 'error');
@@ -34740,7 +35092,7 @@
               '<span style="color:#64748b;font-size:11px;text-align:center;padding-top:10px;">S' + i + '</span>' +
               '<input data-ex-key="' + esc(ex.exercise_key) + '" data-set="' + i + '" data-field="reps" type="number" min="0" value="' + esc(saved.actual_reps != null ? saved.actual_reps : (ex.reps || '')) + '" placeholder="powt." style="' + setInputStyle() + '"' + disabled + '>' +
               '<div>' +
-              '<input data-ex-key="' + esc(ex.exercise_key) + '" data-set="' + i + '" data-field="weight" type="number" min="0" step="0.5" value="' + esc(saved.actual_weight_kg != null ? saved.actual_weight_kg : (ex.weight_kg || 0)) + '" placeholder="kg" style="' + setInputStyle() + 'width:100%;"' + disabled + '>' +
+              '<input data-ex-key="' + esc(ex.exercise_key) + '" data-set="' + i + '" data-field="weight" type="number" min="0" step="0.5" value="' + esc(saved.actual_weight_kg != null ? saved.actual_weight_kg : (ex.weight_kg != null ? ex.weight_kg : '')) + '" placeholder="kg" style="' + setInputStyle() + 'width:100%;"' + disabled + '>' +
               ghostHint +
               '</div>' +
               '<input data-ex-key="' + esc(ex.exercise_key) + '" data-set="' + i + '" data-field="rpe" type="number" min="1" max="10" value="' + esc(saved.actual_rpe != null ? saved.actual_rpe : (ex.rpe || '')) + '" placeholder="RPE" style="' + setInputStyle() + '"' + disabled + '>' +
@@ -34755,7 +35107,7 @@
           return '<section style="padding:14px;border-radius:14px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);margin-bottom:10px;">' +
             '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">' +
             '<div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><div style="font-size:14px;font-weight:700;color:#f8fafc;">' + esc(ex.exercise_name) + '</div>' + sportLogButton + '</div>' +
-            '<div style="font-size:11px;color:#64748b;margin-top:3px;">Plan: ' + esc(ex.sets || 0) + ' × ' + esc(ex.reps || 0) + (ex.weight_kg ? ' · ' + esc(ex.weight_kg) + ' kg' : '') + (ex.rpe ? ' · RPE ' + esc(ex.rpe) : '') + '</div></div>' +
+            '<div style="font-size:11px;color:#64748b;margin-top:3px;">Plan: ' + esc(ex.sets || 0) + ' × ' + esc(ex.reps || 0) + (ex.calibration_required ? ' · ciężar do ustalenia w pierwszej serii' : (ex.weight_kg ? ' · ' + esc(ex.weight_kg) + ' kg' : '')) + (ex.rpe ? ' · RPE ' + esc(ex.rpe) : '') + '</div></div>' +
             '</div>' +
             '<div style="display:grid;grid-template-columns:32px 1fr 1fr 1fr auto;gap:7px;margin-top:12px;color:#475569;font-size:10px;text-transform:uppercase;letter-spacing:.05em;"><span></span><span>Powt.</span><span>Kg</span><span>RPE</span><span></span></div>' +
             rows.join('') +
@@ -35652,6 +36004,17 @@
         return;
       }
 
+      // Blokuj rozpoczęcie sesji finché status planu nie zostanie zweryfikowany.
+      var startReason = planStatusBlockReason();
+      if (startReason.blocked) {
+        if (typeof showToast === 'function') {
+          showToast(startReason.message, 'error');
+        } else {
+          alert(startReason.message);
+        }
+        return;
+      }
+
       var btn = document.getElementById('todayStartWorkoutBtn');
       var origHtml = btn ? btn.innerHTML : '';
       if (btn) {
@@ -35674,8 +36037,12 @@
           if (typeof msg === 'object') {
             if (msg.code === 'TRAINING_START_BLOCKED') {
               msg = 'Trening wstrzymany przez Decision Engine (' + (msg.action || 'regeneracja') + ').';
+            } else if (msg.code === 'equipment_incompatible') {
+              msg = 'Nie można rozpocząć treningu: plan zawiera ćwiczenia wymagające niedostępnego sprzętu. Wygeneruj plan ponownie.';
+            } else if (msg.code === 'plan_stale' || res.status === 409) {
+              msg = 'Twój plan jest nieaktualny. Wygeneruj go ponownie przed rozpoczęciem treningu.';
             } else {
-              msg = JSON.stringify(msg);
+              msg = 'Nie udało się rozpocząć treningu. Spróbuj ponownie.';
             }
           }
           if (typeof showToast === 'function') {
@@ -35894,7 +36261,8 @@
           var exKey = ex.exercise_key || ('exercise-' + (exIdx + 1));
           var exSets = Math.max(1, Number(ex.sets || 3));
           var exReps = ex.reps || 8;
-          var exWeight = ex.weight_kg || 0;
+          var exWeight = ex.weight_kg != null ? ex.weight_kg : 0;
+          var exCalibration = ex.calibration_required;
           var exTargetRpe = ex.rpe || 7;
 
           var loggedSetsForEx = (curSession.sets || []).filter(function (s) {
@@ -35938,7 +36306,7 @@
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
             <div>
               <h4 style="font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:#fff;margin:0;">${exIdx + 1}. ${ex.exercise_name || 'Ćwiczenie'}</h4>
-              <p style="font-size:11px;color:#94a3b8;margin:2px 0 0;">Cel: ${exSets} serii × ${exReps} powt. ${exWeight ? ('· ' + exWeight + ' kg') : ''} ${exTargetRpe ? ('· RPE ' + exTargetRpe) : ''}</p>
+              <p style="font-size:11px;color:#94a3b8;margin:2px 0 0;">Cel: ${exSets} serii × ${exReps} powt. ${exCalibration ? '· ciężar do ustalenia w pierwszej serii' : (exWeight ? ('· ' + exWeight + ' kg') : '')} ${exTargetRpe ? ('· RPE ' + exTargetRpe) : ''}</p>
             </div>
             <span style="font-size:11px;font-weight:700;color:#a78bfa;padding:3px 8px;border-radius:8px;background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.2);">
               ${loggedSetsForEx.length}/${exSets} serii

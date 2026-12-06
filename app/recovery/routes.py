@@ -98,6 +98,47 @@ def recovery_for_date(session: Session, user_id: str, target_date: date) -> dict
     result = evaluate_recovery(log)
     result["date"] = target_date.isoformat()
     result["has_checkin"] = log is not None
+
+    window_start = target_date - timedelta(days=4)
+    prior_logs = list(
+        session.exec(
+            select(DailyLogDB)
+            .where(DailyLogDB.user_id == user_id)
+            .where(DailyLogDB.log_date >= window_start)
+            .where(DailyLogDB.log_date < target_date)
+            .order_by(DailyLogDB.log_date.desc())
+        ).all()
+    )
+    prior_scores = []
+    for row in prior_logs:
+        ev = evaluate_recovery(row)
+        if ev.get("readiness_score") is not None:
+            prior_scores.append(float(ev["readiness_score"]))
+
+    result["trend_window_days"] = len(prior_scores)
+    result["recent_average_readiness"] = (
+        round(sum(prior_scores) / len(prior_scores), 1) if prior_scores else None
+    )
+    chronic_drop = (
+        len(prior_scores) >= 3
+        and all(score < 60.0 for score in prior_scores[:3])
+    )
+    result["chronic_fatigue_detected"] = chronic_drop
+
+    # Jeśli użytkownik miał 3+ kolejne dni z niską gotowością (<60), a dzisiejszy wynik
+    # tylko nieznacznie przekroczył próg gotowości (75..81), zachowaj ostrożność (reduce_volume_25).
+    today_score = result.get("readiness_score")
+    if (
+        chronic_drop
+        and result.get("status") == "ready"
+        and today_score is not None
+        and float(today_score) < 82.0
+    ):
+        result["status"] = "caution"
+        result["constraint"] = "reduce_volume_25"
+        result["plan_effect"] = "Wykryto kumulację zmęczenia z ostatnich 3+ dni — tymczasowa redukcja objętości o ~25%."
+        result["message"] = "Ostatnie dni pokazują niską regenerację mimo poprawy dziś — trenuj ostrożnie z mniejszą objętością."
+
     return result
 
 

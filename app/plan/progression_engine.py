@@ -35,6 +35,12 @@ def round_to_step(weight: float, step: float) -> float:
     return max(0.0, round(round(weight / step) * step, 2))
 
 
+def _is_explosiveness_goal(goal: str | None) -> bool:
+    """True gdy cel treningowy to eksplozywność/skoczność (ruchy szybkie, nie maksymalny ciężar)."""
+    goal_str = (goal or "").lower().strip()
+    return any(k in goal_str for k in ("skoczność", "skocznosc", "eksplozywność", "eksplozywnosc"))
+
+
 def get_weight_step(equipment: list[str] | None) -> float:
     """Zwróć krok wagowy dla danego sprzętu."""
     if not equipment:
@@ -71,6 +77,25 @@ def get_rep_range_for_goal(goal: str | None, exercise_type: str) -> tuple[int, i
         ranges = GOAL_REPS_RANGES["default"]
 
     return ranges[ex_type]
+
+
+# Ćwiczenia eksplozywne/plyometryczne z ISTNIEJĄCEJ puli bazy ćwiczeń.
+# Nie dodajemy nowych ćwiczeń — korzystamy wyłącznie z identyfikatorów już
+# obecnych w modelu danych (respektowane też przez generator planów).
+EXPLOSIVE_EXERCISE_IDS: frozenset[str] = frozenset(
+    {"box_jumps", "kettlebell_swing", "clean_and_press"}
+)
+
+
+def _is_explosive_exercise(exercise_key: str | None) -> bool:
+    """True gdy podany klucz ćwiczenia to réelne ćwiczenie eksplozywne/plyometryczne.
+
+    Identyfikacja oparta wyłącznie na istniejącym identyfikatorze z modelu danych
+    (brak nowych pól ani metadanych ćwiczeń).
+    """
+    if not exercise_key:
+        return False
+    return str(exercise_key).strip().lower() in EXPLOSIVE_EXERCISE_IDS
 
 
 def estimate_starting_weight(
@@ -160,6 +185,11 @@ def decide_next_step(
     equipment: list[str] | None,
     sessions_without_progress: int = 0,
     target_rir: int | None = None,
+    goal: str | None = None,
+    exercise_key: str | None = None,
+    reps_at_current_weight: int | None = None,
+    dumbbell_max_kg_per_dumbbell: float | None = None,
+    dumbbell_increment_kg: float | None = None,
 ) -> dict:
     """
     Podwójna progresja: decyduj o kolejnym kroku (ciężar vs powtórzenia).
@@ -168,8 +198,13 @@ def decide_next_step(
         dict: action, next_weight, next_reps, reason
     """
     eq_set = {str(e).lower().strip() for e in (equipment or [])}
+
     is_pure_bodyweight = (eq_set and eq_set <= {"bodyweight"}) or (current_weight == 0.0 and not equipment)
-    step = get_weight_step(equipment)
+    is_dumbbell = any("hant" in e or "dumbbell" in e for e in eq_set)
+    if is_dumbbell and dumbbell_increment_kg is not None and dumbbell_increment_kg > 0:
+        step = float(dumbbell_increment_kg)
+    else:
+        step = get_weight_step(equipment)
 
     # Progi RPE z uwzględnieniem RIR (Reps In Reserve): RPE ≈ 10 - RIR.
     # Domyślny target_rir=2 → progi維持 przy RPE 8.5, redukcja przy 9.0.
@@ -259,6 +294,19 @@ def decide_next_step(
             "reason": f"Brak progresji przez {stagnation} sesji — utrzymuję obciążenie (przerwana progresja).",
         }
 
+    # Eksplozywność: dla rzeczywistych ćwiczeń eksplozywnych/plyometrycznych (np. box jumps,
+    # kettlebell swing, clean and press) nie stosuj ślepej progresji obciążenia ani powtórzeń.
+    # Zachowaj receptę — jakość ruchu i szybkość są priorytetem, nie ciężar. Zwykłe ćwiczenia
+    # siłkowe w planie eksplozywności progresują normalnie z istniejącymi zabezpieczeniami RPE/RIR.
+    # Sprawdzenie oparte wyłącznie na istniejącym identyfikatorze ćwiczenia z modelu danych.
+    if _is_explosiveness_goal(goal) and _is_explosive_exercise(exercise_key):
+        return {
+            "action": "maintain",
+            "next_weight": current_weight,
+            "next_reps": current_reps,
+            "reason": f"Ćwiczenie eksplozywne ({exercise_key}): utrzymuję receptę ({current_weight} kg, {current_reps} powt.) — progresja przez jakość ruchu, nie przez większy obciążenie lub liczbę powtórzeń",
+        }
+
     # 4. Progresja dla masy własnej
     if is_pure_bodyweight or current_weight <= 0:
         if current_reps >= reps_max:
@@ -280,7 +328,31 @@ def decide_next_step(
     # 5. Podwójna progresja z ciężarem zewnętrznym:
     # Czy osiągnięto górę zakresu powtórzeń?
     if current_reps >= reps_max:
-        # Podnieś ciężar o 1 krok, wróć do dolnej granicy zakresu powtórzeń
+        # Zwiększaj obciążenie tylko gdy użytkownik już udowodnił górę zakresu
+        # przy obecnym ciężarze (reps_at_current_weight). Zapobiega to ślepej
+        # progresji po pojedynczym, niepewnym treningu — wymagana jest spójna
+        # wykonawczość. Brak takiego dowodu → utrzymanie, nie podwyższenie.
+        demonstrated_at_weight = reps_at_current_weight if reps_at_current_weight is not None else current_reps
+        if demonstrated_at_weight < reps_max:
+            return {
+                "action": "maintain",
+                "next_weight": current_weight,
+                "next_reps": current_reps,
+                "reason": f"Brak potwierdzonego pełnego zakresu ({reps_max}) przy obecnym ciężarze — utrzymuję {current_weight} kg, nie zwiększam obciążenia.",
+            }
+        # Siła / hipertrofia / inne: podnieś ciężar o 1 krok, wróć do dolnej granicy zakresu powtórzeń.
+        # Eksplozywność jest obsługiwana wcześniej (ćwiczenia eksplozywne utrzymują receptę),
+        # więc tutaj docierają tylko zwykłe ćwiczenia siłkowe — progresja bez zmian.
+        if is_dumbbell and dumbbell_max_kg_per_dumbbell is not None:
+            cap = float(dumbbell_max_kg_per_dumbbell)
+            if current_weight >= cap:
+                # Osiągnięto limit hantli użytkownika — zamiast przekraczać sprzęt, progresuj powtórzenia lub utrzymuj.
+                return {
+                    "action": "progress_reps" if current_reps < reps_max + 3 else "maintain",
+                    "next_weight": cap,
+                    "next_reps": min(current_reps + 1, reps_max + 3),
+                    "reason": f"Osiągnięto maksymalny ciężar hantli ({cap} kg) — zwiększam powtórzenia zamiast obciążenia.",
+                }
         new_weight = round_to_step(current_weight + step, step)
 
         # Bezpieczeństwo: limit skoku maksymalnie 10% bieżącego ciężaru (chyba że 1 krok to minimum)
@@ -289,6 +361,8 @@ def decide_next_step(
             new_weight = round_to_step(current_weight + max_jump, step)
         if new_weight <= current_weight:
             new_weight = current_weight + step
+        if is_dumbbell and dumbbell_max_kg_per_dumbbell is not None:
+            new_weight = min(new_weight, float(dumbbell_max_kg_per_dumbbell))
 
         return {
             "action": "progress_load",

@@ -13,6 +13,12 @@ from app.auth.dependencies import get_current_user
 from app.database import get_session
 from app.legacy_routes import _is_profile_ready_for_plan
 from app.plan.deterministic import _normalize_weekday, build_deterministic_plan
+from app.plan.equipment_validator import (
+    EquipmentCompatibilityResult,
+    is_exercise_compatible,
+    normalize_user_equipment,
+    validate_plan_exercises,
+)
 from app.plan.progress_evidence import build_planning_progress_evidence
 from app.training.history import list_completed_training_history
 from app.training.progress import build_progress_evidence
@@ -137,6 +143,9 @@ def _profile_inputs(user: UserDB) -> dict:
     return {
         "goal": user.goal,
         "frequency": user.frequency,
+        "age": user.age,
+        "weight": user.weight,
+        "target_weight": user.target_weight,
         "sports": user.get_list("sports_json"),
         "training_focus": user.get_list("training_focus_json"),
         "improvement_areas": user.get_list("improvement_areas_json"),
@@ -150,8 +159,13 @@ def _profile_inputs(user: UserDB) -> dict:
         "sport_training_schedule": user.get_dict("sport_training_schedule_json"),
         "basketball_position": user.basketball_position,
         "training_experience": user.training_experience,
+        "strength_training_experience": getattr(user, "strength_training_experience", None),
+        "dumbbell_type": getattr(user, "dumbbell_type", None),
+        "dumbbell_max_kg_per_dumbbell": getattr(user, "dumbbell_max_kg_per_dumbbell", None),
+        "dumbbell_increment_kg": getattr(user, "dumbbell_increment_kg", None),
         "equipment": user.equipment,
         "health_limitations": user.health_limitations,
+        "injuries": getattr(user, "injuries", None),
     }
 
 
@@ -278,9 +292,9 @@ button,a{border-radius:10px;padding:11px 14px;font-weight:800;text-decoration:no
 const token=localStorage.getItem("fitai_token"), H=()=>({Authorization:"Bearer "+token}), out=document.getElementById("out");
 async function api(path,opt={}){return fetch(path,{...opt,headers:{...H(),...(opt.headers||{})}})}
 const WEEKDAYS=["Poniedziałek","Wtorek","Środa","Czwartek","Piątek","Sobota","Niedziela"];
-function renderSportSchedule(days,windows={}){const el=document.getElementById("sportScheduleDays");el.innerHTML=WEEKDAYS.map(day=>{const w=windows[day]||{};return '<div style="padding:10px;border:1px solid #30394a;border-radius:10px;display:grid;gap:8px"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input type="checkbox" name="sportDay" value="'+esc(day)+'" '+(days.includes(day)?'checked':'')+' style="accent-color:#8b5cf6;width:18px;height:18px"> '+esc(day)+'</label><div style="display:flex;gap:6px;align-items:center"><input aria-label="Sport '+esc(day)+' od" type="time" name="sportStart" data-day="'+esc(day)+'" value="'+esc(w.start||'')+'" style="min-width:0;width:50%;background:#090b10;color:#f5f7fb;border:1px solid #30394a;border-radius:6px;padding:5px"><span>-</span><input aria-label="Sport '+esc(day)+' do" type="time" name="sportEnd" data-day="'+esc(day)+'" value="'+esc(w.end||'')+'" style="min-width:0;width:50%;background:#090b10;color:#f5f7fb;border:1px solid #30394a;border-radius:6px;padding:5px"></div></div>'}).join("")}
-async function loadSportSchedule(){const status=document.getElementById("sportScheduleStatus");try{const r=await api("/app/profile"),data=await r.json();if(!r.ok)throw new Error(data.detail||"Nie udało się pobrać profilu sportowego");document.getElementById("sportFocus").value=data.sport_focus||"";document.getElementById("sportSpecialization").value=data.sport_specialization||"";renderSportSchedule(data.sport_training_days||[],data.sport_training_schedule?.windows||{});status.textContent=(data.sport_training_days||[]).length?"Zapisana konfiguracja sportowa":"Nie ustawiono stałych treningów sportowych."}catch(error){status.textContent="Błąd ładowania: "+error.message}}
-document.getElementById("saveSportSchedule").onclick=async()=>{const status=document.getElementById("sportScheduleStatus"),days=Array.from(document.querySelectorAll('input[name="sportDay"]:checked')).map(el=>el.value),windows={};const focus=document.getElementById("sportFocus").value.trim(),specialization=document.getElementById("sportSpecialization").value.trim();if(days.length&&!focus){status.textContent="Podaj nazwę sportu przed zapisaniem dni treningowych.";return}for(const day of days){const start=document.querySelector('input[name="sportStart"][data-day="'+day+'"]').value,end=document.querySelector('input[name="sportEnd"][data-day="'+day+'"]').value;if(Boolean(start)!==Boolean(end)){status.textContent="Uzupełnij obie godziny albo pozostaw oba pola puste: "+day+".";return}if(start&&end)windows[day]={start,end}}const button=document.getElementById("saveSportSchedule");button.disabled=true;status.textContent="Zapisywanie...";try{const r=await api("/app/sport-config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sport_focus:focus,sport_specialization:specialization,sport_training_days:days,sport_training_windows:windows})}),data=await r.json();if(!r.ok)throw new Error(data.detail||"Nie udało się zapisać treningów sportowych");renderSportSchedule(data.sport_training_days||days,data.sport_training_windows||{});status.textContent="Treningi sportowe zapisane. W razie zmian odśwież plan.";await load()}catch(error){status.textContent="Błąd zapisu: "+error.message}finally{button.disabled=false}};
+function renderSportSchedule(days,windows={},intensities={}){const el=document.getElementById("sportScheduleDays");el.innerHTML=WEEKDAYS.map(day=>{const w=windows[day]||{};const intMap={"light":"Lekki","moderate":"Umiarkowany","demanding":"Wymagający"};const intOpts=["light","moderate","demanding"].map(k=>'<option value="'+k+'" '+(intensities[day]===k?'selected':'')+'>'+intMap[k]+'</option>').join("");return '<div style="padding:10px;border:1px solid #30394a;border-radius:10px;display:grid;gap:8px"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input type="checkbox" name="sportDay" value="'+esc(day)+'" '+(days.includes(day)?'checked':'')+' style="accent-color:#8b5cf6;width:18px;height:18px"> '+esc(day)+'</label><div style="display:flex;gap:6px;align-items:center"><input aria-label="Sport '+esc(day)+' od" type="time" name="sportStart" data-day="'+esc(day)+'" value="'+esc(w.start||'')+'" style="min-width:0;width:50%;background:#090b10;color:#f5f7fb;border:1px solid #30394a;border-radius:6px;padding:5px"><span>-</span><input aria-label="Sport '+esc(day)+' do" type="time" name="sportEnd" data-day="'+esc(day)+'" value="'+esc(w.end||'')+'" style="min-width:0;width:50%;background:#090b10;color:#f5f7fb;border:1px solid #30394a;border-radius:6px;padding:5px"></div><label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#aeb7c8">Intensywność<select name="sportIntensity" data-day="'+esc(day)+'" style="background:#090b10;color:#f5f7fb;border:1px solid #30394a;border-radius:6px;padding:4px 8px;font-size:12px">'+intOpts+'</select></label></div>'}).join("")}
+async function loadSportSchedule(){const status=document.getElementById("sportScheduleStatus");try{const r=await api("/app/profile"),data=await r.json();if(!r.ok)throw new Error(data.detail||"Nie udało się pobrać profilu sportowego");document.getElementById("sportFocus").value=data.sport_focus||"";document.getElementById("sportSpecialization").value=data.sport_specialization||"";const sched=data.sport_training_schedule||{};renderSportSchedule(data.sport_training_days||[],sched.windows||{},sched.intensities||{});status.textContent=(data.sport_training_days||[]).length?"Zapisana konfiguracja sportowa":"Nie ustawiono stałych treningów sportowych."}catch(error){status.textContent="Błąd ładowania: "+error.message}}
+document.getElementById("saveSportSchedule").onclick=async()=>{const status=document.getElementById("sportScheduleStatus"),days=Array.from(document.querySelectorAll('input[name="sportDay"]:checked')).map(el=>el.value),windows={},intensities={};const focus=document.getElementById("sportFocus").value.trim(),specialization=document.getElementById("sportSpecialization").value.trim();if(days.length&&!focus){status.textContent="Podaj nazwę sportu przed zapisaniem dni treningowych.";return}for(const day of days){const start=document.querySelector('input[name="sportStart"][data-day="'+day+'"]').value,end=document.querySelector('input[name="sportEnd"][data-day="'+day+'"]').value;if(Boolean(start)!==Boolean(end)){status.textContent="Uzupełnij obie godziny albo pozostaw oba pola puste: "+day+".";return}if(start&&end)windows[day]={start,end}const intEl=document.querySelector('select[name="sportIntensity"][data-day="'+day+'"]');if(intEl)intensities[day]=intEl.value}const button=document.getElementById("saveSportSchedule");button.disabled=true;status.textContent="Zapisywanie...";try{const r=await api("/app/sport-config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sport_focus:focus,sport_specialization:specialization,sport_training_days:days,sport_training_windows:windows,sport_training_intensities:intensities})}),data=await r.json();if(!r.ok)throw new Error(data.detail||"Nie udało się zapisać treningów sportowych");renderSportSchedule(data.sport_training_days||days,data.sport_training_windows||{},data.sport_training_intensities||{});status.textContent="Treningi sportowe zapisane. W razie zmian odśwież plan.";await load()}catch(error){status.textContent="Błąd zapisu: "+error.message}finally{button.disabled=false}};
 function renderAvailability(days,windows={}){const el=document.getElementById("availabilityDays");el.innerHTML=WEEKDAYS.map(day=>{const w=windows[day]||{};return '<div style="padding:10px;border:1px solid #30394a;border-radius:10px;display:grid;gap:8px"><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input type="checkbox" name="availabilityDay" value="'+esc(day)+'" '+(days.includes(day)?'checked':'')+' style="accent-color:#8b5cf6;width:18px;height:18px"> '+esc(day)+'</label><span class="muted" style="font-size:12px">Okno godzinowe (opcjonalne)</span><div style="display:flex;gap:6px;align-items:center"><input aria-label="'+esc(day)+' od" type="time" name="availabilityStart" data-day="'+esc(day)+'" value="'+esc(w.start||'')+'" style="min-width:0;width:50%;background:#090b10;color:#f5f7fb;border:1px solid #30394a;border-radius:6px;padding:5px"><span>-</span><input aria-label="'+esc(day)+' do" type="time" name="availabilityEnd" data-day="'+esc(day)+'" value="'+esc(w.end||'')+'" style="min-width:0;width:50%;background:#090b10;color:#f5f7fb;border:1px solid #30394a;border-radius:6px;padding:5px"></div></div>'}).join("")}
 async function loadAvailability(){const status=document.getElementById("availabilityStatus");try{const r=await api("/app/plan/availability"),data=await r.json();if(!r.ok)throw new Error(data.detail||"Nie udało się pobrać dostępności");const days=Array.isArray(data.days)&&data.days.length?data.days:WEEKDAYS;renderAvailability(days,data.windows||{});const duration=document.getElementById("sessionDuration");if(duration)duration.value=String(data.session_duration_minutes||60);status.textContent=Array.isArray(data.days)&&data.days.length?"Zapisana dostępność":"Nie ustawiono ograniczeń - wszystkie dni są dostępne."}catch(error){status.textContent="Błąd ładowania: "+error.message}}
 document.getElementById("saveAvailability").onclick=async()=>{const status=document.getElementById("availabilityStatus"),days=Array.from(document.querySelectorAll('input[name="availabilityDay"]:checked')).map(el=>el.value),windows={};if(!days.length){status.textContent="Zaznacz co najmniej jeden dzień.";return}for(const day of days){const start=document.querySelector('input[name="availabilityStart"][data-day="'+day+'"]').value,end=document.querySelector('input[name="availabilityEnd"][data-day="'+day+'"]').value;if(Boolean(start)!==Boolean(end)){status.textContent="Uzupełnij obie godziny albo pozostaw oba pola puste: "+day+".";return}if(start&&end)windows[day]={start,end}}const button=document.getElementById("saveAvailability");button.disabled=true;status.textContent="Zapisywanie...";try{const r=await api("/app/plan/availability",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({days,windows,session_duration_minutes:Number(document.getElementById("sessionDuration").value)})}),data=await r.json();if(!r.ok)throw new Error(data.detail||"Nie udało się zapisać dostępności");renderAvailability(data.days||days,data.windows||{});status.textContent="Dostępność zapisana. Plan może wymagać ponownego wygenerowania.";await load()}catch(error){status.textContent="Błąd zapisu: "+error.message}finally{button.disabled=false}};
@@ -463,6 +477,58 @@ def app_get_plan(
         result.setdefault("generated_at", None)
         result.setdefault("weekly_goal", None)
 
+        # Ocena aktualności planu (provenance fingerprint) — inline, by uniknąć importu cyklicznego.
+        provenance = raw.get("_evolve_core") if isinstance(raw, dict) else None
+        plan_stale = True  # Domyślnie plan bez provenance jest stale
+        if isinstance(provenance, dict):
+            latest_assessment = session.exec(
+                select(AssessmentDB)
+                .where(AssessmentDB.user_id == user.id)
+                .order_by(AssessmentDB.assessment_version.desc(), AssessmentDB.created_at.desc())
+            ).first()
+            current_assessment = _assessment_inputs(latest_assessment)
+
+            plan_stale = False
+            if provenance.get("assessment_id") != (latest_assessment.id if latest_assessment else None):
+                plan_stale = True
+            elif provenance.get("assessment_version") != (latest_assessment.assessment_version if latest_assessment else None):
+                plan_stale = True
+            elif (
+                provenance.get("assessment_fingerprint")
+                and provenance.get("assessment_fingerprint") != _fingerprint(current_assessment)
+            ):
+                plan_stale = True
+            elif (
+                provenance.get("profile_fingerprint")
+                and provenance.get("profile_fingerprint") != _fingerprint(_profile_inputs(user))
+            ):
+                plan_stale = True
+
+        result["plan_stale"] = plan_stale
+
+        # Ocena kompatybilności sprzętowej wszystkich ćwiczeń w planie.
+        all_exercises: list[dict] = []
+        for day_entry in raw.get("days", []):
+            workout = day_entry.get("workout") if isinstance(day_entry, dict) else None
+            if isinstance(workout, dict):
+                for ex in workout.get("exercises", []):
+                    if isinstance(ex, dict):
+                        all_exercises.append(ex)
+
+        compat_results = validate_plan_exercises(user, all_exercises)
+        incompatible = [r for r in compat_results if not r.compatible]
+        result["equipment_compatible"] = len(incompatible) == 0
+        result["incompatible_exercises"] = [
+            {
+                "exercise_key": r.exercise_key,
+                "exercise_name": r.exercise_name,
+                "required_equipment": sorted(r.required_equipment),
+                "missing_equipment": sorted(r.missing_equipment),
+                "reason": r.reason,
+            }
+            for r in incompatible
+        ]
+
         print(f"[FitAI][app_get_plan] user_id={user.id} - OK, dni={len(raw.get('days', []))}")
         return result
 
@@ -492,6 +558,37 @@ def app_save_plan(
     plan.setdefault("training", {})
     plan.setdefault("generated_at", datetime.now().isoformat())
     plan["source"] = "user_saved"
+
+    # Walidacja kompatybilności sprzętowej wszystkich ćwiczeń przed zapisem.
+    all_exercises: list[dict] = []
+    for day_entry in plan.get("days", []):
+        workout = day_entry.get("workout") if isinstance(day_entry, dict) else None
+        if isinstance(workout, dict):
+            for ex in workout.get("exercises", []):
+                if isinstance(ex, dict):
+                    all_exercises.append(ex)
+
+    incompatible = [
+        r for r in validate_plan_exercises(user, all_exercises) if not r.compatible
+    ]
+    if incompatible:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "equipment_incompatible",
+                "message": "Plan zawiera ćwiczenia wymagające niedostępnego sprzętu.",
+                "incompatible_exercises": [
+                    {
+                        "exercise_key": r.exercise_key,
+                        "exercise_name": r.exercise_name,
+                        "required_equipment": sorted(r.required_equipment),
+                        "missing_equipment": sorted(r.missing_equipment),
+                        "reason": r.reason,
+                    }
+                    for r in incompatible
+                ],
+            },
+        )
 
     try:
         db_user = session.get(UserDB, user.id)
@@ -545,9 +642,40 @@ def app_swap_plan_item(
             alts = item.get("alternatives", [])
             if not (0 <= payload.alternative_index < len(alts)):
                 raise HTTPException(status_code=400, detail="Niepoprawny alternative_index")
-            current = {k: item.get(k) for k in ["name", "sets", "reps", "notes", "how_to"]}
+            swap_fields = [
+                "exercise_id", "name", "sets", "reps", "reps_range", "notes", "how_to",
+                "target_rir", "target_rpe", "rest_seconds", "tempo", "progression_rule", "effort",
+            ]
+            current = {k: item.get(k) for k in swap_fields if item.get(k) is not None}
             selected = alts[payload.alternative_index]
-            item.update({k: selected.get(k) for k in ["name", "sets", "reps", "notes", "how_to"]})
+
+            # Walidacja kompatybilności sprzętowej wybranej alternatywy.
+            selected_name = selected.get("name") or selected.get("exercise_name") or ""
+            selected_key = selected.get("exercise_key") or selected.get("id") or selected_name
+            compat = is_exercise_compatible(user, selected_key or selected_name)
+            if not compat.compatible:
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "code": "equipment_incompatible",
+                        "message": "Wybrane ćwiczenie wymaga niedostępnego sprzętu.",
+                        "incompatible_exercises": [
+                            {
+                                "exercise_key": compat.exercise_key,
+                                "exercise_name": compat.exercise_name,
+                                "required_equipment": sorted(compat.required_equipment),
+                                "missing_equipment": sorted(compat.missing_equipment),
+                                "reason": compat.reason,
+                            }
+                        ],
+                    },
+                )
+
+            for k in swap_fields:
+                if k in selected:
+                    item[k] = selected.get(k)
+            if "exercise_id" not in selected and compat.exercise_key:
+                item["exercise_id"] = compat.exercise_key
             item["alternatives"] = [a for i, a in enumerate(alts) if i != payload.alternative_index] + [current]
         else:
             raise HTTPException(status_code=400, detail="section musi być meal albo exercise")
