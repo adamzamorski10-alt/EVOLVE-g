@@ -1954,6 +1954,7 @@ def _ensure_beginner_full_body_rules(
     is_minor: bool = False,
     goal_category: str = "other",
     blocked_contraindications: set[str] | None = None,
+    day_equipment_map: dict[str, set[str]] | None = None,
 ) -> None:
     """Początkujący full body: co najmniej jedno vertical_push w tygodniu,
     nie więcej niż dwa wyciskania poziome w tygodniu, rotacja wzorców zamiast
@@ -2005,11 +2006,12 @@ def _ensure_beginner_full_body_rules(
                 pm_count[p] = pm_count.get(p, 0) + 1
             if pm_count.get("lats", 0) >= 1:
                 continue
+            day_eq = (day_equipment_map or {}).get(day["day"], equipment)
             for ex_id in ("one_arm_dumbbell_row", "lat_pulldown", "pullup_wide", "seated_cable_row"):
                 ex = get_exercise(ex_id)
                 if ex is None:
                     continue
-                if not _exercise_allowed(ex.name_pl, equipment, avoid_exercises, blocked_contraindications=blocked_contraindications):
+                if not _exercise_allowed(ex.name_pl, day_eq, avoid_exercises, blocked_contraindications=blocked_contraindications):
                     continue
                 if not _level_allowed(ex.level, training_level):
                     continue
@@ -2074,11 +2076,12 @@ def _ensure_beginner_full_body_rules(
                 pm_count[p] = pm_count.get(p, 0) + 1
             if pm_count.get("triceps", 0) >= 1:
                 continue
+            day_eq = (day_equipment_map or {}).get(day["day"], equipment)
             for ex_id in ("triceps_pushdown", "band_pushdown", "dumbbell_overhead_extension"):
                 ex = get_exercise(ex_id)
                 if ex is None:
                     continue
-                if not _exercise_allowed(ex.name_pl, equipment, avoid_exercises, blocked_contraindications=blocked_contraindications):
+                if not _exercise_allowed(ex.name_pl, day_eq, avoid_exercises, blocked_contraindications=blocked_contraindications):
                     continue
                 if not _level_allowed(ex.level, training_level):
                     continue
@@ -2137,6 +2140,7 @@ def _ensure_high_priority_coverage(
     goal_category: str = "other",
     weekly_plan: Any | None = None,
     blocked_contraindications: set[str] | None = None,
+    day_equipment_map: dict[str, set[str]] | None = None,
 ) -> None:
     """Dodaje izolację dla wysokopriorytetowych mięśni bez bezpośredniej pracy,
     gdy w sesji jest czas i miejsce. Nie narusza sufitu objętości, limitu
@@ -2235,6 +2239,9 @@ def _ensure_high_priority_coverage(
             if day["day_type"] == "rest":
                 continue
             dn = day["day"]
+            day_eq = (day_equipment_map or {}).get(dn, equipment)
+            if not _exercise_allowed(ex_obj.name_pl, day_eq, avoid_exercises, blocked_contraindications=blocked_contraindications):
+                continue
             info = day_info[dn]
             if info["count"] >= hard_ceiling:
                 continue
@@ -2758,18 +2765,34 @@ def build_split_plan(
         )
 
     calf_sessions_in_full_body = 0  # R21: licznik sesji ze wspięciami w full_body
+    day_equipment_map: dict[str, set[str]] = {}
+    day_locations_map: dict[str, list[dict[str, Any]]] = {}
+    has_explicit_loc_days = any(
+        isinstance(loc, dict) and bool(loc.get("days"))
+        for loc in (training_locations or [])
+    )
 
     for day_name in selected_days:
-        day_loc = (
-            training_locations[day_index % len(training_locations)]
-            if training_locations
-            else None
-        )
+        if training_locations:
+            if has_explicit_loc_days:
+                matched_locs = [
+                    loc for loc in training_locations
+                    if isinstance(loc, dict) and day_name in (loc.get("days") or [])
+                ]
+            else:
+                matched_locs = [training_locations[day_index % len(training_locations)]]
+        else:
+            matched_locs = []
+        day_locations_map[day_name] = matched_locs
+
         day_equipment = set(equipment)
-        if isinstance(day_loc, dict) and isinstance(day_loc.get("equipment"), list) and day_loc.get("equipment"):
-            loc_eq_aliases = _equipment_aliases([str(x) for x in day_loc["equipment"]])
-            if loc_eq_aliases:
-                day_equipment = loc_eq_aliases
+        merged_loc_eq: set[str] = set()
+        for loc in matched_locs:
+            if isinstance(loc, dict) and isinstance(loc.get("equipment"), list) and loc.get("equipment"):
+                merged_loc_eq.update(_equipment_aliases([str(x) for x in loc["equipment"]]))
+        if merged_loc_eq:
+            day_equipment = merged_loc_eq
+        day_equipment_map[day_name] = day_equipment
         day_has_equipment_preset = ("gym" in day_equipment) or ("dumbbell" in day_equipment)
         is_sport_day = day_name in sport_days
         # Zmęczenie krzyżowe: jeśli poprzedni dzień kalendarzowy był dniem sportowym
@@ -3350,8 +3373,7 @@ def build_split_plan(
             })
         days.append({
             "day": day_name,
-            "locations": training_locations[day_index % len(training_locations):day_index % len(training_locations) + 1]
-            if training_locations else [],
+            "locations": day_locations_map.get(day_name, []),
             "day_type": day_type,
             "macros": macros,
             "is_sport_session": is_sport_day,
@@ -3437,6 +3459,7 @@ def build_split_plan(
             is_minor,
             goal_category=goal_category,
             blocked_contraindications=blocked_contraindications,
+            day_equipment_map=day_equipment_map,
         )
 
     # Upewnij się, że wysokopriorytetowe mięśnie mają bezpośrednią pracę,
@@ -3451,6 +3474,7 @@ def build_split_plan(
         goal_category=goal_category,
         weekly_plan=weekly_plan,
         blocked_contraindications=blocked_contraindications,
+        day_equipment_map=day_equipment_map,
     )
 
     # Po dokładaniu izolacji priorytetowych sprawdź ponownie limity czasu sesji

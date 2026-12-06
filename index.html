@@ -13783,9 +13783,18 @@
     function fillProfileForm(p) {
       if (!p) return;
       const { bmr, tdee, protein } = calculateNutrition(p);
+      const normFreq = (v) => {
+        const s = String(v || '').toLowerCase();
+        if (!s) return '3-4';
+        if (s.includes('sedent') || s.includes('siedz')) return 'sedentaryczny';
+        if (s.includes('1') || s.includes('2')) return '1-2';
+        if (s.includes('5') || s.includes('6')) return '5-6';
+        if (s.includes('codz') || s.includes('7')) return 'codziennie';
+        return '3-4';
+      };
       const fields = {
         pName: p.name, pAge: p.age, pHeight: p.height, pWeight: p.weight,
-        pTargetWeight: p.targetWeight, pGender: p.gender, pFrequency: p.frequency,
+        pTargetWeight: p.targetWeight, pGender: p.gender, pFrequency: normFreq(p.frequency),
         pDietType: p.dietType, pMealsPerDay: p.mealsPerDay, pAllergies: p.allergies,
         pGoal: p.goal, pStrengthExperience: p.strengthTrainingExperience || '',
         pDumbbellType: p.dumbbellType || '',
