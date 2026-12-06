@@ -14707,18 +14707,177 @@
       generateSmartPlan(false);
     }
 
+    var _smartBackendTimer = null;
+    var _smartBackendSeq = 0;
+
+    function _smartShortToFullDay(shortDay) {
+      var map = {
+        'Pon': 'Poniedziałek', 'Wt': 'Wtorek', 'Śr': 'Środa',
+        'Czw': 'Czwartek', 'Pt': 'Piątek', 'Sob': 'Sobota', 'Niedz': 'Niedziela'
+      };
+      return map[shortDay] || shortDay;
+    }
+
+    function _smartFullToShortDay(fullDay) {
+      var map = {
+        'Poniedziałek': 'Pon', 'Wtorek': 'Wt', 'Środa': 'Śr',
+        'Czwartek': 'Czw', 'Piątek': 'Pt', 'Sobota': 'Sob', 'Niedziela': 'Niedz'
+      };
+      return map[fullDay] || fullDay;
+    }
+
+    async function _generateSmartPlanFromBackend(showToastMsg) {
+      var token = localStorage.getItem('fitai_token');
+      if (!token) return false;
+      var seq = ++_smartBackendSeq;
+      var days = _smartPlanState.days || [];
+      if (!days.length) {
+        _smartPlanState.generatedPlan = {};
+        _smartPlanState._backendPlan = null;
+        renderSmartPlanPreview({});
+        return true;
+      }
+
+      var container = document.getElementById('smartPlanPreviewArea');
+      if (container) {
+        container.innerHTML = '<div class="text-center py-6 text-xs text-cyan-300">⏳ Generowanie spersonalizowanego planu EVOLVE Smart...</div>';
+      }
+
+      var base = (typeof window.API_BASE === 'string') ? window.API_BASE : '';
+      var fullDays = days.map(_smartShortToFullDay);
+      var durations = days.map(function (d) { return Number(_smartPlanState.dayDurations[d] || _smartPlanState.duration || 60); });
+      var sessionDuration = durations.length ? Math.round(durations.reduce(function (a, b) { return a + b; }, 0) / durations.length) : 60;
+
+      try {
+        await fetch(base + '/app/plan/availability', {
+          method: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ days: fullDays, windows: {}, session_duration_minutes: sessionDuration })
+        });
+
+        var sortedPriorities = Object.entries(_smartPlanState.musclePriorities || {}).sort(function (a, b) { return b[1] - a[1]; });
+        var trainingFocus = sortedPriorities.map(function (e) { return e[0]; });
+        var improvementAreas = sortedPriorities.filter(function (e) { return e[1] >= 8; }).map(function (e) { return e[0]; });
+        var sport = (_smartPlanState.sport && _smartPlanState.sport !== 'none') ? _smartPlanState.sport : '';
+
+        var profileLocs = typeof getProfileLocations === 'function' ? getProfileLocations() : [];
+        var updatedLocations = null;
+        if (Array.isArray(profileLocs) && profileLocs.length) {
+          updatedLocations = profileLocs.map(function (loc) {
+            var locId = String(loc.id || loc.name);
+            var assignedDays = [];
+            days.forEach(function (d) {
+              var sel = _smartPlanState.dayLocations[d] || [];
+              if (sel.some(function (id) { return String(id) === locId || String(id) === String(loc.name); })) {
+                assignedDays.push(_smartShortToFullDay(d));
+              }
+            });
+            return { ...loc, days: assignedDays };
+          });
+        }
+
+        var profilePayload = {
+          frequency: fullDays.length + ' razy w tygodniu',
+          training_focus: trainingFocus,
+          improvement_areas: improvementAreas
+        };
+        if (sport) profilePayload.sport_focus = sport;
+        if (updatedLocations) profilePayload.training_locations = updatedLocations;
+
+        await fetch(base + '/app/profile', {
+          method: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(profilePayload)
+        });
+
+        var res = await fetch(base + '/app/plan/generate', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ force: true })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (seq !== _smartBackendSeq) return false;
+
+        if (!res.ok || !data.plan || !Array.isArray(data.plan.days)) {
+          var detail = typeof data.detail === 'string' ? data.detail : 'Nie udało się wygenerować planu.';
+          if (container) {
+            var needAssess = detail.toLowerCase().indexOf('assessment') !== -1;
+            container.innerHTML = '<div class="p-4 rounded-xl text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10">'
+              + '<p class="font-bold mb-1">⚠️ ' + detail + '</p>'
+              + (needAssess ? '<button type="button" onclick="closePlanBuilderModal(); showTab(\'assessment\');" class="mt-2 px-3 py-1.5 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">Przejdź do Assessment & Baza</button>' : '')
+              + '</div>';
+          }
+          if (showToastMsg && typeof showToast === 'function') showToast('⚠️ ' + detail, 'warning');
+          return false;
+        }
+
+        var fullPlan = {};
+        data.plan.days.forEach(function (d) {
+          if (!d || d.day_type === 'rest') return;
+          var shortDay = _smartFullToShortDay(d.day);
+          var workout = d.workout || {};
+          var exs = Array.isArray(workout.exercises) ? workout.exercises : [];
+          var dayDuration = _smartPlanState.dayDurations[shortDay] || _smartPlanState.duration || 60;
+          var mapped = exs.map(function (ex) {
+            return {
+              ...ex,
+              weight_kg: ex.weight_kg != null ? ex.weight_kg : null,
+              calibration_required: ex.calibration_required !== undefined ? ex.calibration_required : true,
+              isFocus: improvementAreas.some(function (f) {
+                return ((ex.primary_muscles || []).join(',') + ' ' + (ex.name || '')).toLowerCase().indexOf(f) !== -1;
+              })
+            };
+          });
+          mapped._meta = {
+            locations: Array.isArray(workout.locations) ? workout.locations : (workout.location ? [{ name: workout.location }] : []),
+            estimatedMinutes: workout.estimated_minutes || 0,
+            availableMinutes: dayDuration
+          };
+          fullPlan[shortDay] = mapped;
+        });
+
+        _smartPlanState._backendPlan = data.plan;
+        _smartPlanState.generatedPlan = fullPlan;
+        renderSmartPlanPreview(fullPlan);
+        if (showToastMsg && typeof showToast === 'function') {
+          showToast('⚡ Plan EVOLVE Smart wygenerowany przez silnik trenerski!', 'success');
+        }
+        return true;
+      } catch (err) {
+        console.error('[EVOLVE Smart] Błąd backendu:', err);
+        if (container) {
+          container.innerHTML = '<div class="p-4 rounded-xl text-xs text-red-300 border border-red-500/30 bg-red-500/10">❌ Błąd połączenia z serwerem podczas generowania planu.</div>';
+        }
+        return false;
+      }
+    }
+
     function generateSmartPlan(showToastMsg) {
       _smartPlanState.isReset = false;
       const days = _smartPlanState.days || [];
-      const duration = _smartPlanState.duration;
-      const priorities = _smartPlanState.musclePriorities;
-      const sport = _smartPlanState.sport !== 'none' ? _smartPlanState.sport : null;
-
       if (!days || days.length === 0) {
         _smartPlanState.generatedPlan = {};
+        _smartPlanState._backendPlan = null;
         renderSmartPlanPreview({});
         return;
       }
+
+      if (localStorage.getItem('fitai_token')) {
+        _smartPlanState._backendPlan = null;
+        if (_smartBackendTimer) clearTimeout(_smartBackendTimer);
+        if (showToastMsg) {
+          _generateSmartPlanFromBackend(true);
+        } else {
+          _smartBackendTimer = setTimeout(function () {
+            _generateSmartPlanFromBackend(false);
+          }, 400);
+        }
+        return;
+      }
+
+      const duration = _smartPlanState.duration;
+      const priorities = _smartPlanState.musclePriorities;
+      const sport = _smartPlanState.sport !== 'none' ? _smartPlanState.sport : null;
 
       // Sortuj partie według priorytetu
       const sorted = Object.entries(priorities).sort((a, b) => b[1] - a[1]);
@@ -14902,10 +15061,20 @@
             <div class="space-y-1 mt-2">
               ${exercises.map((ex, i) => {
           const focusBadge = ex.isFocus ? '<span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 ml-2">FOCUS</span>' : '';
+          const repsText = String(ex.reps || 10);
+          const unitLabel = /[a-zA-Z]$/.test(repsText.trim()) ? '' : ' powt.';
+          const coachMeta = [
+            ex.target_rir != null ? `RIR ${ex.target_rir}` : '',
+            ex.rest_seconds ? `przerwa ${ex.rest_seconds}s` : '',
+            ex.calibration_required ? 'ciężar: kalibracja na 1. sesji' : (ex.weight_kg ? `${ex.weight_kg} kg` : '')
+          ].filter(Boolean).join(' · ');
           return `
-                  <div class="flex items-center justify-between text-xs py-1 px-2 rounded bg-white/[0.02]">
-                    <span class="text-gray-300 font-medium">${i + 1}. ${ex.name} ${focusBadge}</span>
-                    <span class="text-gray-500 text-[11px] font-mono">${ex.sets || 3} ser. × ${ex.reps || 10} powt.</span>
+                  <div class="py-1 px-2 rounded bg-white/[0.02]">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="text-gray-300 font-medium">${i + 1}. ${ex.name} ${focusBadge}</span>
+                      <span class="text-gray-400 text-[11px] font-mono">${ex.sets || 3} ser. × ${repsText}${unitLabel}</span>
+                    </div>
+                    ${coachMeta ? `<div class="text-[10px] text-cyan-400/75 mt-0.5">${coachMeta}</div>` : ''}
                   </div>`;
         }).join('')}
             </div>
@@ -14919,7 +15088,56 @@
       }).join('');
     }
 
-    function applySmartPlan(onlySaveToLibrary) {
+    async function applySmartPlan(onlySaveToLibrary) {
+      if (localStorage.getItem('fitai_token')) {
+        if (!_smartPlanState.days || _smartPlanState.days.length === 0) {
+          const msg = 'Wybierz dni treningowe przed zapisaniem planu!';
+          if (typeof showToast === 'function') showToast(msg, 'warning');
+          else alert(msg);
+          return;
+        }
+        if (!_smartPlanState._backendPlan) {
+          const ok = await _generateSmartPlanFromBackend(false);
+          if (!ok) return;
+        }
+        const p = getCurrentProfile ? getCurrentProfile() : null;
+        const nameInput = document.getElementById('smartPlanNameInput');
+        const planName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : 'Plan Inteligentny EVOLVE';
+        if (p) {
+          const planRecord = {
+            id: 'plan_' + Date.now(),
+            name: planName,
+            createdAt: new Date().toLocaleDateString('pl-PL', { day: '2-digit', month: 'short', year: 'numeric' }),
+            plan: JSON.parse(JSON.stringify(_smartPlanState.generatedPlan || {})),
+            config: JSON.parse(JSON.stringify(_smartPlanState)),
+            isActive: !onlySaveToLibrary
+          };
+          p.savedPlans = Array.isArray(p.savedPlans) ? p.savedPlans : [];
+          if (!onlySaveToLibrary) {
+            p.savedPlans.forEach(sp => { sp.isActive = false; });
+            planRecord.isActive = true;
+            p.activePlanName = planName;
+          }
+          p.savedPlans.unshift(planRecord);
+          p.sportPriorities = { ...(_smartPlanState.sportPriorities || {}) };
+        }
+        if (!onlySaveToLibrary && typeof window.syncProfileFromBackend === 'function') {
+          await window.syncProfileFromBackend();
+        }
+        updateActivePlanBadge();
+        if (!onlySaveToLibrary) {
+          if (typeof renderPlanTraining === 'function') renderPlanTraining();
+          if (typeof renderDayCarousel === 'function') renderDayCarousel();
+        }
+        closePlanBuilderModal();
+        const msg = onlySaveToLibrary
+          ? `📁 Plan „${planName}” zapisany do Biblioteki!`
+          : `🚀 Plan „${planName}” utworzony i aktywowany!`;
+        if (typeof showToast === 'function') showToast(msg, 'success');
+        else alert(msg);
+        return;
+      }
+
       if (!_smartPlanState.generatedPlan || Object.keys(_smartPlanState.generatedPlan).length === 0) {
         if (_smartPlanState.days && _smartPlanState.days.length > 0) {
           generateSmartPlan(false);
