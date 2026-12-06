@@ -46,8 +46,8 @@ _VOLUME_KEY_TO_POLISH: dict[str, str] = {
 
 # Szacunkowy czas jednej serii roboczej wraz z przerwą i przejściem (minuty).
 _SET_EXECUTION_MIN = 1.25
-_REST_INTERVAL_MIN = 1.0
-_TRANSITION_MIN = 0.75
+_REST_INTERVAL_MIN = 0.85
+_TRANSITION_MIN = 0.30
 _SET_BLOCK_MIN = _SET_EXECUTION_MIN + _REST_INTERVAL_MIN + _TRANSITION_MIN
 
 # Podgrupy nóg — na dniach ze zmęczeniem krzyżowym po sportowym treningu nóg
@@ -110,6 +110,7 @@ def build_weekly_volume_plan(
     session_duration_minutes: int | None,
     exercise_limit: int,
     session_subgroups: dict[str, set[str]] | None = None,
+    session_demand: dict[str, dict[str, int]] | None = None,
 ) -> WeeklyVolumePlan:
     """Wyczyść tygodniowy plan objętości bezpośredniej przed doborem ćwiczeń.
 
@@ -151,10 +152,13 @@ def build_weekly_volume_plan(
             total_target=total_target,
         )
 
-    # Rozdziel cel tygodniowy (weekly_goal) między sesje. Każda kwalifikująca
-    # sesja otrzymuje budżet do per_sg_cap; suma może przekraczać weekly_goal,
-    # ale rzeczywista dostarczona objętość jest ograniczana przez
-    # weekly_remaining (twardy limit tygodniowy egzekwowany na poziomie slotów).
+    # Rozdziel cel tygodniowy (weekly_goal) między kwalifikujące się sesje.
+    # Suma alokacji per sesja nie może przekraczać realistycznego tygodniowego
+    # budżetu (min(weekly_goal, liczba_sesji * per_sg_cap)), aby tygodniowy cel
+    # nie był mnożony przez liczbę dni treningowych. Rozkład jest równomierny
+    # (reszta idzie do wcześniejszych sesji), co zapobiega ekstremalnej
+    # koncentracji objętości w jednej sesji, a priorytety mięśniowe już
+    # kształtują weekly_goal (allocated = podłoga + waga priorytetu).
     subgroups_sorted = sorted(
         volume_targets.keys(),
         key=lambda sg: -priority_scores.get(_VOLUME_KEY_TO_POLISH.get(sg, ""), 0),
@@ -163,34 +167,78 @@ def build_weekly_volume_plan(
         allocated = int(allocated_by_muscle.get(sg, 0))
         if allocated <= 0:
             weekly_remaining[sg] = 0
+            for sp in sessions.values():
+                sp.subgroup_target[sg] = 0
             continue
         ceiling = ceiling_by_muscle.get(sg, allocated)
         # Tygodniowy cel nie może przekraczać twardego sufitu.
         weekly_goal = min(allocated, ceiling)
         if weekly_goal <= 0:
             weekly_remaining[sg] = 0
+            for sp in sessions.values():
+                sp.subgroup_target[sg] = 0
             continue
 
+        # Kwalifikujące się sesje: trenują daną podgrupę i nie są dniami
+        # zmęczenia nóg dla partii dolnej części ciała.
+        qualifying_days: list[str] = []
         for info in day_infos:
             day = info["day"]
             sp = sessions[day]
-            # Jeśli znane są podgrupy per sesja, pomiń sesje bez danej partii.
             if session_subgroups is not None and sg not in session_subgroups.get(day, set()):
                 sp.subgroup_target[sg] = 0
                 continue
-            # Dni ze zmęczeniem nóg nie otrzymują nowej bezpośredniej pracy nóg.
             if bool(info.get("leg_fatigue")) and sg in LEG_SUBGROUPS:
                 sp.subgroup_target[sg] = 0
                 continue
-            # Budżet per sesję: nie więcej niż per_sg_cap (przeciwko koncentracji).
-            sp.subgroup_target[sg] = min(weekly_goal, per_sg_cap)
+            qualifying_days.append(day)
 
-        # weekly_remaining to prawdziwy pozostały budżet tygodniowy. Zaczyna od
-        # weekly_goal (rowne allocated, bo weekly_goal = min(allocated, ceiling)
-        # a allocated <= ceiling). record_sets zmniejsza go w miarę dodawania
-        # serii; gdy osiągnie 0, dalsza praca bezpośredniej tej partii jest
-        # blokowana na poziomie slotu (twardy limit, nie tylko kara w rankingu).
-        weekly_remaining[sg] = weekly_goal
+        n = len(qualifying_days)
+        if n == 0:
+            weekly_remaining[sg] = 0
+            continue
+
+        # Realistyczny tygodniowy budżet: nie więcej niż cel tygodniowy i nie
+        # więcej niż liczba sesji razy limit koncentracji per sesję.
+        feasible = min(weekly_goal, n * per_sg_cap)
+        allocated_this_week = 0
+        if session_demand:
+            weights = [max(1, int(session_demand.get(d, {}).get(sg, 0))) for d in qualifying_days]
+            total_w = sum(weights)
+            takes = [min(per_sg_cap, (feasible * w) // total_w) for w in weights]
+            leftover = feasible - sum(takes)
+            order = sorted(
+                range(n),
+                key=lambda idx: (-(weights[idx] - takes[idx]), idx),
+            )
+            while leftover > 0:
+                progressed = False
+                for idx in order:
+                    if leftover <= 0:
+                        break
+                    if takes[idx] < per_sg_cap:
+                        takes[idx] += 1
+                        leftover -= 1
+                        progressed = True
+                if not progressed:
+                    break
+            for i, day in enumerate(qualifying_days):
+                sessions[day].subgroup_target[sg] = takes[i]
+                allocated_this_week += takes[i]
+        else:
+            base = feasible // n
+            remainder = feasible % n
+            for i, day in enumerate(qualifying_days):
+                take = base + (1 if i < remainder else 0)
+                sessions[day].subgroup_target[sg] = take
+                allocated_this_week += take
+
+        # weekly_remaining to prawdziwy pozostały budżet tygodniowy — suma
+        # faktycznie rozdzielonych serii między sesje, a nie rankingowy sygnał.
+        # record_sets zmniejsza go w miarę dodawania serii; gdy osiągnie 0,
+        # dalsza praca bezpośrednia tej partii jest blokowana na poziomie slotu
+        # (twardy limit, nie tylko kara w rankingu).
+        weekly_remaining[sg] = allocated_this_week
 
     return WeeklyVolumePlan(
         sessions=sessions,

@@ -1,0 +1,309 @@
+"""Integracyjne testy walidacji sprzętu i świeżości planu (endpoints)."""
+
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime, timezone
+
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from app.auth.jwt_utils import create_access_token
+from app.database import engine
+from main import app
+from app.models import UserDB
+
+client = TestClient(app)
+
+PLAN_WITH_BARBELL = {
+    "days": [
+        {
+            "day": "Wtorek",
+            "day_type": "workout",
+            "workout": {
+                "title": "Trening A",
+                "focus": "Klatka i plecy",
+                "exercises": [
+                    {
+                        "exercise_key": "conventional_deadlift",
+                        "name": "Martwy ciąg klasyczny",
+                        "sets": 3,
+                        "reps": "5",
+                        "weight_kg": 60.0,
+                    }
+                ],
+            },
+        }
+    ],
+    "diet": {},
+    "training": {},
+    "generated_at": datetime.now(timezone.utc).isoformat(),
+    "source": "user_saved",
+}
+
+PLAN_WITH_DUMBBELL = {
+    "days": [
+        {
+            "day": "Wtorek",
+            "day_type": "workout",
+            "workout": {
+                "title": "Trening A",
+                "focus": "Klatka",
+                "exercises": [
+                    {
+                        "exercise_key": "dumbbell_bench_press",
+                        "name": "Wyciskanie hantli leżąc",
+                        "sets": 3,
+                        "reps": "8-10",
+                        "weight_kg": 12.0,
+                        "alternatives": [
+                            {
+                                "exercise_key": "conventional_deadlift",
+                                "name": "Martwy ciąg klasyczny",
+                                "sets": 3,
+                                "reps": "5",
+                                "weight_kg": 60.0,
+                            }
+                        ],
+                    }
+                ],
+            },
+        }
+    ],
+    "diet": {},
+    "training": {},
+    "generated_at": datetime.now(timezone.utc).isoformat(),
+    "source": "user_saved",
+}
+
+PLAN_WITHOUT_PROVENANCE = {
+    "days": [
+        {
+            "day": "Wtorek",
+            "day_type": "workout",
+            "workout": {
+                "title": "Trening A",
+                "focus": "Klatka",
+                "exercises": [
+                    {
+                        "exercise_key": "dumbbell_bench_press",
+                        "name": "Wyciskanie hantli leżąc",
+                        "sets": 3,
+                        "reps": "8-10",
+                        "weight_kg": 12.0,
+                    }
+                ],
+            },
+        }
+    ],
+    # Brak _evolve_core — plan legacy
+    "diet": {},
+    "training": {},
+    "generated_at": datetime.now(timezone.utc).isoformat(),
+    "source": "user_saved",
+}
+
+
+def _seed_user(
+    *,
+    equipment="dumbbells",
+    available_equipment=None,
+    weekly_plan_json=None,
+) -> tuple[str, str]:
+    suffix = uuid.uuid4().hex[:10]
+    fields = {
+        "user_key": f"test-eq:{suffix}",
+        "email": f"eq-{suffix}@example.com",
+        "nickname": f"eq_{suffix}",
+        "name": "Equipment Test User",
+        "hashed_password": "x",
+        "is_active": True,
+        "token_version": 1,
+        "role": "free_user",
+        "plan": "free",
+        "equipment": equipment,
+        "age": 28,
+        "gender": "mężczyzna",
+        "weight": 80.0,
+        "height": 180.0,
+        "goal": "masa mięśniowa",
+        "target_weight": 85.0,
+        "frequency": "3",
+    }
+    if available_equipment is not None:
+        fields["available_equipment_json"] = json.dumps(available_equipment)
+    if weekly_plan_json is not None:
+        fields["weekly_plan_json"] = json.dumps(weekly_plan_json)
+    user = UserDB(**fields)
+    with Session(engine) as session:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        token = create_access_token(user.id, user.email or "", user.role)
+        return str(user.id), token
+
+
+def _auth_headers(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+# ── PUT /app/plan/current ──────────────────────────────────────────────
+
+
+def test_put_plan_rejects_barbell_without_barbell():
+    user_id, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+    )
+    before = client.get("/app/plan/current", headers=_auth_headers(token))
+    before_plan = before.json()
+
+    resp = client.put(
+        "/app/plan/current",
+        headers=_auth_headers(token),
+        json={"plan": PLAN_WITH_BARBELL},
+    )
+    assert resp.status_code == 422, resp.text
+    body = resp.json()
+    detail = body.get("detail", body)
+    assert detail.get("code") == "equipment_incompatible"
+    assert any(
+        "barbell" in str(e.get("missing_equipment", []))
+        for e in detail.get("incompatible_exercises", [])
+    )
+
+    # Plan nie został nadpisany
+    after = client.get("/app/plan/current", headers=_auth_headers(token))
+    after_plan = after.json()
+    assert after_plan == before_plan, "Plan nie powinien zostać zmieniony po odrzuceniu"
+
+
+def test_put_plan_accepts_compatible_dumbbell():
+    user_id, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+    )
+    resp = client.put(
+        "/app/plan/current",
+        headers=_auth_headers(token),
+        json={"plan": PLAN_WITH_DUMBBELL},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["status"] == "ok"
+
+
+# ── POST /app/plan/swap ───────────────────────────────────────────────
+
+
+def test_post_swap_rejects_incompatible_alternative():
+    user_id, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+        weekly_plan_json=PLAN_WITH_DUMBBELL,
+    )
+
+    # Pobierz plan, aby znaleźć alternatywy
+    plan_resp = client.get("/app/plan/current", headers=_auth_headers(token))
+    plan = plan_resp.json()
+
+    ex = plan["days"][0]["workout"]["exercises"][0]
+    alts = ex.get("alternatives", [])
+
+    # Szukaj alternatywy z sztangą
+    barbell_alt = None
+    for alt in alts:
+        if "sztang" in alt.get("name", "").lower() or "deadlift" in alt.get("name", "").lower():
+            barbell_alt = alt
+            break
+
+    if barbell_alt:
+        alt_index = alts.index(barbell_alt)
+        resp = client.post(
+            "/app/plan/swap",
+            headers=_auth_headers(token),
+            json={
+                "day_index": 0,
+                "section": "exercise",
+                "item_index": 0,
+                "alternative_index": alt_index,
+            },
+        )
+        assert resp.status_code == 422, resp.text
+        body = resp.json()
+        detail = body.get("detail", body)
+        assert detail.get("code") == "equipment_incompatible"
+
+
+# ── Stale plan detection ───────────────────────────────────────────────
+
+
+def test_legacy_plan_without_provenance_is_stale():
+    """Plan bez _evolve_core jest traktowany jako nieaktualny (stale)."""
+    user_id, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+        weekly_plan_json=PLAN_WITHOUT_PROVENANCE,
+    )
+
+    resp = client.get("/app/plan/current", headers=_auth_headers(token))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body.get("plan_stale") is True, "Plan bez provenance powinien być stale"
+
+
+def test_equipment_change_invalidates_plan():
+    """Zmiana sprzętu powinna unieważnić istniejący plan (plan_stale=True)."""
+    user_id, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+        weekly_plan_json=PLAN_WITH_DUMBBELL,
+    )
+
+    # Zmień sprzęt na samo bodyweight
+    with Session(engine) as session:
+        user = session.get(UserDB, user_id)
+        user.set_list("available_equipment_json", ["bodyweight"])
+        user.equipment = "bodyweight"
+        session.add(user)
+        session.commit()
+
+    resp = client.get("/app/plan/current", headers=_auth_headers(token))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body.get("plan_stale") is True, "Plan powinien być stale po zmianie sprzętu"
+
+
+def test_plan_equipment_compatible_status():
+    """Plan ze zgodnymi ćwiczeniami ma equipment_compatible=True."""
+    user_id, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+        weekly_plan_json=PLAN_WITH_DUMBBELL,
+    )
+
+    resp = client.get("/app/plan/current", headers=_auth_headers(token))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body.get("equipment_compatible") is True
+    assert body.get("incompatible_exercises") == []
+
+
+def test_plan_equipment_incompatible_status():
+    """Plan z niezgodnymi ćwiczeniami ma equipment_compatible=False."""
+    user_id, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+        weekly_plan_json=PLAN_WITH_BARBELL,
+    )
+
+    resp = client.get("/app/plan/current", headers=_auth_headers(token))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body.get("equipment_compatible") is False
+    assert len(body.get("incompatible_exercises", [])) > 0
+    assert any(
+        "barbell" in str(e.get("missing_equipment", []))
+        for e in body.get("incompatible_exercises", [])
+    )

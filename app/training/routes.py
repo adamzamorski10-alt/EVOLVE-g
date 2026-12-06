@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 _TZ_WARSAW = ZoneInfo("Europe/Warsaw")
@@ -29,7 +29,7 @@ from app.decision_engine import training_start_allowed
 from app.decision_service import decision_for_user
 from app.models import AdaptivePlanRevisionDB, AssessmentDB, DailyLogDB, ExerciseProgressionDB, ExerciseResultDB, TrainingSessionDB, TrainingSetResultDB, UserDB
 from app.plan.routes import _assessment_inputs, _fingerprint, _profile_inputs
-from app.recovery.routes import evaluate_recovery
+from app.recovery.routes import evaluate_recovery, recovery_for_date
 from app.schemas import TrainingCompleteRequest, TrainingSetResultRequest
 from app.training.adaptation import ADAPTATION_ALGORITHM, adapt_exercise
 from app.training.evaluation import evaluate_exercise
@@ -43,19 +43,34 @@ _DAY_FULL = {
     4: "Piątek", 5: "Sobota", 6: "Niedziela",
 }
 
+# Aliasy nazw dni tygodnia -> indeks weekday() (0=Poniedziałek ... 6=Niedziela).
+_WEEKDAY_ALIASES = {
+    "pon": 0, "poniedzialek": 0, "poniedziałek": 0,
+    "wt": 1, "wto": 1, "wtorek": 1,
+    "sr": 2, "śr": 2, "sroda": 2, "środa": 2,
+    "czw": 3, "czwartek": 3,
+    "pt": 4, "piatek": 4, "piątek": 4,
+    "sob": 5, "sobota": 5,
+    "niedz": 6, "nd": 6, "ndz": 6, "niedziela": 6,
+}
+
+
+def _weekday_for_day(value: Any) -> int | None:
+    """Zwraca indektor dnia tygodnia (0-6) dla nazwy dnia, lub None gdy nie rozpoznano."""
+    if value is None:
+        return None
+    key = str(value).strip().lower().rstrip(".")
+    return _WEEKDAY_ALIASES.get(key)
+
 
 def _day_matches(value: Any, target: date) -> bool:
-    value = str(value or "").strip().lower().rstrip(".")
-    aliases = {
-        "pon": 0, "poniedzialek": 0, "poniedziałek": 0,
-        "wt": 1, "wto": 1, "wtorek": 1,
-        "sr": 2, "śr": 2, "sroda": 2, "środa": 2,
-        "czw": 3, "czwartek": 3,
-        "pt": 4, "piatek": 4, "piątek": 4,
-        "sob": 5, "sobota": 5,
-        "niedz": 6, "nd": 6, "ndz": 6, "niedziela": 6,
-    }
-    return value == target.isoformat() or aliases.get(value) == target.weekday()
+    if value is None:
+        return False
+    raw = str(value)
+    if raw == target.isoformat():
+        return True
+    wd = _weekday_for_day(value)
+    return wd is not None and wd == target.weekday()
 
 
 def _extract_workout(plan: dict, target: date) -> list[dict[str, Any]]:
@@ -94,7 +109,12 @@ def _extract_workout(plan: dict, target: date) -> list[dict[str, Any]]:
 
 
 def _plan_item_key(item: dict[str, Any], index: int = 0) -> str:
-    explicit = item.get("exercise_key") or item.get("id") or item.get("item_id")
+    explicit = (
+        item.get("exercise_key")
+        or item.get("exercise_id")
+        or item.get("id")
+        or item.get("item_id")
+    )
     if explicit:
         return str(explicit)
     name = str(item.get("name") or item.get("exercise_name") or "").strip().lower()
@@ -116,7 +136,7 @@ def _normalize_plan_item(item: dict[str, Any], index: int) -> dict[str, Any]:
 
     raw_reps = str(item.get("reps") or "").strip()
     rep_numbers = [int(value) for value in re.findall(r"\d+", raw_reps)]
-    reps = max(0, rep_numbers[-1] if rep_numbers else 0)
+    reps = max(0, rep_numbers[0] if rep_numbers else 0)
     reps_label = raw_reps or str(reps)
 
     weight = item.get("weight_kg", item.get("weight", 0))
@@ -125,16 +145,22 @@ def _normalize_plan_item(item: dict[str, Any], index: int) -> dict[str, Any]:
     except (TypeError, ValueError):
         weight = 0.0
 
-    return {
+    normalized = {
         "exercise_key": key,
+        "exercise_id": str(item.get("exercise_id") or key),
         "exercise_name": name,
         "sets": max(0, _numeric(item.get("sets"))),
         "reps": reps,
         "reps_label": reps_label,
+        "reps_range": str(item.get("reps_range") or raw_reps),
         "weight_kg": max(0.0, weight),
         "rpe": _numeric(item.get("rpe"), 0) if item.get("rpe") is not None else None,
         "notes": str(item.get("notes") or ""),
     }
+    for meta_key in ("target_rir", "target_rpe", "rest_seconds", "tempo", "progression_rule", "effort"):
+        if item.get(meta_key) is not None:
+            normalized[meta_key] = item[meta_key]
+    return normalized
 
 
 def _serialize_session(session: TrainingSessionDB, sets: list[TrainingSetResultDB]) -> dict:
@@ -218,8 +244,37 @@ def _plan_fingerprint(plan: dict) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _apply_recovery_constraint(plan: dict, recovery: dict) -> tuple[dict, str]:
-    """Apply a transient, bounded volume constraint without mutating the stored plan."""
+def _planned_training_weekdays(plan: dict) -> set[int] | None:
+    """Zwraca zbiór dni tygodnia (0-6), które harmonogram planuje jako treningowe.
+
+    Wyciągane z `plan.days[*].day`. Zwraca None gdy brak danych o harmonogramie,
+    by wywołujący mógł użyć zachowania awaryjnego (przerwa > 7 dni).
+    """
+    if not isinstance(plan, dict):
+        return None
+    days = plan.get("days")
+    if not isinstance(days, list):
+        return None
+    weekdays: set[int] = set()
+    for entry in days:
+        if not isinstance(entry, dict):
+            continue
+        wd = _weekday_for_day(entry.get("day"))
+        if wd is not None:
+            weekdays.add(wd)
+    return weekdays or None
+
+
+def _apply_recovery_constraint(
+    plan: dict,
+    recovery: dict,
+    target_day: str | None = None,
+) -> tuple[dict, str]:
+    """Apply a transient, bounded volume constraint without mutating the stored plan.
+
+    When ``target_day`` is specified, only that weekday's session is reduced so
+    single-day low readiness does not penalize the rest of the week.
+    """
     constraint = str(recovery.get("constraint") or "none")
     if constraint == "none" or not isinstance(plan, dict):
         return plan, "none"
@@ -231,9 +286,13 @@ def _apply_recovery_constraint(plan: dict, recovery: dict) -> tuple[dict, str]:
     days = constrained.get("days")
     if isinstance(days, list):
         for day in days:
+            if target_day is not None and (not isinstance(day, dict) or day.get("day") != target_day):
+                continue
             workout = day.get("workout") if isinstance(day, dict) else None
             exercises = workout.get("exercises") if isinstance(workout, dict) else None
             if isinstance(exercises, list):
+                indexed: list[tuple[dict, int, str]] = []
+                has_catalog_meta = False
                 for exercise in exercises:
                     if not isinstance(exercise, dict):
                         continue
@@ -241,7 +300,40 @@ def _apply_recovery_constraint(plan: dict, recovery: dict) -> tuple[dict, str]:
                         sets = max(0, int(exercise.get("sets") or 0))
                     except (TypeError, ValueError):
                         sets = 0
-                    if sets:
+                    if not sets:
+                        continue
+                    explicit_type = str(exercise.get("type") or "").strip().lower()
+                    if exercise.get("exercise_id") or explicit_type in {"compound", "isolation"}:
+                        has_catalog_meta = True
+                    ex_type = explicit_type
+                    if not ex_type and exercise.get("exercise_id"):
+                        ex_obj = _resolve_exercise_obj(exercise)
+                        ex_type = str(getattr(ex_obj, "type", "") or "").lower()
+                    indexed.append((exercise, sets, ex_type))
+
+                has_compound = any(t == "compound" for _, _, t in indexed)
+                has_isolation = any(t == "isolation" for _, _, t in indexed)
+
+                if has_catalog_meta and has_compound and has_isolation:
+                    target_sum = sum(max(1, round(s * factor)) for _, s, _ in indexed)
+                    working = [s for _, s, _ in indexed]
+                    to_cut = sum(working) - target_sum
+                    iso_order = [i for i, (_, _, t) in enumerate(indexed) if t == "isolation"]
+                    comp_order = [i for i in range(len(indexed) - 1, -1, -1) if indexed[i][2] != "isolation"]
+                    for group_order in (iso_order, comp_order):
+                        while to_cut > 0:
+                            reduced = False
+                            for i in group_order:
+                                if working[i] > 1 and to_cut > 0:
+                                    working[i] -= 1
+                                    to_cut -= 1
+                                    reduced = True
+                            if not reduced:
+                                break
+                    for i, (exercise, _, _) in enumerate(indexed):
+                        exercise["sets"] = working[i]
+                else:
+                    for exercise, sets, _ in indexed:
                         exercise["sets"] = max(1, round(sets * factor))
     return constrained, constraint
 
@@ -285,17 +377,17 @@ def _effective_plan(
             }
 
     if apply_recovery:
-        recovery = evaluate_recovery(
-            session.exec(
-                select(DailyLogDB)
-                .where(DailyLogDB.user_id == user.id)
-                .where(DailyLogDB.log_date == _today_warsaw())
-            ).first()
+        today = _today_warsaw()
+        recovery = recovery_for_date(session, user.id, today)
+        resolved, recovery_constraint = _apply_recovery_constraint(
+            resolved,
+            recovery,
+            target_day=_DAY_FULL.get(today.weekday()),
         )
-        resolved, recovery_constraint = _apply_recovery_constraint(resolved, recovery)
         meta["recovery_constraint"] = recovery_constraint
         meta["recovery_status"] = recovery.get("status")
         meta["readiness_score"] = recovery.get("readiness_score")
+        meta["chronic_fatigue_detected"] = bool(recovery.get("chronic_fatigue_detected"))
     else:
         meta["recovery_constraint"] = "not_applied_to_horizon"
     return resolved, meta
@@ -1527,22 +1619,39 @@ def _analyze_exercise_stagnation(
     return result
 
 
-def _detect_missed_sessions(completed_sessions: list[TrainingSessionDB]) -> int:
-    """Szacuje liczbę opuszczonych treningów na podstawie przerw między sesjami.
+def _detect_missed_sessions(
+    completed_sessions: list[TrainingSessionDB],
+    training_weekdays: set[int] | None = None,
+) -> int:
+    """Szacuje liczbę opuszczonych (zaplanowanych) treningów.
 
-    Przerwa większa niż 7 dni między kolejnymi sesjami oznacza opuszczony trening.
-    Liczba opuszczonych = suma (gap_dni // 7) dla każdej przerwy > 7 dni.
-    Używa wyłącznie sesji z bazy (session_date). Nie wymaga nowych pól.
+    Opuszczony trening to dzień, który harmonogram planował jako treningowy,
+    a który nie ma przypisanego ukończonego treningu między dwoma zarejestrowanymi
+    sesjami. Same przerwy między sesjami nie są dowodem na opuszczenie — jeśli
+    harmonogram nie przewiduje treningu w danym dniu, przerwa nie jest liczona.
+
+    Gdy `training_weekdays` jest None (brak harmonogramu), zwraca 0: sama przerwa
+    między sesjami nie jest dowodem na opuszczenie zaplanowanej sesji, ponieważ
+    nie wiadomo, które dni były zaplanowane jako treningowe. To zapobiega
+    fałszywym decyzjom adaptacyjnym (reduce_frequency) przy braku harmonogramu.
     """
     if len(completed_sessions) < 2:
         return 0
 
+    if training_weekdays is None:
+        return 0
+
     session_dates = sorted([s.session_date for s in completed_sessions])
+    completed_set = set(session_dates)
     missed = 0
     for i in range(1, len(session_dates)):
-        gap_days = (session_dates[i] - session_dates[i - 1]).days
-        if gap_days > 7:
-            missed += gap_days // 7
+        d1 = session_dates[i - 1]
+        d2 = session_dates[i]
+        cur = d1 + timedelta(days=1)
+        while cur < d2:
+            if cur.weekday() in training_weekdays and cur not in completed_set:
+                missed += 1
+            cur += timedelta(days=1)
     return missed
 
 
@@ -1554,11 +1663,197 @@ def _high_rpe_session_pct(completed_sessions: list[TrainingSessionDB]) -> float:
     return high_rpe / len(completed_sessions)
 
 
+def _has_verified_volume_budget(plan: dict) -> bool:
+    """Return True when the plan carries an explicit per-muscle volume_budget with ceilings."""
+    if not isinstance(plan, dict):
+        return False
+    planner = plan.get("_planner")
+    if not isinstance(planner, dict):
+        return False
+    budget = planner.get("volume_budget")
+    if not isinstance(budget, dict):
+        return False
+    ceilings = budget.get("ceiling_by_muscle")
+    return isinstance(ceilings, dict) and len(ceilings) > 0
+
+
+def _mesocycle_fatigue_deload_needed(
+    user_id: str,
+    session: Session,
+    stagnation: dict[str, dict],
+) -> bool:
+    """Detect when 5-6 weeks (12+ sessions over >= 28 days) accumulated without any deload."""
+    if any(int(v.get("deload_count") or 0) > 0 for v in stagnation.values()):
+        return False
+    cutoff = _today_warsaw() - timedelta(days=42)
+    recent = list(
+        session.exec(
+            select(TrainingSessionDB)
+            .where(TrainingSessionDB.user_id == user_id)
+            .where(TrainingSessionDB.status == "completed")
+            .where(TrainingSessionDB.session_date >= cutoff)
+            .order_by(TrainingSessionDB.session_date.asc())
+        ).all()
+    )
+    if len(recent) < 12:
+        return False
+    span_days = (recent[-1].session_date - recent[0].session_date).days
+    if span_days < 28:
+        return False
+    rpes = [float(s.final_rpe) for s in recent[-6:] if s.final_rpe is not None]
+    return bool(rpes) and (sum(rpes) / len(rpes)) >= 7.5
+
+
+def _rotate_stagnant_exercises(
+    plan: dict,
+    keys_to_rotate: list[str],
+    user: UserDB | None,
+) -> list[dict[str, str]]:
+    """Swap post-deload stalled exercises with safe, same-pattern alternatives from catalog."""
+    if not keys_to_rotate or not isinstance(plan, dict):
+        return []
+    days = plan.get("days")
+    if not isinstance(days, list):
+        return []
+
+    from app.exercises.data import EXERCISES
+    from app.plan.generator_v2 import (
+        _build_coaching_prescription,
+        _equipment_aliases,
+        _exercise_allowed,
+        _extract_contraindications,
+        _goal_category,
+        _goal_reps_string,
+        _resolve_strength_level,
+    )
+
+    rotate_set = {str(k) for k in keys_to_rotate if k}
+    week_used_ids: set[str] = set()
+    for day in days:
+        if not isinstance(day, dict):
+            continue
+        workout = day.get("workout")
+        if not isinstance(workout, dict):
+            continue
+        for ex in workout.get("exercises") or []:
+            if isinstance(ex, dict) and (ex.get("exercise_id") or ex.get("exercise_key")):
+                week_used_ids.add(str(ex.get("exercise_id") or ex.get("exercise_key")))
+
+    user_eq_raw = user.get_list("available_equipment_json") if user is not None else []
+    user_eq = _equipment_aliases(user_eq_raw)
+    if not user_eq and user is not None and getattr(user, "equipment", None):
+        user_eq = _equipment_aliases([str(user.equipment)])
+    avoid = user.get_list("avoid_exercises_json") if user is not None else []
+    health_parts = [
+        str(getattr(user, "health_limitations", "") or ""),
+        str(getattr(user, "injuries", "") or ""),
+    ] if user is not None else []
+    blocked_contra = _extract_contraindications(" ".join(p for p in health_parts if p))
+    user_level = _resolve_strength_level(user, None) if user is not None else "beginner"
+    allowed_levels = (
+        {"beginner"} if user_level == "beginner"
+        else {"beginner", "intermediate"} if user_level == "intermediate"
+        else {"beginner", "intermediate", "advanced"}
+    )
+    goal_cat = _goal_category(getattr(user, "goal", None)) if user is not None else "hypertrophy"
+    age = getattr(user, "age", None) if user is not None else None
+    is_minor = age is not None and int(age) < 18
+    locations_by_name = {
+        str(loc.get("name") or "").strip(): _equipment_aliases(loc.get("equipment") or [])
+        for loc in (user.get_list("training_locations_json") if user is not None else [])
+        if isinstance(loc, dict) and loc.get("name")
+    }
+
+    rotated: list[dict[str, str]] = []
+    for day in days:
+        if not isinstance(day, dict):
+            continue
+        workout = day.get("workout")
+        if not isinstance(workout, dict):
+            continue
+        day_exercises = workout.get("exercises")
+        if not isinstance(day_exercises, list):
+            continue
+        day_loc = str(workout.get("location") or "").strip()
+        day_eq = locations_by_name.get(day_loc) or user_eq
+
+        for idx, item in enumerate(day_exercises):
+            if not isinstance(item, dict):
+                continue
+            item_key = _plan_item_key(item)
+            if item_key not in rotate_set:
+                continue
+            cur_ex = _resolve_exercise_obj(item)
+            if cur_ex is None:
+                continue
+
+            cur_prim = set(cur_ex.primary_muscles or [])
+            candidates = [
+                cand for cand in EXERCISES.values()
+                if cand.id != cur_ex.id
+                and cand.movement_pattern == cur_ex.movement_pattern
+                and (set(cand.primary_muscles or []) & cur_prim)
+                and getattr(cand, "difficulty_level", "beginner") in allowed_levels
+                and _exercise_allowed(cand.name_pl, day_eq, avoid, blocked_contra)
+            ]
+            if not candidates:
+                continue
+            candidates.sort(
+                key=lambda c: (
+                    c.id in week_used_ids,
+                    c.type != cur_ex.type,
+                    c.id,
+                )
+            )
+            best = candidates[0]
+            new_reps = _goal_reps_string(goal_cat, best)
+            prescription = _build_coaching_prescription(
+                goal_cat,
+                best,
+                user_level,
+                is_minor,
+                best.type != "isolation",
+                new_reps,
+            )
+
+            new_item = {
+                **item,
+                "exercise_id": best.id,
+                "exercise_key": best.id,
+                "exercise_name": best.name_pl,
+                "name": best.name_pl,
+                "type": best.type,
+                "movement_pattern": best.movement_pattern,
+                "primary_muscles": list(best.primary_muscles),
+                "secondary_muscles": list(best.secondary_muscles),
+                "reps": new_reps,
+                "reps_label": str(new_reps),
+                "reps_range": prescription["reps_range"],
+                "target_rir": prescription["target_rir"],
+                "target_rpe": prescription["target_rpe"],
+                "rest_seconds": prescription["rest_seconds"],
+                "tempo": prescription["tempo"],
+                "progression_rule": prescription["progression_rule"],
+                "how_to": prescription["how_to"] or best.notes,
+                "notes": prescription["how_to"] or best.notes,
+                "weight_kg": None,
+                "calibration_required": True,
+                "weight_instruction": _calibration_instruction(best),
+                "rotated_from": cur_ex.id,
+            }
+            day_exercises[idx] = new_item
+            week_used_ids.add(best.id)
+            rotated.append({"from": cur_ex.id, "to": best.id, "name": best.name_pl})
+    return rotated
+
+
 def _whole_plan_adaptation_decision(
     per_exercise_decisions: list[dict],
     stagnation: dict[str, dict],
     completed_sessions: list[TrainingSessionDB],
     user_goal: str | None,
+    training_weekdays: set[int] | None = None,
+    mesocycle_deload_due: bool = False,
 ) -> dict:
     """Podejmuje decyzję na poziomie całego planu, nie tylko pojedynczych ćwiczeń.
 
@@ -1572,6 +1867,7 @@ def _whole_plan_adaptation_decision(
             "volume_adjust": 0,
             "intensity_adjust": 0.0,
             "frequency_note": "brak danych",
+            "rotate_exercises": [],
         }
 
     total = len(per_exercise_decisions)
@@ -1583,9 +1879,12 @@ def _whole_plan_adaptation_decision(
     # Ćwiczenia w długoterminowej stagnacji
     stagnant_keys = [k for k, v in stagnation.items() if v.get("stagnant")]
     stagnant_count = len(stagnant_keys)
+    post_deload_stagnant = [
+        k for k in stagnant_keys if int(stagnation.get(k, {}).get("deload_count") or 0) >= 1
+    ]
 
     # Sygnały z sesji
-    missed = _detect_missed_sessions(completed_sessions)
+    missed = _detect_missed_sessions(completed_sessions, training_weekdays)
     high_rpe_pct = _high_rpe_session_pct(completed_sessions)
 
     reason_codes: list[str] = []
@@ -1593,8 +1892,15 @@ def _whole_plan_adaptation_decision(
     intensity_adjust = 0.0
     frequency_note = "brak zmian"
 
-    # 1. Długoterminowa stagnacja większości ćwiczeń → deload lub redukcja objętości
-    if stagnant_count >= max(1, int(total * _STAGNATION_EXERCISES_PCT)):
+    # 1. Stagnacja utrzymująca się po deloadzie → rotacja wariantów ćwiczeń
+    if len(post_deload_stagnant) >= max(1, int(total * _STAGNATION_EXERCISES_PCT)):
+        reason_codes.extend(["POST_DELOAD_STAGNATION", "EXERCISE_ROTATION_NEEDED"])
+        decision = "change_exercises"
+        volume_adjust = 0
+        intensity_adjust = 0.0
+        frequency_note = "stagnacja utrzymuje się po deloadzie – rotuj warianty ćwiczeń"
+    # 2. Długoterminowa stagnacja większości ćwiczeń → deload lub redukcja objętości
+    elif stagnant_count >= max(1, int(total * _STAGNATION_EXERCISES_PCT)):
         reason_codes.append("LONG_TERM_STAGNATION")
         if stagnant_count == total:
             decision = "deload"
@@ -1605,26 +1911,33 @@ def _whole_plan_adaptation_decision(
             decision = "reduce_volume"
             volume_adjust = -_VOLUME_ADJUST_STEP
             frequency_note = "zmniejsz objętość dla stagnujących ćwiczeń"
-    # 2. Wysokie zmęczenie w wielu sesjach → obniż intensywność (priorytet nad częstotliwością)
+    # 3. Wysokie zmęczenie w wielu sesjach → obniż intensywność (priorytet nad częstotliwością)
     elif high_rpe_pct >= _HIGH_RPE_SESSIONS_PCT:
         reason_codes.append("HIGH_RPE_PATTERN")
         decision = "reduce_volume"
         volume_adjust = -_VOLUME_ADJUST_STEP
         intensity_adjust = -0.05
         frequency_note = "wysokie zmęczenie – zmniejsz objętość"
-    # 3. Częste opuszczanie treningów → obniż częstotliwość
+    # 4. Planowy deload po zakończonym bloku treningowym (mezocyklu)
+    elif mesocycle_deload_due:
+        reason_codes.append("MESOCYCLE_DELOAD_DUE")
+        decision = "deload"
+        volume_adjust = -_VOLUME_ADJUST_STEP
+        intensity_adjust = -0.10
+        frequency_note = "planowy deload po zakończonym bloku treningowym"
+    # 5. Częste opuszczanie treningów → obniż częstotliwość
     elif missed >= _MISSED_SESSIONS_THRESHOLD:
         reason_codes.append("MISSED_SESSIONS")
         decision = "reduce_frequency"
         volume_adjust = 0
         frequency_note = f"opuszczono ~{missed} treningi – rozważ mniejszą częstotliwość"
-    # 4. Większość ćwiczeń progresuje → można zwiększyć objętość
+    # 6. Większość ćwiczeń progresuje → można zwiększyć objętość
     elif progress_count >= max(1, int(total * 0.6)) and reduce_count == 0:
         reason_codes.append("CONSISTENT_PROGRESS")
         decision = "increase_volume"
         volume_adjust = _VOLUME_ADJUST_STEP
         frequency_note = "stały postęp – można zwiększyć objętość"
-    # 5. Większość maintain → bez zmian
+    # 7. Większość maintain → bez zmian
     elif maintain_count >= progress_count and maintain_count >= reduce_count:
         decision = "maintain"
         reason_codes.append("STABLE_PROGRESSION")
@@ -1639,6 +1952,7 @@ def _whole_plan_adaptation_decision(
         "intensity_adjust": intensity_adjust,
         "frequency_note": frequency_note,
         "stagnant_exercises": stagnant_keys,
+        "rotate_exercises": post_deload_stagnant,
         "missed_sessions": missed,
         "high_rpe_pct": round(high_rpe_pct, 2),
     }
@@ -1653,7 +1967,8 @@ def _apply_volume_adjustment(
     """Zmienia liczbę serii w ćwiczeniach planu według decyzji objętościowej.
 
     Zwraca (zmieniony_plan, lista_zmienionych_ćwiczeń).
-    Zmiany są ograniczone: serie nie spadają poniżej 1 ani nie rosną powyżej 5.
+    Zmiany są ograniczone: serie nie spadają poniżej 1 ani nie rosną powyżej 5,
+    a przy dodatnim volume_adjust z volume_budget respektują twardy sufit per partia.
     """
     if volume_adjust == 0:
         return plan, []
@@ -1662,6 +1977,49 @@ def _apply_volume_adjustment(
     days = plan.get("days") if isinstance(plan, dict) else None
     if not isinstance(days, list):
         return plan, []
+
+    stagnant_set = set(stagnant_keys or [])
+    volume_budget = (
+        plan.get("_planner", {}).get("volume_budget")
+        if isinstance(plan.get("_planner"), dict)
+        else None
+    )
+    ceilings = (
+        volume_budget.get("ceiling_by_muscle")
+        if isinstance(volume_budget, dict)
+        else None
+    )
+    enforce_budget = volume_adjust > 0 and isinstance(ceilings, dict) and bool(ceilings)
+
+    direct_sets: dict[str, float] = {}
+    secondary_sets: dict[str, float] = {}
+    if enforce_budget:
+        from app.plan.generator_v2 import (
+            SECONDARY_MUSCLE_COEFF,
+            _MUSCLE_TO_VOLUME_SUBGROUP,
+            _volume_subgroup,
+        )
+
+        for entry in days:
+            if not isinstance(entry, dict):
+                continue
+            workout = entry.get("workout")
+            if not isinstance(workout, dict):
+                continue
+            for item in workout.get("exercises") or []:
+                if not isinstance(item, dict):
+                    continue
+                ex_obj = _resolve_exercise_obj(item)
+                if ex_obj is None:
+                    continue
+                s = max(1, int(item.get("sets") or 3))
+                sg = _volume_subgroup(ex_obj.primary_muscles)
+                if sg:
+                    direct_sets[sg] = direct_sets.get(sg, 0.0) + s
+                for sm in ex_obj.secondary_muscles or []:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key:
+                        secondary_sets[sm_key] = secondary_sets.get(sm_key, 0.0) + s * SECONDARY_MUSCLE_COEFF
 
     for entry in days:
         if not isinstance(entry, dict):
@@ -1681,11 +2039,30 @@ def _apply_volume_adjustment(
                 continue
 
             # Nie zwiększaj objętości dla ćwiczeń w stagnacji – raczej zmniejsz
-            is_stagnant = key in stagnant_keys
+            is_stagnant = key in stagnant_set
             current_sets = max(1, int(item.get("sets") or 3))
 
             if volume_adjust > 0 and not is_stagnant:
-                new_sets = min(5, current_sets + volume_adjust)
+                if enforce_budget:
+                    ex_obj = _resolve_exercise_obj(item)
+                    if ex_obj is None:
+                        continue
+                    sg = _volume_subgroup(ex_obj.primary_muscles)
+                    if sg and sg in ceilings:
+                        cur_eff = direct_sets.get(sg, 0.0) + secondary_sets.get(sg, 0.0)
+                        if cur_eff + volume_adjust > float(ceilings[sg]):
+                            continue
+                    new_sets = min(5, current_sets + volume_adjust)
+                    delta = new_sets - current_sets
+                    if delta > 0:
+                        if sg:
+                            direct_sets[sg] = direct_sets.get(sg, 0.0) + delta
+                        for sm in ex_obj.secondary_muscles or []:
+                            sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                            if sm_key:
+                                secondary_sets[sm_key] = secondary_sets.get(sm_key, 0.0) + delta * SECONDARY_MUSCLE_COEFF
+                else:
+                    new_sets = min(5, current_sets + volume_adjust)
             elif volume_adjust < 0:
                 new_sets = max(1, current_sets + volume_adjust)  # volume_adjust ujemny
             else:
@@ -1694,6 +2071,10 @@ def _apply_volume_adjustment(
             if new_sets != current_sets:
                 item["sets"] = new_sets
                 changed.append(key)
+
+    if enforce_budget and isinstance(volume_budget, dict):
+        volume_budget["direct_sets"] = {k: int(v) for k, v in direct_sets.items()}
+        volume_budget["secondary_volume"] = {k: round(v, 2) for k, v in secondary_sets.items()}
 
     return plan, changed
 
@@ -1718,7 +2099,8 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
 
     latest = sessions[0]
     source_ids = [item.id for item in sessions]
-    plan = _load_base_plan(user=session.exec(select(UserDB).where(UserDB.id == user_id)).first())
+    user_row = session.exec(select(UserDB).where(UserDB.id == user_id)).first()
+    plan = _load_base_plan(user=user_row)
     if not plan:
         plan = latest.planned_snapshot()
     latest_snapshot = latest.planned_snapshot()
@@ -1738,6 +2120,14 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
     for item in latest_sets:
         by_key.setdefault(item.exercise_key, []).append(item)
 
+    prog_rows: dict[str, ExerciseProgressionDB] = {
+        row.exercise_key: row
+        for row in session.exec(
+            select(ExerciseProgressionDB)
+            .where(ExerciseProgressionDB.user_id == user_id)
+        ).all()
+    }
+
     next_exercises = []
     per_exercise_decisions = []
     summary = {"progress": 0, "maintain": 0, "reduce": 0, "insufficient_data": 0}
@@ -1748,6 +2138,19 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
         next_item = dict(proposed["proposed"])
         next_item["exercise_key"] = key
         next_item["exercise_name"] = planned.get("exercise_name") or "Ćwiczenie"
+        # Dla ćwiczeń z katalogu użyj autorytatywnej progresji z ExerciseProgressionDB (double progression + limity sprzętu).
+        prog = prog_rows.get(key)
+        ex_obj = _resolve_exercise_obj(planned)
+        if prog is not None and prog.calibrated and ex_obj is not None:
+            eq_set = {str(e).lower().strip() for e in (ex_obj.equipment or [])}
+            is_wf = (getattr(ex_obj, "movement_pattern", "") or "") == "core" or (bool(eq_set) and eq_set <= _WEIGHT_FREE_EQUIPMENT)
+            if is_wf:
+                next_item["weight_kg"] = 0.0
+            elif prog.working_weight_kg > 0:
+                next_item["weight_kg"] = prog.working_weight_kg
+            if prog.current_reps > 0:
+                next_item["reps"] = prog.current_reps
+            next_item["calibration_required"] = False
         next_exercises.append(next_item)
         per_exercise_decisions.append(decision)
         summary[decision["decision"]] = summary.get(decision["decision"], 0) + 1
@@ -1756,48 +2159,123 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
     exercise_keys = [str(e.get("exercise_key") or "") for e in exercises if e.get("exercise_key")]
     stagnation = _analyze_exercise_stagnation(user_id, session, exercise_keys)
 
-    user_row = session.exec(select(UserDB).where(UserDB.id == user_id)).first()
     user_goal = getattr(user_row, "goal", None) if user_row else None
+    training_weekdays = _planned_training_weekdays(plan)
+    mesocycle_due = _mesocycle_fatigue_deload_needed(user_id, session, stagnation)
 
     whole_plan = _whole_plan_adaptation_decision(
-        per_exercise_decisions, stagnation, sessions, user_goal
+        per_exercise_decisions,
+        stagnation,
+        sessions,
+        user_goal,
+        training_weekdays,
+        mesocycle_deload_due=mesocycle_due,
     )
 
     adapted = json.loads(json.dumps(plan, ensure_ascii=False))
     target_day = latest.session_date
     replaced = False
+    by_key_next = {
+        str(item.get("exercise_key") or item.get("id") or item.get("item_id") or ""): item
+        for item in next_exercises
+        if isinstance(item, dict)
+    }
     days = adapted.get("days") if isinstance(adapted, dict) else None
     if isinstance(days, list):
         for entry in days:
-            if not isinstance(entry, dict) or not _day_matches(entry.get("day"), target_day):
+            if not isinstance(entry, dict):
                 continue
             workout = entry.get("workout")
-            if isinstance(workout, dict):
-                existing = workout.get("exercises") or []
-                by_key = {str(item.get("exercise_key") or item.get("id") or item.get("item_id") or ""): item for item in next_exercises if isinstance(item, dict)}
-                updated = []
-                for item in existing:
-                    if not isinstance(item, dict):
+            if not isinstance(workout, dict):
+                continue
+            existing = workout.get("exercises") or []
+            is_target_day = _day_matches(entry.get("day"), target_day)
+            updated = []
+            for item in existing:
+                if not isinstance(item, dict):
+                    updated.append(item)
+                    continue
+                key = _plan_item_key(item)
+                replacement = by_key_next.get(key)
+                if is_target_day and replacement:
+                    merged = {
+                        **item,
+                        "sets": replacement["sets"],
+                        "reps": replacement["reps"],
+                        "weight_kg": replacement["weight_kg"],
+                    }
+                    if replacement.get("calibration_required") is False:
+                        merged["calibration_required"] = False
+                        merged.pop("weight_instruction", None)
+                    updated.append(merged)
+                    replaced = True
+                elif not is_target_day:
+                    # Propaguj skalibrowany ciężar i powtórzenia z ExerciseProgressionDB na pozostałe dni tygodnia.
+                    prog = prog_rows.get(key)
+                    ex_obj = _resolve_exercise_obj(item)
+                    if prog is not None and prog.calibrated and ex_obj is not None:
+                        merged = dict(item)
+                        eq_set = {str(e).lower().strip() for e in (ex_obj.equipment or [])}
+                        is_wf = (getattr(ex_obj, "movement_pattern", "") or "") == "core" or (bool(eq_set) and eq_set <= _WEIGHT_FREE_EQUIPMENT)
+                        if is_wf:
+                            merged["weight_kg"] = 0.0
+                        elif prog.working_weight_kg > 0:
+                            merged["weight_kg"] = prog.working_weight_kg
+                        if prog.current_reps > 0:
+                            merged["reps"] = prog.current_reps
+                            merged["reps_label"] = str(prog.current_reps)
+                        merged["calibration_required"] = False
+                        merged.pop("weight_instruction", None)
+                        updated.append(merged)
+                    elif replacement and ex_obj is not None:
+                        updated.append({
+                            **item,
+                            "reps": replacement["reps"],
+                            "weight_kg": replacement["weight_kg"],
+                        })
+                    else:
                         updated.append(item)
-                        continue
-                    key = _plan_item_key(item)
-                    replacement = by_key.get(key)
-                    updated.append({**item, **({"sets": replacement["sets"], "reps": replacement["reps"], "weight_kg": replacement["weight_kg"]} if replacement else {})})
-                    if replacement:
-                        replaced = True
-                workout["exercises"] = updated
-            break
+                else:
+                    updated.append(item)
+            workout["exercises"] = updated
     if not replaced and not isinstance(days, list):
         adapted = latest.planned_snapshot()
     adapted["exercises"] = next_exercises
 
-    # Zastosuj zmianę objętości na poziomie całego planu (jeśli decyzja całego planu tego wymaga)
+    # Rotacja wariantów dla ćwiczeń w stagnacji utrzymującej się po deloadzie
+    rotate_keys = whole_plan.get("rotate_exercises") or []
+    if rotate_keys:
+        rotated = _rotate_stagnant_exercises(adapted, rotate_keys, user_row)
+        if rotated:
+            whole_plan["rotated_exercises"] = rotated
+            if "EXERCISE_ROTATION_APPLIED" not in whole_plan["reason_codes"]:
+                whole_plan["reason_codes"].append("EXERCISE_ROTATION_APPLIED")
+
+    # Zastosuj zmianę objętości na poziomie całego planu.
+    # Jeśli plan nie ma zweryfikowanego volume_budget (legacy plan bez _planner.volume_budget),
+    # wstrzymaj increase_volume (B3.24).
+    if whole_plan["volume_adjust"] > 0 and not _has_verified_volume_budget(adapted):
+        whole_plan["volume_adjust"] = 0
+        whole_plan["decision"] = "maintain"
+        if "BUDGET_HEADROOM_UNVERIFIED" not in whole_plan["reason_codes"]:
+            whole_plan["reason_codes"].append("BUDGET_HEADROOM_UNVERIFIED")
+        whole_plan["frequency_note"] = (
+            "zwiększenie objętości wstrzymane – brak weryfikowalnego "
+            "tygodniowego budżetu (B3.24)"
+        )
+
     if whole_plan["volume_adjust"] != 0:
         adapted, volume_changed = _apply_volume_adjustment(
             adapted, whole_plan["volume_adjust"], whole_plan.get("stagnant_exercises", []), per_exercise_decisions
         )
         if volume_changed:
             whole_plan["volume_changed_exercises"] = volume_changed
+        elif whole_plan["volume_adjust"] > 0:
+            whole_plan["volume_adjust"] = 0
+            whole_plan["decision"] = "maintain"
+            if "VOLUME_CEILING_REACHED" not in whole_plan["reason_codes"]:
+                whole_plan["reason_codes"].append("VOLUME_CEILING_REACHED")
+            whole_plan["frequency_note"] = "osiągnięto sufit objętości – utrzymuj obecną objętość"
 
     adapted["_evolve_adaptation"] = {
         "base_plan_fingerprint": _plan_fingerprint(plan),
@@ -2358,22 +2836,51 @@ def _has_meaningful_performance(
     return has_valid_weight
 
 
+def _resolve_exercise_obj(ex: dict[str, Any]) -> Any | None:
+    """Znajdź definicję ćwiczenia w bazie po exercise_key, exercise_id lub nazwie."""
+    from app.exercises.data import get_exercise
+
+    for candidate in (
+        ex.get("exercise_key"),
+        ex.get("exercise_id"),
+        ex.get("id"),
+        ex.get("exercise_name"),
+        ex.get("name"),
+    ):
+        if candidate:
+            found = get_exercise(str(candidate))
+            if found is not None:
+                return found
+    return None
+
+
+def _calibration_instruction(ex_obj: Any | None) -> str:
+    eq_list = list(getattr(ex_obj, "equipment", None) or []) if ex_obj else []
+    is_dumbbell = any("hant" in str(e).lower() or "dumbbell" in str(e).lower() for e in eq_list)
+    if is_dumbbell:
+        return (
+            "Dobierz hantle (ciężar na jeden hantel) tak, aby wykonać zaplanowane "
+            "powtórzenia z poprawną techniką i zapasem powtórzeń (RIR), nie trenując do upadku."
+        )
+    return (
+        "Dobierz ciężar roboczy w pierwszej serii tak, aby wykonać zaplanowane "
+        "powtórzenia z poprawną techniką i zapasem powtórzeń (RIR), nie trenując do upadku."
+    )
+
+
 def _enrich_plan_with_progressions(
     exercises: list[dict],
     user_id: str,
     db_session: Session,
     user: "UserDB" | None = None,
 ) -> list[dict]:
-    """Podmień weight_kg i reps w ćwiczeniach na wartości z ExerciseProgressionDB lub oszacuj startowe."""
+    """Podmień weight_kg i reps w ćwiczeniach na wartości z ExerciseProgressionDB lub oznacz kalibrację."""
     if not exercises:
         return exercises
 
-    from app.exercises.data import get_exercise
-    from app.plan.progression_engine import (
-        estimate_starting_weight, get_weight_step, round_to_step, get_rep_range_for_goal
-    )
+    from app.plan.progression_engine import get_rep_range_for_goal
 
-    keys = [str(ex.get("exercise_key") or "") for ex in exercises]
+    keys = [str(ex.get("exercise_key") or ex.get("exercise_id") or "") for ex in exercises]
     rows = {
         row.exercise_key: row
         for row in db_session.exec(
@@ -2382,98 +2889,93 @@ def _enrich_plan_with_progressions(
             .where(ExerciseProgressionDB.exercise_key.in_(keys))
         ).all()
     }
-    # Aktywna rewizja adaptacyjna ma pierwszeństwo przed progresją per ćwiczenie.
+    # Aktywna rewizja adaptacyjna ma pierwszeństwo wyłącznie dla ćwiczeń, które sama zaadaptowała.
     active_rev = None
+    adapted_keys: set[str] = set()
     try:
         active_rev = db_session.exec(
             select(AdaptivePlanRevisionDB)
             .where(AdaptivePlanRevisionDB.user_id == user_id)
             .order_by(AdaptivePlanRevisionDB.version.desc(), AdaptivePlanRevisionDB.created_at.desc())
         ).first()
+        if active_rev is not None:
+            rev_plan = json.loads(active_rev.applied_plan_json or "{}")
+            if isinstance(rev_plan, dict):
+                for item in rev_plan.get("exercises", []) or []:
+                    if isinstance(item, dict) and item.get("exercise_key"):
+                        adapted_keys.add(str(item["exercise_key"]))
+                adapt_meta = rev_plan.get("_evolve_adaptation") or {}
+                for k in adapt_meta.get("adapted_exercise_keys", []) or []:
+                    adapted_keys.add(str(k))
     except Exception:
         active_rev = None
+        adapted_keys = set()
+
     result = []
     for ex in exercises:
-        key = str(ex.get("exercise_key") or "")
+        key = str(ex.get("exercise_key") or ex.get("exercise_id") or "")
         prog = rows.get(key)
         ex_copy = dict(ex)
+        ex_obj = _resolve_exercise_obj(ex_copy)
+        equipment = list(ex_obj.equipment or []) if ex_obj else []
+        movement = getattr(ex_obj, "movement_pattern", "") or "" if ex_obj else ""
+        eq_set = {str(e).lower().strip() for e in equipment}
+        is_weight_free = movement == "core" or (bool(eq_set) and eq_set <= _WEIGHT_FREE_EQUIPMENT)
 
-        if active_rev is not None:
-            # Aktywna rewizja adaptacyjna ma pierwszeństwo — nie nadpisuj progresją.
-            pass
-        elif prog is not None:
-            if prog.calibrated and prog.working_weight_kg > 0:
-                # Kalibrowany rekord progresji nadpisuje receptę V2 (ciężar).
-                ex_copy["weight_kg"] = prog.working_weight_kg
-            # Powtórzenia: kalibrowany rekord z ważnymi powtórzeniami nadpisuje V2.
-            if prog.calibrated and prog.current_reps > 0:
+        current_weight = ex_copy.get("weight_kg")
+        valid_v2_weight = (
+            current_weight is not None
+            and not isinstance(current_weight, bool)
+            and isinstance(current_weight, (int, float))
+            and float(current_weight) > 0
+        )
+
+        # Upewnij się, że brakujące powtórzenia startują od reps_min dla celu użytkownika
+        if (not ex_copy.get("reps") or ex_copy.get("reps") == 0) and user is not None:
+            ex_type = (ex_obj.type if ex_obj else "compound") or "compound"
+            goal = getattr(user, "goal", None)
+            rmin, rmax = get_rep_range_for_goal(goal, ex_type)
+            ex_copy["reps"] = rmin
+            ex_copy["reps_label"] = f"{rmin}-{rmax}"
+
+        if active_rev is not None and valid_v2_weight:
+            # Aktywna rewizja adaptacyjna ma pierwszeństwo nad nadpisaniem z ExerciseProgressionDB.
+            result.append(ex_copy)
+            continue
+
+        if is_weight_free:
+            ex_copy["weight_kg"] = 0.0
+            ex_copy.pop("calibration_required", None)
+            ex_copy.pop("weight_instruction", None)
+            if prog is not None and prog.calibrated and prog.current_reps > 0:
                 ex_copy["reps"] = prog.current_reps
                 ex_copy["reps_label"] = str(prog.current_reps)
-            elif not prog.calibrated and prog.working_weight_kg > 0:
-                # Nieskalibrowany szacunek: awaryjny fallback tylko gdy V2 nie ma ważnej wagi.
-                current_weight = ex_copy.get("weight_kg")
-                valid_v2_weight = (
-                    current_weight is not None
-                    and not isinstance(current_weight, bool)
-                    and isinstance(current_weight, (int, float))
-                    and float(current_weight) > 0
-                )
-                if not valid_v2_weight:
-                    ex_copy["weight_kg"] = prog.working_weight_kg
-                # Nie nadpisuj ważnych powtórzeń V2 nieskalibrowanym zapisem.
-                if not ex_copy.get("reps") and prog.current_reps > 0:
-                    ex_copy["reps"] = prog.current_reps
-                    ex_copy["reps_label"] = str(prog.current_reps)
-        elif not prog and user:
-            # Zachowaj jawnie podany ciężar w planie (jeśli > 0)
-            current_weight = ex_copy.get("weight_kg")
-            if current_weight is not None and float(current_weight) > 0:
-                pass
+            result.append(ex_copy)
+            continue
+
+        if prog is not None and prog.calibrated:
+            if prog.working_weight_kg > 0:
+                ex_copy["weight_kg"] = prog.working_weight_kg
+                ex_copy["calibration_required"] = False
+                ex_copy.pop("weight_instruction", None)
+            elif valid_v2_weight:
+                ex_copy["weight_kg"] = float(current_weight)
+                ex_copy["calibration_required"] = False
             else:
-                ex_obj = get_exercise(key)
-                ex_type = (ex_obj.type if ex_obj else "compound") or "compound"
-                equipment = list(ex_obj.equipment or []) if ex_obj else []
-                movement = getattr(ex_obj, "movement_pattern", "horizontal_push") or "horizontal_push"
-
-                eq_set = {str(e).lower().strip() for e in equipment}
-                if (bool(eq_set) and eq_set <= _WEIGHT_FREE_EQUIPMENT) or movement == "core":
-                    ex_copy["weight_kg"] = 0.0
-                else:
-                    # Obciążenie hantlami podawane jest na jeden hantel (per hand).
-                    # Nie wywierdzaj liczby, gdy potwierdzona pojemność sprzętu jest nieznana.
-                    needs_dumbbell_capacity = ex_obj is not None and any(
-                        "dumbbell" in e or "hantel" in e for e in (ex_obj.equipment or [])
-                    )
-                    if needs_dumbbell_capacity and user.dumbbell_max_kg_per_dumbbell is None:
-                        # Nieznana pojemność hantli: nie wywierdzaj liczby (brak zweryfikowanej recepty).
-                        # 0.0 oznacza "brak potwierdzonego obciążenia — użytkownik dobiera sam",
-                        # jest bezpieczna dla renderingu, serializacji i porównań (brak None/TypeError).
-                        ex_copy["weight_kg"] = 0.0
-                        ex_copy["weight_instruction"] = (
-                            "Dobierz hantle tak, aby wykonać zaplanowane powtórzenia z "
-                            "poprawną techniką i zapasem powtórzeń (RIR), nie trenując do upadku."
-                        )
-                    else:
-                        est_weight = estimate_starting_weight(
-                            user_weight_kg=float(user.weight or 70.0),
-                            exercise_type=ex_type,
-                            movement_pattern=movement,
-                            gender=str(user.gender or "mężczyzna"),
-                            training_level=str(user.strength_training_experience or "beginner"),
-                            equipment=equipment,
-                            dumbbell_max_kg_per_dumbbell=user.dumbbell_max_kg_per_dumbbell,
-                            dumbbell_increment_kg=user.dumbbell_increment_kg,
-                        )
-                        ex_copy["weight_kg"] = est_weight
-
-            # Jeśli reps nie były określone, ustaw cel na podstawie profilu
-            if not ex_copy.get("reps") or ex_copy.get("reps") == 0:
-                ex_obj = get_exercise(key)
-                ex_type = (ex_obj.type if ex_obj else "compound") or "compound"
-                goal = getattr(user, "goal", None)
-                rmin, rmax = get_rep_range_for_goal(goal, ex_type)
-                ex_copy["reps"] = rmin
-                ex_copy["reps_label"] = f"{rmin}-{rmax}"
+                ex_copy["weight_kg"] = None
+                ex_copy["calibration_required"] = True
+                ex_copy["weight_instruction"] = _calibration_instruction(ex_obj)
+            if prog.current_reps > 0:
+                ex_copy["reps"] = prog.current_reps
+                ex_copy["reps_label"] = str(prog.current_reps)
+        else:
+            # Brak skalibrowanego rekordu progresji: nie pokazuj zgadywanego ciężaru jako zweryfikowanej recepty.
+            if valid_v2_weight:
+                ex_copy["weight_kg"] = float(current_weight)
+            else:
+                ex_copy["weight_kg"] = None
+            ex_copy["calibration_required"] = True
+            ex_copy["weight_instruction"] = _calibration_instruction(ex_obj)
 
         result.append(ex_copy)
     return result
@@ -2529,12 +3031,12 @@ def _update_exercise_progressions(
     for planned in planned_exercises:
         if not isinstance(planned, dict):
             continue
-        key = str(planned.get("exercise_key") or planned.get("name") or "")
+        key = str(planned.get("exercise_key") or planned.get("exercise_id") or planned.get("name") or "")
         if not key:
             continue
 
         name = str(planned.get("exercise_name") or planned.get("name") or key)
-        ex_obj = get_exercise(key)
+        ex_obj = _resolve_exercise_obj(planned)
 
         # Ćwiczenia klasy własnej ciała (gumy, drążek, poręcze, ab-wheel, core ...)
         # nie mają mierzalnego obciążenia kg — nie zakładaj progresji numerycznej.
@@ -2561,25 +3063,12 @@ def _update_exercise_progressions(
             goal = getattr(user, "goal", None)
             rmin, rmax = get_rep_range_for_goal(goal, ex_type)
 
-            # Szacuj wagę startową jeśli brak
-            equipment = list(ex_obj.equipment or []) if ex_obj else []
-            movement = getattr(ex_obj, "movement_pattern", "horizontal_push") or "horizontal_push"
-            start_weight = estimate_starting_weight(
-                user_weight_kg=float(user.weight or 70),
-                exercise_type=ex_type,
-                movement_pattern=movement,
-                gender=str(user.gender or "mężczyzna"),
-                training_level=str(user.strength_training_experience or "beginner"),
-                dumbbell_max_kg_per_dumbbell=user.dumbbell_max_kg_per_dumbbell,
-                dumbbell_increment_kg=user.dumbbell_increment_kg,
-            )
-
             prog = ExerciseProgressionDB(
                 user_id=user_id,
                 exercise_key=key,
                 exercise_name=name,
-                working_weight_kg=0.0 if is_weight_free else start_weight,
-                current_reps=rmin,
+                working_weight_kg=0.0,
+                current_reps=0,
                 reps_at_current_weight=0,
                 target_reps_min=rmin,
                 target_reps_max=rmax,
@@ -2605,22 +3094,73 @@ def _update_exercise_progressions(
             results.append({"exercise_key": key, "action": "no_data", "reason": "Brak wykonanych serii"})
             continue
 
-        weights = [float(s.actual_weight_kg or 0) for s in sets_for_key]
-        reps_list = [int(s.actual_reps or 0) for s in sets_for_key]
-        rpes = [float(s.actual_rpe) for s in sets_for_key if s.actual_rpe is not None]
+        equipment2 = list(ex_obj.equipment or []) if ex_obj else []
+        if not _has_meaningful_performance(sets_for_key, ex_obj, equipment2):
+            # Niepełne lub zerowe dane (np. 0 powt. albo 0 kg dla ciężkiego ćwiczenia):
+            # nigdy nie kalibruj ani nie nadpisuj zweryfikowanego obciążenia.
+            prog.sessions_without_progress = (prog.sessions_without_progress or 0) + 1
+            prog.last_session_date = today
+            prog.updated_at = datetime.now()
+            db_session.add(prog)
+            results.append({"exercise_key": key, "action": "no_data", "reason": "Niewystarczające dane wydajnościowe do aktualizacji progresji"})
+            continue
+
+        # Wyciągnij rzeczywiste serie robocze (odfiltruj serie z zerowym obciążeniem przy ćwiczeniu obciążonym)
+        effective_sets = [
+            s for s in sets_for_key
+            if int(s.actual_reps or 0) > 0 and (is_weight_free or float(s.actual_weight_kg or 0) > 0)
+        ] or sets_for_key
+
+        weights = [float(s.actual_weight_kg or 0) for s in effective_sets]
+        reps_list = [int(s.actual_reps or 0) for s in effective_sets]
+        rpes = [float(s.actual_rpe) for s in effective_sets if s.actual_rpe is not None]
 
         avg_weight = sum(weights) / len(weights) if weights else 0.0
         avg_reps = round(sum(reps_list) / len(reps_list)) if reps_list else 0
         avg_rpe = round(sum(rpes) / len(rpes), 1) if rpes else None
 
-        planned_sets = int(planned.get("sets") or len(sets_for_key))
-        completion_pct = (len(sets_for_key) / planned_sets * 100) if planned_sets else 0
+        # Pierwsza sesja z sensownym wykonaniem wyłącznie KALIBRUJE punkt odniesienia (bez ślepej progresji)
+        if not prog.calibrated:
+            calibrated_weight = 0.0 if is_weight_free else round(avg_weight, 2)
+            if (
+                not is_weight_free
+                and any("hant" in str(e).lower() or "dumbbell" in str(e).lower() for e in equipment2)
+                and user.dumbbell_max_kg_per_dumbbell is not None
+            ):
+                calibrated_weight = min(calibrated_weight, float(user.dumbbell_max_kg_per_dumbbell))
+            old_weight = prog.working_weight_kg
+            prog.working_weight_kg = calibrated_weight
+            prog.current_reps = max(1, avg_reps)
+            prog.reps_at_current_weight = max(1, avg_reps)
+            prog.calibrated = True
+            prog.sessions_without_progress = 0
+            prog.last_session_date = today
+            prog.updated_at = datetime.now()
+            db_session.add(prog)
+            results.append({
+                "exercise_key": key,
+                "action": "calibrated",
+                "old_weight": old_weight,
+                "new_weight": prog.working_weight_kg,
+                "new_reps": prog.current_reps,
+                "reason": "Skalibrowano obciążenie i powtórzenia na podstawie pierwszego wykonania.",
+            })
+            continue
 
-        equipment2 = list(ex_obj.equipment or []) if ex_obj else []
+        planned_sets = int(planned.get("sets") or len(sets_for_key))
+        completion_pct = (len(effective_sets) / planned_sets * 100) if planned_sets else 0
+
+        # Spójność wykonania we wszystkich seriach roboczych: nie skacz ciężarem, jeśli któraś seria spadła poniżej target_reps_max
+        min_reps_in_sets = min(reps_list) if reps_list else 0
+        effective_reps_for_load = (
+            min_reps_in_sets
+            if avg_reps >= prog.target_reps_max and min_reps_in_sets < prog.target_reps_max
+            else avg_reps
+        )
 
         decision = decide_next_step(
             current_weight=max(avg_weight, prog.working_weight_kg),
-            current_reps=avg_reps if avg_reps > 0 else prog.current_reps,
+            current_reps=effective_reps_for_load if effective_reps_for_load > 0 else prog.current_reps,
             reps_min=prog.target_reps_min,
             reps_max=prog.target_reps_max,
             average_rpe=avg_rpe,
@@ -2631,6 +3171,8 @@ def _update_exercise_progressions(
             goal=getattr(user, "goal", None),
             exercise_key=key,
             reps_at_current_weight=prog.reps_at_current_weight,
+            dumbbell_max_kg_per_dumbbell=user.dumbbell_max_kg_per_dumbbell,
+            dumbbell_increment_kg=user.dumbbell_increment_kg,
         )
 
         # Regulacja zmęczenia na poziomie sesji: bardzo trudna sesja
@@ -2653,18 +3195,13 @@ def _update_exercise_progressions(
             prog.working_weight_kg = 0.0
         prog.current_reps = decision["next_reps"]
         if avg_reps > 0 and avg_weight >= prog.working_weight_kg:
-            prog.reps_at_current_weight = avg_reps
+            prog.reps_at_current_weight = max(prog.reps_at_current_weight or 0, min_reps_in_sets or avg_reps)
         prog.last_session_date = today
-        if _has_meaningful_performance(sets_for_key, ex_obj, equipment2):
-            # Kalibracja tylko w przód: nie usuwamy già ustalonej kalibracji
-            # z powodu późniejszej sesji z niepełnymi lub nieprawidłowymi danymi.
-            prog.calibrated = True
+        prog.calibrated = True
 
         if decision["action"] in ("progress_load", "reduce_load"):
-            # Zmiana obciążenia — licznik bez progresu resetuje się, a
-            # reps_at_current_weight musi zostać wyzerowane: dotychczasowa
-            # wartość dotyczyła poprzedniego ciężaru i nie może służyć jako
-            # dowód wykonania pełnego zakresu przy nowym obciążeniu.
+            if decision["action"] == "reduce_load" and (prog.sessions_without_progress or 0) >= 5:
+                prog.deload_count = (prog.deload_count or 0) + 1
             prog.reps_at_current_weight = 0
             prog.sessions_without_progress = 0
         elif decision["action"] == "progress_reps":

@@ -437,11 +437,11 @@ def test_progression_missing_strength_uses_beginner_not_legacy_intermediate():
 
     exercises = [_dumbbell_exercise("dumbbell_bench_press")]
     enriched = _enrich(session, user, exercises)
-    # Beginner raw estimate: 80 * 0.55 * 0.60 * 1.0 * 0.45 = 11.88 kg; no increment → no rounding.
-    # Dumbbell max 20 kg known → no capacity instruction, concrete estimate returned.
-    assert abs(enriched[0]["weight_kg"] - 11.88) < 0.001, (
-        f"Expected beginner raw weight 11.88 kg, got {enriched[0]['weight_kg']} kg"
+    # Nieznana siła przed kalibracją: weight_kg=None, nie szacunek 11.88 kg.
+    assert enriched[0]["weight_kg"] is None, (
+        f"Expected None for unknown strength, got {enriched[0]['weight_kg']} kg"
     )
+    assert enriched[0].get("calibration_required") is True, "expected calibration_required=True"
 
 
 def test_generator_missing_strength_ignores_advanced_assessment(monkeypatch):

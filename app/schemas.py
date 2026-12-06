@@ -250,6 +250,11 @@ class AppOnboardingRequest(BaseModel):
     avoid_exercises: list[str] = []
     meals_per_day: int = 4
     notes: str = ""
+    strength_training_experience: Optional[str] = Field(default=None, max_length=40)
+    health_limitations: Optional[str] = Field(default=None, max_length=2000)
+    dumbbell_type: Optional[str] = Field(default=None, max_length=40)
+    dumbbell_max_kg_per_dumbbell: Optional[float] = Field(default=None, ge=0, le=1000)
+    dumbbell_increment_kg: Optional[float] = Field(default=None, ge=0, le=50)
 
 
 # ─── Daily Log / Check-in Schemas ─────────────────────────────────────────────
@@ -532,6 +537,7 @@ class SportConfigRequest(BaseModel):
     sport_specialization: str = ""             # np. "rzuty"
     sport_training_days: list[str] = Field(default_factory=list, max_length=7)
     sport_training_windows: dict[str, TrainingAvailabilityWindow] = Field(default_factory=dict)
+    sport_training_intensities: dict[str, str] = Field(default_factory=dict)
 
 
 # ─── Plan / Reminder Schemas ──────────────────────────────────────────────────

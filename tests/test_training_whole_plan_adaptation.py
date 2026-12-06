@@ -210,8 +210,9 @@ def test_detect_missed_sessions_detects_gaps():
             TrainingSessionDB.user_id == user.id
         )
     ).all()
-    missed = _detect_missed_sessions(sessions)
-    # Dwie przerwy po 21 dni = 2 * 3 = 6 opuszczonych treningów
+    # Harmonoplan treningowy każdego dnia → przerwy między sesjami to opuszczone treningi
+    missed = _detect_missed_sessions(sessions, training_weekdays={0, 1, 2, 3, 4, 5, 6})
+    # Dwie przerwy po 21 dni = 20 + 20 = 40 opuszczonych treningów (wszystkie dni między sesjami)
     assert missed >= 2
 
 
@@ -318,7 +319,10 @@ def test_whole_plan_decision_missed_sessions():
              planned_snapshot_json=_json.dumps({"exercises": []}))
     sessions.append(s2)
 
-    result = _whole_plan_adaptation_decision(decisions, stagnation, sessions, "masa mięśniowa")
+    result = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa",
+        training_weekdays={0, 1, 2, 3, 4, 5, 6},
+    )
 
     assert result["decision"] == "reduce_frequency"
     assert result["missed_sessions"] >= 2
@@ -637,7 +641,21 @@ def test_sequence_missed_sessions():
     db = _make_session_db()
     user = _make_user(db)
 
-    # Tylko 2 sesje w ciągu 4 tygodni (duże przerwy)
+    # Ustaw bazowy plan z dniami treningowymi, by harmonogram był widoczny
+    import json
+    user.set_dict("weekly_plan_json", {
+        "days": [
+            {"day": "Poniedziałek", "workout": {"exercises": []}},
+            {"day": "Wtorek", "workout": {"exercises": []}},
+            {"day": "Środa", "workout": {"exercises": []}},
+            {"day": "Czwartek", "workout": {"exercises": []}},
+            {"day": "Piątek", "workout": {"exercises": []}},
+        ]
+    })
+    db.add(user)
+    db.commit()
+
+    # Tylko 2 sesje w ciągu 2 tygodni (duże przerwy między dniami treningowymi)
     base = date(2026, 9, 1)
     _make_completed_session(db, user.id, base, ["squat-1"], final_rpe=7)
     _make_completed_session(db, user.id, base + timedelta(days=14), ["squat-1"], final_rpe=7)
@@ -647,7 +665,7 @@ def test_sequence_missed_sessions():
     assert plan, "Plan powinien być wygenerowany"
     adapt = plan["_evolve_adaptation"]
     wp = adapt["whole_plan_decision"]
-    # Duże przerwy między sesjami → reduce_frequency
+    # Duże przerwy między sesjami z harmonogramem → reduce_frequency
     assert wp["decision"] == "reduce_frequency"
     assert wp["missed_sessions"] >= 2
     assert "MISSED_SESSIONS" in wp["reason_codes"]
@@ -701,3 +719,93 @@ def test_sequence_uneven_progress_priority_areas():
     assert "squat-1" not in wp.get("stagnant_exercises", [])
     assert "bench-1" in wp.get("stagnant_exercises", [])
     assert "row-1" in wp.get("stagnant_exercises", [])
+
+
+# ── Nowe testy B3.30.2 ─────────────────────────────────────────────
+
+
+def test_detect_missed_sessions_zero_without_schedule():
+    """Bez harmonogramu duża przerwa między sesjami nie jest opuszczeniem."""
+    db = _make_session_db()
+    user = _make_user(db)
+
+    base = date(2026, 10, 1)
+    _make_completed_session(db, user.id, base, ["squat-1"])
+    _make_completed_session(db, user.id, base + timedelta(days=21), ["squat-1"])
+    _make_completed_session(db, user.id, base + timedelta(days=42), ["squat-1"])
+
+    sessions = db.exec(
+        __import__("sqlmodel").select(TrainingSessionDB).where(
+            TrainingSessionDB.user_id == user.id
+        )
+    ).all()
+    # Brak harmonogramu → 0 opuszczonych mimo dużych przerw
+    assert _detect_missed_sessions(sessions) == 0
+
+
+def test_detect_missed_sessions_counts_only_planned_days():
+    """Z harmonogramem liczona tylko liczba zaplanowanych dni między sesjami."""
+    db = _make_session_db()
+    user = _make_user(db)
+
+    base = date(2026, 10, 1)
+    _make_completed_session(db, user.id, base, ["squat-1"])
+    _make_completed_session(db, user.id, base + timedelta(days=7), ["squat-1"])
+
+    sessions = db.exec(
+        __import__("sqlmodel").select(TrainingSessionDB).where(
+            TrainingSessionDB.user_id == user.id
+        )
+    ).all()
+    # Tylko Poniedziałki (0) są planowane; między 1.10 a 8.10 jest jeden poniedziałek (5.10)
+    missed = _detect_missed_sessions(sessions, training_weekdays={0})
+    assert missed == 1
+    # Wszystkie dni jako planowane → 6 dni między sesjami
+    missed_all = _detect_missed_sessions(sessions, training_weekdays={0, 1, 2, 3, 4, 5, 6})
+    assert missed_all == 6
+
+
+def test_whole_plan_decision_no_schedule_no_missed():
+    """Bez harmonogramu duża przerwa nie powoduje reduce_frequency."""
+    decisions = [
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+    ]
+    stagnation = {"ex-1": {"stagnant": False}}
+    base = date(2026, 9, 1)
+    sessions = []
+    import json as _json
+    from app.models import TrainingSessionDB as _TS
+    s1 = _TS(user_id="u1", session_date=base, status="completed", final_rpe=7,
+             planned_snapshot_json=_json.dumps({"exercises": []}))
+    sessions.append(s1)
+    s2 = _TS(user_id="u1", session_date=base + timedelta(days=20), status="completed", final_rpe=7,
+             planned_snapshot_json=_json.dumps({"exercises": []}))
+    sessions.append(s2)
+
+    result = _whole_plan_adaptation_decision(decisions, stagnation, sessions, "masa mięśniowa")
+    # Brak harmonogramu → missed = 0 → brak reduce_frequency z tego tytułu
+    assert result["missed_sessions"] == 0
+    assert "MISSED_SESSIONS" not in result["reason_codes"]
+
+
+def test_build_adaptive_plan_never_increases_volume_without_budget():
+    """volume_adjust nigdy nie jest dodatni gdy nie da się zweryfikować budżetu (B3.24)."""
+    db = _make_session_db()
+    user = _make_user(db)
+
+    base = date(2026, 11, 1)
+    _make_completed_session(db, user.id, base, ["squat-1"], final_rpe=7)
+    _make_completed_session(db, user.id, base + timedelta(days=3), ["squat-1"], final_rpe=7)
+    _make_completed_session(db, user.id, base + timedelta(days=6), ["squat-1"], final_rpe=7)
+
+    plan, source_ids, summary = _build_adaptive_plan(user.id, db)
+
+    assert plan, "Plan powinien być wygenerowany"
+    adapt = plan["_evolve_adaptation"]
+    wp = adapt["whole_plan_decision"]
+    # Brak weryfikowalnego budżetu → nigdy nie zwiększamy objętości
+    assert wp["volume_adjust"] <= 0, f"volume_adjust nie może być dodatni bez budżetu: {wp['volume_adjust']}"
+    # Jeśli sygnały progresu wskazywały increase_volume, zostaje zablokowane na maintain
+    if "BUDGET_HEADROOM_UNVERIFIED" in wp["reason_codes"]:
+        assert wp["decision"] == "maintain"
+        assert wp["volume_adjust"] == 0

@@ -191,8 +191,9 @@ def test_enrich_caps_dumbbell_at_user_max():
     exercises = [_dumbbell_exercise("dumbbell_bench_press")]
     enriched = _enrich(session, user, exercises)
     assert len(enriched) == 1
-    assert enriched[0]["weight_kg"] <= 10.0, f"exceeded per-dumbbell max: {enriched[0]['weight_kg']}"
-    assert enriched[0]["weight_kg"] > 0.0
+    # Nieznana siła przed kalibracją: weight_kg=None, nie szacunek ograniczony pojemnością.
+    assert enriched[0]["weight_kg"] is None, f"expected None for unknown strength, got {enriched[0]['weight_kg']}"
+    assert enriched[0].get("calibration_required") is True, "expected calibration_required=True"
 
 
 def test_enrich_respects_increment():
@@ -200,9 +201,9 @@ def test_enrich_respects_increment():
     user = _make_user(session, dumbbell_max_kg_per_dumbbell=20.0, dumbbell_increment_kg=2.5)
     exercises = [_dumbbell_exercise("dumbbell_bench_press")]
     enriched = _enrich(session, user, exercises)
-    weight = enriched[0]["weight_kg"]
-    assert abs(weight / 2.5 - round(weight / 2.5)) < 1e-9, f"not a multiple of 2.5: {weight}"
-    assert weight <= 20.0
+    # Nieznana siła: weight_kg=None, nie zaokrąglony szacunek.
+    assert enriched[0]["weight_kg"] is None, f"expected None for unknown strength, got {enriched[0]['weight_kg']}"
+    assert enriched[0].get("calibration_required") is True, "expected calibration_required=True"
 
 
 def test_enrich_unknown_capacity_conservative_estimate():
@@ -211,9 +212,9 @@ def test_enrich_unknown_capacity_conservative_estimate():
     exercises = [_dumbbell_exercise("dumbbell_bench_press")]
     enriched = _enrich(session, user, exercises)
     weight = enriched[0]["weight_kg"]
-    # Nieznana pojemność hantli nie wywierdzają zweryfikowanej recepty liczbowej:
-    # brak konkretnego kg w planie (0.0) + instrukcja doboru obciążenia przez użytkownika.
-    assert weight == 0.0
+    # Nieznana pojemność hantli: weight_kg=None (brak szacunku) + instrukcja.
+    assert weight is None, f"expected None for unknown strength, got {weight}"
+    assert enriched[0].get("calibration_required") is True, "expected calibration_required=True"
     assert enriched[0].get("weight_instruction"), "brak instrukcji doboru obciążenia"
 
 
@@ -229,7 +230,9 @@ def test_enrich_existing_user_missing_capability_compatible():
     assert len(enriched) == 2
     for item in enriched:
         assert "weight_kg" in item
-        assert item["weight_kg"] >= 0.0
+        # Nieznana siła: weight_kg=None, nie liczba >= 0.
+        assert item["weight_kg"] is None, f"expected None for unknown strength, got {item['weight_kg']}"
+        assert item.get("calibration_required") is True, "expected calibration_required=True"
 
 
 def test_enrich_barbell_not_capped_by_dumbbell_max():
@@ -239,7 +242,9 @@ def test_enrich_barbell_not_capped_by_dumbbell_max():
         {"exercise_key": "barbell_bench_press", "name": "barbell_bench_press", "sets": 3, "reps": "6-8"}
     ]
     enriched = _enrich(session, user, exercises)
-    assert enriched[0]["weight_kg"] == 35.0  # barbell estimate, dumbbell max ignored
+    # Nieznana siła: weight_kg=None, nie szacunek 35.0 kg.
+    assert enriched[0]["weight_kg"] is None, f"expected None for unknown strength, got {enriched[0]['weight_kg']}"
+    assert enriched[0].get("calibration_required") is True, "expected calibration_required=True"
 
 
 def test_enrich_dumbbell_below_max_unchanged():
@@ -247,5 +252,6 @@ def test_enrich_dumbbell_below_max_unchanged():
     user = _make_user(session, dumbbell_max_kg_per_dumbbell=20.0)
     exercises = [_dumbbell_exercise("dumbbell_bench_press")]
     enriched = _enrich(session, user, exercises)
-    # Raw estimate 15.84 kg is below the 20 kg max; no increment → no rounding, stays 15.84.
-    assert abs(enriched[0]["weight_kg"] - 15.84) < 0.001
+    # Nieznana siła: weight_kg=None, nie szacunek 15.84 kg.
+    assert enriched[0]["weight_kg"] is None, f"expected None for unknown strength, got {enriched[0]['weight_kg']}"
+    assert enriched[0].get("calibration_required") is True, "expected calibration_required=True"

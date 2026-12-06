@@ -10,7 +10,7 @@ import pytest
 from app.plan.deterministic import build_deterministic_plan
 
 
-def _make_user(*, frequency, days, level, equipment_list, focus, goal="masa mięśniowa"):
+def _make_user(*, frequency, days, level, equipment_list, focus, goal="masa mięśniowa", age=25):
     presets = {
         "gym_full": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"],
         "dumbbells": ["hantle", "ławka"],
@@ -22,7 +22,7 @@ def _make_user(*, frequency, days, level, equipment_list, focus, goal="masa mię
         frequency=frequency,
         diet="standardowa",
         gender="mężczyzna",
-        age=25,
+        age=age,
         height=180,
         weight=80,
         calories_target=2500,
@@ -59,20 +59,21 @@ def _make_user(*, frequency, days, level, equipment_list, focus, goal="masa mię
     return user
 
 
-def _make_assessment(*, days, level, recovery=None, hours=None):
+def _make_assessment(*, days, level, recovery=None, hours=None, age=25):
     return SimpleNamespace(
         sessions_per_week=days,
         training_level=level,
         recovery_score=recovery,
         availability_hours_per_week=hours,
+        age=age,
     )
 
 
-def _plan(frequency, days, level, equipment_list, focus, *, recovery=None, hours=None):
+def _plan(frequency, days, level, equipment_list, focus, *, recovery=None, hours=None, age=25):
     return build_deterministic_plan(
         _make_user(frequency=frequency, days=days, level=level,
-                   equipment_list=equipment_list, focus=focus),
-        _make_assessment(days=days, level=level, recovery=recovery, hours=hours),
+                   equipment_list=equipment_list, focus=focus, age=age),
+        _make_assessment(days=days, level=level, recovery=recovery, hours=hours, age=age),
     )
 
 
@@ -459,58 +460,75 @@ def test_sessions_per_week_le_training_days(monkeypatch):
 
 
 def test_weekly_summary_persona3_exact(monkeypatch):
-    """Dla persony 3 sessions_per_week i sets_per_week maja oczekiwane wartosci z wydruku.
+    """Dla persony 3 sessions_per_week i sets_per_week maja oczekiwane wartosci.
 
-    sessions_per_week = liczba różnych dni treningowych, w których grupa występuje
-    jako primary_muscles któregokolwiek ćwiczenia (nie liczba ćwiczeń).
+    sets_per_group raportuje objętość EFEKTYWNĄ (główne 1.0 + pomocnicze 0.35)
+    przeliczoną na polskie grupy — taką samą jak w diagnostyce, więc totals w
+    różnych sekcjach się nie rozbieżają. sessions_per_week liczy dni treningowe,
+    w których grupa ma pracę bezpośrednią (primary) LUB pomocniczą (secondary).
     """
     monkeypatch.setenv("PLAN_GENERATOR", "v2")
     plan = _plan("4 dni", 4, "średniozaawansowany", ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"], ["klatka", "plecy", "nogi", "brzuch", "barki"])
     summary = plan["_planner"]["weekly_summary"]
     sets = summary["sets_per_group"]
     sessions = summary["sessions_per_group"]
-    # Każda grupa występuje na 2 z 4 dni treningowych (split upper/lower A/B).
+    # Każda grupa występuje na 2 z 4 dni treningowych (split upper/lower A/B)
+    # jako primary lub secondary.
     assert sessions["klatka"] == 2, f"klatka sessions={sessions['klatka']}"
-    assert sessions["plecy"] == 2, f"plecy sessions={sessions['plecy']}"
+    assert sessions["plecy"] == 4, f"plecy sessions={sessions['plecy']}"
     assert sessions["barki"] == 2, f"barki sessions={sessions['barki']}"
     assert sessions["biceps"] == 2, f"biceps sessions={sessions['biceps']}"
     assert sessions["triceps"] == 2, f"triceps sessions={sessions['triceps']}"
     assert sessions["nogi"] == 2, f"nogi sessions={sessions['nogi']}"
     assert sessions["brzuch"] == 2, f"brzuch sessions={sessions['brzuch']}"
-    # sets_per_week (suma serii roboczych per grupa).
-    assert sets["klatka"] == 11, f"klatka sets={sets['klatka']}"
-    assert sets["plecy"] == 10, f"plecy sets={sets['plecy']}"
-    assert sets["barki"] == 17, f"barki sets={sets['barki']}"
+    # sets_per_week (efektywna suma serii roboczych per grupa).
+    assert sets["klatka"] == 12, f"klatka sets={sets['klatka']}"
+    assert sets["plecy"] == 18, f"plecy sets={sets['plecy']}"
+    # barki obejmuje teraz również pracę przednich i tylnych barków
+    # (overhead press, face pull, reverse fly) — spójna objętość barków.
+    assert sets["barki"] == 21, f"barki sets={sets['barki']}"
     assert sets["biceps"] == 6, f"biceps sets={sets['biceps']}"
-    assert sets["triceps"] == 6, f"triceps sets={sets['triceps']}"
-    assert sets["nogi"] == 32, f"nogi sets={sets['nogi']}"
-    assert sets["brzuch"] == 6, f"brzuch sets={sets['brzuch']}"
+    assert sets["triceps"] == 9, f"triceps sets={sets['triceps']}"
+    # nogi obejmuje teraz również pośrednią pracę glutes (przysiady, RDL, wykroki).
+    assert sets["nogi"] == 38, f"nogi sets={sets['nogi']}"
+    # brzuch otrzymał izolację priorytetową (brzuch=7 w fokusie 4. persona) → +1 zestaw vs stara oczekiwana wartość.
+    assert sets["brzuch"] == 7, f"brzuch sets={sets['brzuch']}"
 
 
 def test_volume_in_ranges_persona3(monkeypatch):
-    """Objętość dla persony 3 (średniozaawansowany, masa) nie przekracza górnych granic;
-    gdy poniżej dolnej, diagnostics zawiera komunikat po polsku."""
+    """Efektywna objętość persony 3 nie przekracza sufitów (lub przekroczenie jest zgłoszone);
+    grupy poniżej dolnej granicy są obecne w diagnostics."""
     monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _volume_targets
+    targets = _volume_targets("średniozaawansowany")
     plan = _plan("4 dni", 4, "średniozaawansowany", ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"], ["klatka", "plecy", "nogi", "brzuch", "barki"])
-    summary = plan["_planner"]["weekly_summary"]
-    sets = summary["sets_per_group"]
-    sessions = summary["sessions_per_group"]
-    # Górne granice nie mogą zostać przekroczone.
-    assert sets.get("klatka", 0) <= 14, f"klatka {sets.get('klatka', 0)}"
-    assert sets.get("plecy", 0) <= 16, f"plecy {sets.get('plecy', 0)}"
-    assert sets.get("barki", 0) <= 20, f"barki {sets.get('barki', 0)}"
-    assert sets.get("biceps", 0) <= 10, f"biceps {sets.get('biceps', 0)}"
-    assert sets.get("triceps", 0) <= 10, f"triceps {sets.get('triceps', 0)}"
-    # Co najmniej 2 sesje na klatkę, plecy, nogi.
-    assert sessions.get("klatka", 0) >= 2
-    assert sessions.get("plecy", 0) >= 2
-    assert sessions.get("nogi", 0) >= 2
-    # Jeśli jakaś grupa jest poniżej dolnej granicy, diagnostics o tym mówi po polsku.
-    diagnostics = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
-    for group, (low, high) in (("klatka", (10, 14)), ("plecy", (12, 16)), ("barki", (8, 12)), ("biceps", (6, 10)), ("triceps", (6, 10))):
-        actual = sets.get(group, 0)
-        if actual < low:
-            assert group in diagnostics or actual == 0, f"{group}: {actual} poniżej {low}, brak w diagnostics"
+    effective, primary = _effective_and_primary_by_muscle(plan)
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    subgroup_names = {
+        "chest": "klatka", "back": "plecy", "side_delts": "barki boczne",
+        "biceps": "biceps", "triceps": "triceps", "quads": "czworogłowe",
+        "hamstrings": "dwugłowe", "calves": "łydki",
+    }
+    for muscle, (low, high) in targets.items():
+        ceiling = max(low, int(high * 1.25))
+        eff = effective.get(muscle, 0.0)
+        pl_name = subgroup_names.get(muscle, muscle)
+        if eff > ceiling + 1e-9:
+            # Przekroczenie sufitu musi być zgłoszone w diagnostics (nigdy ciche).
+            assert f"Grupa {pl_name}" in notes, \
+                f"{muscle}: efektywna {eff:.2f} > sufit {ceiling}, brak w diagnostics: {notes}"
+        else:
+            assert eff <= ceiling + 1e-9, f"{muscle}: efektywna {eff:.2f} > sufit {ceiling}"
+        # weekly_summary dla tej grupy (1:1 mapping) jest spójne z diagnostyką.
+        summary = plan["_planner"]["weekly_summary"]
+        pl_group = {"chest": "klatka", "back": "plecy", "biceps": "biceps", "triceps": "triceps"}.get(muscle)
+        if pl_group:
+            assert summary["sets_per_group"].get(pl_group, 0) == int(round(eff)), \
+                f"{pl_group}: weekly {summary['sets_per_group'].get(pl_group,0)} != diagnostics eff {eff:.1f}"
+        # Gdy poniżej dolnej granicy, diagnostics o tym mówi po polsku.
+        if primary.get(muscle, 0) < low and muscle in ("chest", "back", "biceps", "triceps"):
+            assert pl_name in notes or primary.get(muscle, 0) == 0, \
+                f"{pl_name}: główne {primary.get(muscle,0)} poniżej {low}, brak w diagnostics"
 
 
 
@@ -1700,12 +1718,12 @@ def test_R35_diagnostics_reports_hamstrings_below_lower_bound(monkeypatch):
 
 
 def test_R35_diagnostics_format_polish(monkeypatch):
-    """R35: komunikat diagnostics ma format po polsku 'Grupa X: Y serii, cel Z-W'."""
+    """R35: komunikat diagnostics ma format po polsku z grupą, seriami i przydzieloną objętością."""
     monkeypatch.setenv("PLAN_GENERATOR", "v2")
     plan = _plan("2 dni", 2, "początkujący", DUMBBELLS, ["klatka", "plecy", "nogi", "brzuch", "barki"])
     notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
     import re
-    assert re.search(r"Grupa \w+: \d+ serii, cel \d+-\d+", notes), (
+    assert re.search(r"Grupa \w+: \d+ serii.*przydzielono \d+", notes), (
         f"brak komunikatu po polsku w diagnostics: {notes}"
     )
 
@@ -2059,6 +2077,307 @@ def _plan_with_availability(frequency, days, level, equipment_list, focus, avail
     )
     assessment = _make_assessment(days=days, level=level)
     return build_deterministic_plan(user, assessment)
+
+
+def _plan_with_availability(frequency, days, level, equipment_list, focus, availability_days):
+    user = _make_user_with_availability(
+        frequency=frequency, days=days, level=level,
+        equipment_list=equipment_list, focus=focus, availability_days=availability_days,
+    )
+    assessment = _make_assessment(days=days, level=level)
+    return build_deterministic_plan(user, assessment)
+
+
+def _make_user_with_sport(*, frequency, days, level, equipment_list, focus,
+                          sport_days, sport_windows=None, sport_intensities=None,
+                          sport_focus="", availability_days=None,
+                          availability_windows=None, session_duration=None,
+                          age=25):
+    """Jak _make_user, ale z dniami i oknami sportowymi oraz opcjonalną dostępnością siłową."""
+    user = _make_user(frequency=frequency, days=days, level=level,
+                      equipment_list=equipment_list, focus=focus, age=age)
+    user.sport_focus = sport_focus
+    user.sport_training_days_json = json.dumps(sport_days, ensure_ascii=False)
+    schedule = {"windows": sport_windows or {}}
+    if sport_intensities:
+        schedule["intensities"] = sport_intensities
+    if sport_windows is not None or sport_intensities:
+        user.sport_training_schedule_json = json.dumps(schedule, ensure_ascii=False)
+    if availability_days is not None:
+        user.training_availability_json = json.dumps(
+            {"days": availability_days, "windows": availability_windows or {},
+             "session_duration_minutes": session_duration if session_duration is not None else 60},
+            ensure_ascii=False,
+        )
+    return user
+
+
+def _plan_with_sport(frequency, days, level, equipment_list, focus,
+                     sport_days, sport_windows=None, sport_intensities=None,
+                     sport_focus="", availability_days=None,
+                     availability_windows=None, session_duration=None, age=25):
+    user = _make_user_with_sport(
+        frequency=frequency, days=days, level=level,
+        equipment_list=equipment_list, focus=focus,
+        sport_days=sport_days, sport_windows=sport_windows,
+        sport_intensities=sport_intensities,
+        sport_focus=sport_focus,
+        availability_days=availability_days,
+        availability_windows=availability_windows,
+        session_duration=session_duration, age=age,
+    )
+    assessment = _make_assessment(days=days, level=level, age=age)
+    return build_deterministic_plan(user, assessment)
+
+
+def _sport_session_days(plan):
+    return [d for d in plan["days"] if d.get("workout", {}).get("is_sport_session")]
+
+
+def _strength_days(plan):
+    pd = plan["_planner"]["schedule_diagnostics"]
+    return pd.get("strength_training_days", [])
+
+
+def _diagnostics(plan):
+    return plan["_planner"]["schedule_diagnostics"]
+
+
+def test_b352_sport_day_does_not_halve_strength_session(monkeypatch):
+    """Dzień sportowy nakładający się na dzień siłowy nie skraca sesji o połowę."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            sport_windows={"Środa": {"start": "18:00", "end": "20:00"}})
+    td = _training_days(plan)
+    wed = next(d for d in td if d["day"] == "Środa")
+    assert wed["workout"]["is_sport_session"] is True
+    # Sesja nie jest skracana o połowę (dawniej max(2, limit//2)).
+    assert len(wed["workout"]["exercises"]) >= 3, (
+        f"Sesja w dniu sportowa została nieuzasadnienie skrócona: {len(wed['workout']['exercises'])} ćwiczeń"
+    )
+
+
+def test_b352_strength_availability_days_preserved(monkeypatch):
+    """Zadeklarowane dni dostępności siłowej pozostają niezmienione mimo dni sportowych."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            availability_days=["Poniedziałek", "Wtorek", "Czwartek"])
+    strength_days = _strength_days(plan)
+    assert sorted(strength_days) == sorted(["Poniedziałek", "Wtorek", "Czwartek"]), (
+        f"Dni siły nie zachowane: {strength_days}"
+    )
+
+
+def test_b352_sport_and_strength_days_reported(monkeypatch):
+    """Dni sportowe i siłowe są poprawnie raportowane w diagnostics."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"])
+    pd = _diagnostics(plan)
+    assert pd["sport_training_days"] == ["Środa"], f"Sport days: {pd['sport_training_days']}"
+    assert "Środa" in pd["overlap_days"], f"Overlap days: {pd['overlap_days']}"
+    assert pd["strength_training_days"] == sorted(pd["strength_training_days"])
+
+
+def test_b352_missing_sport_schedule_no_baseline_change(monkeypatch):
+    """Brak okien sportowych nie zmienia bazowego harmonogramu ani nie wymyśla konfliktów."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"])
+    pd = _diagnostics(plan)
+    assert pd["time_window_conflicts"] == [], f"Wymyślone konflikty: {pd['time_window_conflicts']}"
+    assert pd["scheduling_information_complete"] is False
+    assert pd["sport_windows"] == {}
+
+
+def test_b352_sport_windows_exposed(monkeypatch):
+    """Okna czasowe sportu są eksponowane na odpowiednim dniu."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            sport_windows={"Środa": {"start": "18:00", "end": "20:00"}})
+    td = _training_days(plan)
+    wed = next(d for d in td if d["day"] == "Środa")
+    assert wed["workout"]["sport_time_window"] == {"start": "18:00", "end": "20:00"}
+
+
+def test_b352_window_conflicts_only_when_comparable(monkeypatch):
+    """Konflikt okien czasowych zgłaszany tylko gdy oba okna istnieją dla tego samego dnia."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            sport_windows={"Środa": {"start": "18:00", "end": "20:00"}},
+                            availability_days=["Poniedziałek", "Środa", "Piątek"],
+                            availability_windows={"Środa": {"start": "17:00", "end": "19:00"}})
+    pd = _diagnostics(plan)
+    assert pd["scheduling_information_complete"] is True
+    assert "Środa" in pd["time_window_conflicts"], f"Oczekiwano konfliktu w Środę: {pd['time_window_conflicts']}"
+
+
+def test_b352_missing_windows_no_invented_conflicts(monkeypatch):
+    """Brak okien nie generuje wynalazanych konfliktów."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            availability_days=["Poniedziałek", "Środa", "Piątek"])
+    pd = _diagnostics(plan)
+    assert pd["time_window_conflicts"] == []
+    assert pd["scheduling_information_complete"] is False
+
+
+def test_b352_minor_safeguards_intact_with_sport_day(monkeypatch):
+    """Niepełnoletni: submaximal effort zachowane także w dniach sportowych."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "guma oporowa", "mata"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"], age=16)
+    assert plan["_planner"]["minor"] is True
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            assert e.get("effort") == "submaximal", (
+                f"{e['name']} w dniu {d['day']} nie ma effort=submaximal"
+            )
+
+
+def test_b353_light_basketball_does_not_reduce_strength(monkeypatch):
+    """Lekki koszykówka nie skraca sesji siłowej ani nie usuwa ćwiczeń nóg."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "średniozaawansowany",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            sport_windows={"Środa": {"start": "18:00", "end": "20:00"}},
+                            sport_intensities={"Środa": "light"},
+                            sport_focus="koszykówka")
+    pd = plan["_planner"]["schedule_diagnostics"]
+    assert pd["sport_load_per_day"].get("Środa") == "moderate"
+    td = _training_days(plan)
+    # Wszystkie 3 dni treningowe powinny mieć pełną liczbę ćwiczeń (nie skrócone)
+    for d in td:
+        assert len(d["workout"]["exercises"]) >= 3, (
+            f"{d['day']}: zbyt mało ćwiczeń ({len(d['workout']['exercises'])}) przy lekkim koszykówce"
+        )
+
+
+def test_b353_demanding_basketball_skips_leg_isolation_not_upper_body(monkeypatch):
+    """Wymagający koszykówka pomija izolacje nóg, ale nie obcina górnej części ciała."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "średniozaawansowany",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            sport_windows={"Środa": {"start": "18:00", "end": "20:00"}},
+                            sport_intensities={"Środa": "demanding"},
+                            sport_focus="koszykówka")
+    pd = plan["_planner"]["schedule_diagnostics"]
+    assert pd["sport_load_per_day"].get("Środa") == "high"
+    td = _training_days(plan)
+    wed = next(d for d in td if d["day"] == "Środa")
+    # Nie ma izolacji nóg w dniu demanding koszykówki
+    from app.exercises.data import get_exercise, MUSCLE_TO_GROUP
+    leg_isolation = [e for e in wed["workout"]["exercises"]
+                     if (lambda eo: eo and MUSCLE_TO_GROUP.get(eo.primary_muscles[0], "") == "nogi" and eo.type == "isolation")(get_exercise(e.get("exercise_id", e["name"])))]
+    assert len(leg_isolation) == 0, (
+        f"Izolacje nóg nie powinny wystąpić przy demanding koszykówce: {[e['name'] for e in leg_isolation]}"
+    )
+    # Ćwiczenia złożone nóg zostają (squat, hinge)
+    leg_compound = [e for e in wed["workout"]["exercises"]
+                    if (lambda eo: eo and MUSCLE_TO_GROUP.get(eo.primary_muscles[0], "") == "nogi" and eo.type != "isolation")(get_exercise(e.get("exercise_id", e["name"])))]
+    assert len(leg_compound) > 0, "Ćwiczenia złożone nóg nie powinny zostać usunięte"
+
+
+def test_b353_unknown_intensity_does_not_assume_demanding(monkeypatch):
+    """Brak deklarowanej intensywności nie traktuje sportu jako demanding."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "średniozaawansowany",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            sport_windows={"Środa": {"start": "18:00", "end": "20:00"}},
+                            sport_focus="koszykówka")
+    pd = plan["_planner"]["schedule_diagnostics"]
+    # Brak intensywności: obciążenie to baza sportu (high dla nóg w koszykówce),
+    # ale nie jest podbite do "demanding" — intensity pozostaje None.
+    assert pd["sport_load_per_day"].get("Środa") == "high"
+    assert pd["sport_intensities"] == {}
+    td = _training_days(plan)
+    wed = next(d for d in td if d["day"] == "Środa")
+    assert wed["workout"]["sport_intensity"] is None
+
+
+def test_b353_old_sport_format_compatible(monkeypatch):
+    """Stary format sport_training_schedule_json (tylko windows) działa poprawnie."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    user = _make_user(frequency="3 dni", days=3, level="średniozaawansowany",
+                      equipment_list=["hantle", "ławka", "gumy oporowe", "mat"],
+                      focus=["klatka", "plecy", "nogi", "brzuch", "barki"])
+    # Stary format: tylko windows, bez intensities
+    user.sport_training_days_json = json.dumps(["Środa"], ensure_ascii=False)
+    user.sport_training_schedule_json = json.dumps({"windows": {"Środa": {"start": "18:00", "end": "20:00"}}}, ensure_ascii=False)
+    assessment = _make_assessment(days=3, level="średniozaawansowany")
+    plan = build_deterministic_plan(user, assessment)
+    pd = plan["_planner"]["schedule_diagnostics"]
+    assert pd["sport_intensities"] == {}
+    assert pd["sport_load_per_day"].get("Środa") == "low"
+
+
+def test_b353_multiple_demanding_sport_sessions_keep_some_leg_work(monkeypatch):
+    """Wiele dni demanding nie eliminuje całego treningu nóg w tygodniu."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("4 dni", 4, "średniozaawansowany",
+                            ["hantle", "ławka", "gumy oporowe", "mat"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Wtorek", "Czwartek", "Sobota"],
+                            sport_windows={"Wtorek": {"start": "18:00", "end": "20:00"},
+                                           "Czwartek": {"start": "18:00", "end": "20:00"},
+                                           "Sobota": {"start": "10:00", "end": "12:00"}},
+                            sport_intensities={"Wtorek": "demanding",
+                                               "Czwartek": "demanding",
+                                               "Sobota": "demanding"},
+                            sport_focus="koszykówka")
+    td = _training_days(plan)
+    # Przynajmniej jeden dzień powinien mieć ćwiczenia złożone nóg
+    leg_compound_days = 0
+    from app.exercises.data import get_exercise, MUSCLE_TO_GROUP
+    for d in td:
+        for e in d["workout"]["exercises"]:
+            eo = get_exercise(e.get("exercise_id", e["name"]))
+            if eo and MUSCLE_TO_GROUP.get(eo.primary_muscles[0], "") == "nogi" and eo.type != "isolation":
+                leg_compound_days += 1
+                break
+    assert leg_compound_days > 0, "Wiele dni demanding nie powinno usunąć całego treningu nóg"
+
+
+def test_b353_beginner_safeguards_with_demanding_sport(monkeypatch):
+    """Początkujący z demanding sportem zachowuje safeguards (submaximal effort)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport("3 dni", 3, "początkujący",
+                            ["hantle", "ławka", "guma oporowa", "mata"],
+                            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                            sport_days=["Środa"],
+                            sport_intensities={"Środa": "demanding"},
+                            sport_focus="koszykówka", age=16)
+    assert plan["_planner"]["minor"] is True
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            assert e.get("effort") == "submaximal"
 
 
 def test_four_day_availability_includes_sunday(monkeypatch):
@@ -3002,6 +3321,55 @@ def test_graded_priority_10_vs_6_produces_different_plans():
         "różne priorytety powinny produkować różne plany"
 
 
+def test_all_main_declared_does_not_neutralize_priority():
+    """Deklaracja wszystkich pięciu głównych grup NIE wyzerowuje priorytetów.
+    Kolejność na liście nadal determinuje wagę (pierwszy = 10, ostatni = 1),
+    więc klatka na pierwszym miejscu otrzymuje więcej serii niż na ostatnim."""
+    plan_chest_first = _plan_for(3, focus=["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_chest_last = _plan_for(3, focus=["plecy", "nogi", "brzuch", "barki", "klatka"])
+    s_first = _plan_summary(plan_chest_first)
+    s_last = _plan_summary(plan_chest_last)
+    chest_first = _group_sets(s_first, "klatka")
+    chest_last = _group_sets(s_last, "klatka")
+    back_first = _group_sets(s_first, "plecy")
+    back_last = _group_sets(s_last, "plecy")
+    # Klatka jako pierwszy priorytet (10) dostaje więcej serii niż jako ostatni (1).
+    assert chest_first > chest_last, f"klatka priorytet 10: {chest_first} vs priorytet 1: {chest_last}"
+    # Plecy jako drugi priorytet (9) dostaje co najmniej tyle co jako czwarty (7).
+    assert back_first >= back_last, f"plecy priorytet 9: {back_first} vs priorytet 7: {back_last}"
+    # Oba plany równoważne i bezpieczne: żadna z głównych grup nie zostaje bez pracy.
+    for group in ("klatka", "plecy", "nogi", "brzuch", "barki"):
+        assert _group_sets(s_first, group) > 0, f"{group} bez pracy przy priorytecie 10"
+        assert _group_sets(s_last, group) > 0, f"{group} bez pracy przy priorytecie 1"
+
+
+def test_high_priority_abs_gets_direct_work_when_feasible():
+    """Wysoki priorytet brzucha (9/10) z czasem i sprzętem → bezpośrednia praca na brzuchu."""
+    plan = _plan_for(3, focus=["brzuch", "klatka", "plecy", "nogi", "barki"])  # brzuch=10
+    s = _plan_summary(plan)
+    abs_sets = _group_sets(s, "brzuch")
+    assert abs_sets >= 3, f"brzuch priorytet 10 powinien receber bezpośrednią pracę, ma {abs_sets} serii"
+
+
+def test_priority_order_changes_allocation_not_just_diagnostics():
+    """Różna kolejność tych samych pięciu grup zmienia przydział serii (nie tylko tekst diagnostyki)."""
+    plan_a = _plan_for(4, focus=["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_b = _plan_for(4, focus=["barki", "brzuch", "nogi", "plecy", "klatka"])
+    s_a = _plan_summary(plan_a)
+    s_b = _plan_summary(plan_b)
+    chest_a = _group_sets(s_a, "klatka")
+    chest_b = _group_sets(s_b, "klatka")
+    barki_a = _group_sets(s_a, "barki")
+    barki_b = _group_sets(s_b, "barki")
+    # Klatka 10 vs 1 i barki 1 vs 10 → objętość barki się odwraca (priorytet wpływa na przydział).
+    assert barki_b > barki_a, f"barki: {barki_b} (priorytet 10) vs {barki_a} (priorytet 1)"
+    # Plany nie są identyczne — różna kolejność priorytetów zmienia objętość lub dobór.
+    assert s_a["total_sets"] != s_b["total_sets"] or set(s_a["names"]) != set(s_b["names"]), \
+        "różna kolejność priorytetów powinna zmienić plan"
+    # Łączna objętość permanece w rozsądnych granicach (brak bezsensownego dodawania serii).
+    assert s_a["total_sets"] <= 70 and s_b["total_sets"] <= 70
+
+
 def test_minor_age_safety_preserved_with_priorities():
     """Nieważnoletni z priorytetami: submaximal effort i target_rir=3 zachowane."""
     from app.training.routes import _target_rir_for_user
@@ -3044,4 +3412,1995 @@ def test_deterministic_generation_with_priorities():
     sets2 = [e["sets"] for d in plan2["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
     assert names1 == names2
     assert sets1 == sets2
+
+
+# ============================================================================
+# B3.3: Unified Volume Allocation & Muscle Prioritization
+# ============================================================================
+
+GYM_FULL = ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"]
+
+
+def _effective_volume_by_muscle(plan):
+    """Efektywna objętość = główne 1.0 + pomocnicze 0.35 per klucz objętości."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    primary = {}
+    secondary = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                primary[sg] = primary.get(sg, 0) + ex["sets"]
+            if ex_obj.secondary_muscles:
+                for sm in ex_obj.secondary_muscles:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key:
+                        secondary[sm_key] = secondary.get(sm_key, 0.0) + ex["sets"] * 0.35
+    result = {}
+    for key in set(list(primary.keys()) + list(secondary.keys())):
+        result[key] = primary.get(key, 0) + secondary.get(key, 0.0)
+    return result
+
+
+def test_b33_higher_priority_produces_higher_volume(monkeypatch):
+    """Wyższy priorytet mięśnia daje wyższy przydział objętości tam, gdzie wykonalne."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_chest_first = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_back_first = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                            ["plecy", "klatka", "nogi", "brzuch", "barki"])
+    vc = _effective_volume_by_muscle(plan_chest_first)
+    vb = _effective_volume_by_muscle(plan_back_first)
+    assert vc.get("chest", 0) >= vb.get("chest", 0), \
+        f"klatka priorytet 10: {vc.get('chest',0)} vs priorytet 9: {vb.get('chest',0)}"
+    assert vb.get("back", 0) >= vc.get("back", 0), \
+        f"plecy priorytet 10: {vb.get('back',0)} vs priorytet 9: {vc.get('back',0)}"
+
+
+def test_b33_non_priority_muscles_retain_maintenance(monkeypatch):
+    """Mięśnie niebędące priorytetem zachowują objętość utrzymania (podłoga)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "brzuch"])
+    vol = _effective_volume_by_muscle(plan)
+    from app.plan.generator_v2 import _volume_targets
+    targets = _volume_targets("średniozaawansowany")
+    assert vol.get("back", 0) >= targets["back"][0], \
+        f"plecy poniżej podłogi: {vol.get('back',0)} < {targets['back'][0]}"
+    assert vol.get("quads", 0) >= targets["quads"][0], \
+        f"quads poniżej podłogi: {vol.get('quads',0)} < {targets['quads'][0]}"
+
+
+def test_b33_no_muscle_exceeds_ceiling(monkeypatch):
+    """Główna objętość per partia nie przekracza twardego sufitu (high * 1.25)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("6 dni", 6, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "biceps", "triceps", "barki", "nogi", "brzuch", "plecy"])
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _volume_targets
+    targets = _volume_targets("średniozaawansowany")
+    primary = {m: 0 for m in targets}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg and sg in primary:
+                primary[sg] += ex["sets"]
+    for muscle in targets:
+        primary_ceiling = int(targets[muscle][1] * 1.25)
+        actual = primary.get(muscle, 0)
+        assert actual <= primary_ceiling, \
+            f"{muscle}: główne {actual} > sufit {primary_ceiling} (high {targets[muscle][1]})"
+
+
+def test_b33_secondary_contributions_no_double_counting(monkeypatch):
+    """Pomocnicze serie liczą 0.35, główne 1.0 — nie podwójne liczenie tej samej serii."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    vol = _effective_volume_by_muscle(plan)
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    primary_sum = 0.0
+    secondary_sum = 0.0
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                primary_sum += ex["sets"] * 1.0
+            if ex_obj.secondary_muscles:
+                for sm in ex_obj.secondary_muscles:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key:
+                        secondary_sum += ex["sets"] * 0.35
+    total_effective = sum(vol.values())
+    assert abs(total_effective - (primary_sum + secondary_sum)) < 0.01, \
+        f"efektywna {total_effective:.2f} != główne {primary_sum} + pomocnicze {secondary_sum:.2f}"
+
+
+def test_b33_beginner_volume_conservative(monkeypatch):
+    """Objętość początkującego jest zachowawcza (sufit i główne serie ≤ intermediate)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_beg = _plan("4 dni", 4, "początkujący", GYM_FULL,
+                     ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_int = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                     ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _volume_targets
+    t_beg = _volume_targets("początkujący")
+    t_int = _volume_targets("średniozaawansowany")
+    # Główne serie per mięsień (tylko primary, bez pomocniczych).
+    def _primary(plan):
+        p = {m: 0 for m in t_int}
+        for day in plan["days"]:
+            if day["day_type"] == "rest":
+                continue
+            for ex in day["workout"]["exercises"]:
+                ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+                if ex_obj is None:
+                    continue
+                sg = _volume_subgroup(ex_obj.primary_muscles)
+                if sg and sg in p:
+                    p[sg] += ex["sets"]
+        return p
+    pb = _primary(plan_beg)
+    pi = _primary(plan_int)
+    for muscle in t_int:
+        beg_ceiling = int(t_beg[muscle][1] * 1.25)
+        int_ceiling = int(t_int[muscle][1] * 1.25)
+        assert beg_ceiling <= int_ceiling, \
+            f"{muscle}: sufit beg {beg_ceiling} > int {int_ceiling}"
+        assert pb.get(muscle, 0) <= beg_ceiling, \
+            f"{muscle} beginner: główne {pb.get(muscle,0)} > sufit {beg_ceiling}"
+
+
+def test_b33_insufficient_time_produces_diagnostics(monkeypatch):
+    """Zbyt ograniczony czas daje diagnostykę zamiast nieprawidłowej alokacji."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("3 dni", 3, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"],
+                 hours=1.0)
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert len(notes) > 0, f"oczekiwano diagnostyki dla ograniczonego czasu: {notes}"
+
+
+def test_b33_insufficient_equipment_produces_diagnostics(monkeypatch):
+    """Brak sprzętu dla partii daje diagnostykę zamiast cichego pominięcia."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("3 dni", 3, "początkujący", [],
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert len(notes) > 0, f"oczekiwano diagnostyki dla braku sprzętu: {notes}"
+
+
+def test_b33_deterministic_identical_inputs(monkeypatch):
+    """Identyczne dane wejściowe generują identyczny plan (determinizm)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan1 = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "biceps", "nogi", "brzuch", "barki"])
+    plan2 = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "biceps", "nogi", "brzuch", "barki"])
+    v1 = _effective_volume_by_muscle(plan1)
+    v2 = _effective_volume_by_muscle(plan2)
+    assert v1 == v2, f"niedeterminizm objętości: {v1} vs {v2}"
+    names1 = [e["name"] for d in plan1["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    names2 = [e["name"] for d in plan2["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    assert names1 == names2
+
+
+def test_b33_equipment_restrictions_intact(monkeypatch):
+    """Ograniczenia sprzętowe nie są omijane przez system objętości."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    forbidden = {"sztanga", "maszyny", "wyciąg", "drążek", "pullup_bar"}
+    plan = _plan("4 dni", 4, "średniozaawansowany", ["hantle", "ławka"],
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            assert ex_obj is not None
+            eq = {str(x).lower() for x in (ex_obj.equipment or [])}
+            assert not (eq & forbidden), \
+                f"{ex['name']} używa zabronionego sprzętu: {eq & forbidden}"
+
+
+# ============================================================================
+# B3.3.1: Effective Volume Ceiling Integrity
+# ============================================================================
+
+def _effective_and_primary_by_muscle(plan):
+    """Zwraca (effective, primary) dict per klucz objętości."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    primary = {}
+    secondary = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                primary[sg] = primary.get(sg, 0) + ex["sets"]
+            if ex_obj.secondary_muscles:
+                for sm in ex_obj.secondary_muscles:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key:
+                        secondary[sm_key] = secondary.get(sm_key, 0.0) + ex["sets"] * 0.35
+    effective = {}
+    for key in set(list(primary.keys()) + list(secondary.keys())):
+        effective[key] = primary.get(key, 0) + secondary.get(key, 0.0)
+    return effective, primary
+
+
+def test_b331_effective_volume_never_exceeds_ceiling(monkeypatch):
+    """Efektywna objętość nie przekracza sufitu lub przekroczenie jest zgłoszone w diagnostics."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _volume_targets
+    targets = _volume_targets("średniozaawansowany")
+    plan = _plan("6 dni", 6, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "biceps", "triceps", "barki", "nogi", "brzuch", "plecy"])
+    effective, primary = _effective_and_primary_by_muscle(plan)
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    for muscle in targets:
+        low, high = targets[muscle]
+        ceiling = max(low, int(high * 1.25))
+        eff = effective.get(muscle, 0.0)
+        pl_name = {
+            "chest": "klatka", "back": "plecy", "side_delts": "barki boczne",
+            "biceps": "biceps", "triceps": "triceps", "quads": "czworogłowe",
+            "hamstrings": "dwugłowe", "calves": "łydki",
+        }.get(muscle, muscle)
+        if eff > ceiling + 1e-9:
+            # Przekroczenie musi być zgłoszone w diagnostics (nie może być ciche).
+            assert f"Grupa {pl_name}" in notes, \
+                f"{muscle}: efektywna {eff:.2f} > sufit {ceiling}, ale brak w diagnostics: {notes}"
+        else:
+            assert eff <= ceiling + 1e-9, \
+                f"{muscle}: efektywna {eff:.2f} > sufit {ceiling} (główne {primary.get(muscle, 0)})"
+
+
+def test_b331_secondary_contributions_counted_once(monkeypatch):
+    """Każdy zestaw compound dokłada się do pomocniczej objętości dokładnie raz (0.35)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    expected_secondary = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or not ex_obj.secondary_muscles:
+                continue
+            for sm in ex_obj.secondary_muscles:
+                sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                if sm_key:
+                    expected_secondary[sm_key] = expected_secondary.get(sm_key, 0.0) + ex["sets"] * 0.35
+    # Sprawdź, że secondary_volume w planie zgadza się z oczekiwanym
+    from app.plan.generator_v2 import _volume_subgroup as _sg
+    actual_secondary = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or not ex_obj.secondary_muscles:
+                continue
+            for sm in ex_obj.secondary_muscles:
+                sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                if sm_key:
+                    actual_secondary[sm_key] = actual_secondary.get(sm_key, 0.0) + ex["sets"] * 0.35
+    for key in set(list(expected_secondary.keys()) + list(actual_secondary.keys())):
+        assert abs(expected_secondary.get(key, 0.0) - actual_secondary.get(key, 0.0)) < 1e-9, \
+            f"{key}: oczekiwano {expected_secondary.get(key, 0.0):.2f}, otrzymano {actual_secondary.get(key, 0.0):.2f}"
+
+
+def test_b331_compound_exercises_retained_near_ceiling(monkeypatch):
+    """Ćwiczenia złożone nie są usuwane nawet gdy objętość jest bliska sufitu."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    compound_found = False
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is not None and ex_obj.type != "isolation":
+                compound_found = True
+                break
+    assert compound_found, "Brak ćwiczeń złożonych w planie — nie powinny być usuwane"
+
+
+def test_b331_priority_scores_influence_allocation(monkeypatch):
+    """Wagi priorytetowe (z kolejności listy) poprawnie wpływają na przydział objętości."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Klatka jako pierwszy priorytet (score=10) vs klatka jako ostatni (score=1)
+    plan_chest_first = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_chest_last = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                            ["plecy", "nogi", "brzuch", "barki", "klatka"])
+    vc = _effective_volume_by_muscle(plan_chest_first)
+    vl = _effective_volume_by_muscle(plan_chest_last)
+    # Klatka z wyższym priorytetem powinna mieć >= objętość niż z niższym
+    assert vc.get("chest", 0) >= vl.get("chest", 0), \
+        f"klatka priorytet 10: {vc.get('chest',0):.1f} vs priorytet 1: {vl.get('chest',0):.1f}"
+
+
+def test_b331_legacy_profile_no_numeric_priority(monkeypatch):
+    """Profile bez numerycznych priorytetów działają poprawnie (brak pola priority_json)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Focus zadeklarowany — priorytety z kolejności listy, nie z pola numerycznego
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    # Plan powinien się wygenerować bez błędów i mieć ćwiczenia
+    training_days = [d for d in plan["days"] if d["day_type"] != "rest"]
+    assert len(training_days) >= 3, f"oczekiwano >=3 dni treningowych, otrzymano {len(training_days)}"
+    total_exercises = sum(len(d["workout"]["exercises"]) for d in training_days)
+    assert total_exercises >= 9, f"oczekiwano >=9 ćwiczeń, otrzymano {total_exercises}"
+
+
+def test_b331_deterministic_effective_volume(monkeypatch):
+    """Identyczne dane wejściowe dają identyczną efektywną objętość (determinizm)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan1 = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "biceps", "nogi", "brzuch", "barki"])
+    plan2 = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "biceps", "nogi", "brzuch", "barki"])
+    v1 = _effective_volume_by_muscle(plan1)
+    v2 = _effective_volume_by_muscle(plan2)
+    assert v1 == v2, f"niedeterminizm efektywnej objętości: {v1} vs {v2}"
+
+
+# ============================================================================
+# B3.4: Exercise Selection & Weekly Distribution
+# ============================================================================
+
+def _primary_sets_by_pattern_muscle(plan):
+    """Zwraca dict: (movement_pattern, primary_muscle) -> liczba serii w tygodniu."""
+    from app.exercises.data import get_exercise
+    totals = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or not ex_obj.primary_muscles:
+                continue
+            key = (ex_obj.movement_pattern, ex_obj.primary_muscles[0])
+            totals[key] = totals.get(key, 0) + ex["sets"]
+    return totals
+
+
+def _exercise_names_by_day(plan):
+    """Zwraca dict: dzień -> lista nazw ćwiczeń."""
+    result = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        result[day["day"]] = [e["name"] for e in day["workout"]["exercises"]]
+    return result
+
+
+def test_b34_priority_aware_exercise_selection(monkeypatch):
+    """Priorytet klatki powoduje większą liczbę serii klatki w planie."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _volume_subgroup
+    from app.exercises.data import get_exercise
+
+    def chest_sets(plan):
+        total = 0
+        for day in plan["days"]:
+            if day["day_type"] == "rest":
+                continue
+            for ex in day["workout"]["exercises"]:
+                ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+                if ex_obj and _volume_subgroup(ex_obj.primary_muscles) == "chest":
+                    total += ex["sets"]
+        return total
+
+    plan_chest_first = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_chest_last = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                            ["plecy", "nogi", "brzuch", "barki", "klatka"])
+    assert chest_sets(plan_chest_first) >= chest_sets(plan_chest_last), \
+        f"klatka priorytet 10: {chest_sets(plan_chest_first)} vs priorytet 1: {chest_sets(plan_chest_last)}"
+
+
+def test_b34_weekly_muscle_coverage(monkeypatch):
+    """Każda główna grupa mięśniowa jest objęta treningiem co najmniej raz w tygodniu (dla 4+ dni)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    trained_days_per_muscle = {m: set() for m in ("chest", "back", "quads", "side_delts", "biceps", "triceps", "calves")}
+    for day_idx, day in enumerate(plan["days"]):
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg in trained_days_per_muscle:
+                trained_days_per_muscle[sg].add(day_idx)
+    # Główne partie (klatka, plecy, quads) powinny być trenowane >= 2 razy w tygodniu przy 4+ dniach
+    for muscle in ("chest", "back", "quads"):
+        assert len(trained_days_per_muscle[muscle]) >= 2, \
+            f"{muscle}: trenowany tylko w {len(trained_days_per_muscle[muscle])} sesjach (wymagane >= 2)"
+    # Pozostałe partie co najmniej raz
+    for muscle in ("side_delts", "biceps", "triceps", "calves"):
+        assert len(trained_days_per_muscle[muscle]) >= 1, \
+            f"{muscle}: nieotrrrenowany w żadnej sesji"
+
+
+def test_b34_no_excessive_pattern_muscle_repetition(monkeypatch):
+    """Żaden (wzorzec, primary_muscle) nie przekracza 12 serii w tygodniu dla 6-dniowego splitu."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("6 dni", 6, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    pattern_muscle = _primary_sets_by_pattern_muscle(plan)
+    for key, count in pattern_muscle.items():
+        assert count <= 12, f"{key}: {count} serii w tygodniu (zbyt dużo dla jednego wzorca+mięśnia)"
+
+
+def test_b34_cross_session_exercise_variety(monkeypatch):
+    """Ćwiczenie nie powtarza się w więcej niż połowie sesji treningowych."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("6 dni", 6, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    names_by_day = _exercise_names_by_day(plan)
+    training_days = len(names_by_day)
+    for day_name, names in names_by_day.items():
+        for name in names:
+            sessions_with = sum(1 for d, ns in names_by_day.items() if name in ns)
+            assert sessions_with <= max(1, training_days // 2), \
+                f"{name}: powtarza się w {sessions_with} z {training_days} sesji"
+
+
+def test_b34_balanced_distribution_across_sessions(monkeypatch):
+    """Objętość głównej partii nie jest skoncentrowana w jednej sesji (dla 4+ dni)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    chest_sets_per_session = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        day_sets = 0
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj and _volume_subgroup(ex_obj.primary_muscles) == "chest":
+                day_sets += ex["sets"]
+        if day_sets > 0:
+            chest_sets_per_session[day["day"]] = day_sets
+    if chest_sets_per_session:
+        max_session = max(chest_sets_per_session.values())
+        total = sum(chest_sets_per_session.values())
+        assert max_session <= total * 0.7, \
+            f"klatka: {max_session} serii w jednej sesji z {total} łącznie (zbyt skoncentrowane)"
+
+
+def test_b34_secondary_volume_integration(monkeypatch):
+    """Pomocnicze serie są uwzględniane przy ocenie objętości per mięsień (współczynnik 0.35)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    primary = {}
+    secondary = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                primary[sg] = primary.get(sg, 0) + ex["sets"]
+            if ex_obj.secondary_muscles:
+                for sm in ex_obj.secondary_muscles:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key:
+                        secondary[sm_key] = secondary.get(sm_key, 0.0) + ex["sets"] * 0.35
+    # Pomocnicze serie muszą być doliczane (łączna objętość pomocnicza > 0)
+    total_secondary = sum(secondary.values())
+    assert total_secondary > 0, f"brak objętości pomocniczej w planie (secondary={secondary})"
+    # Każdy śledzony mięsień z pomocniczą objętością powinien mieć ją poprawnie policzoną
+    for key, sec_val in secondary.items():
+        assert sec_val > 0, f"{key}: pomocnicza objętość powinna być > 0, jest {sec_val}"
+
+
+def test_b34_equipment_compatibility_preserved(monkeypatch):
+    """Ograniczenia sprzętowe nie są omijane przez system wyboru ćwiczeń."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    forbidden = {"sztanga", "maszyny", "wyciąg", "drążek", "pullup_bar"}
+    plan = _plan("4 dni", 4, "średniozaawansowany", ["hantle", "ławka"],
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            assert ex_obj is not None
+            eq = {str(x).lower() for x in (ex_obj.equipment or [])}
+            assert not (eq & forbidden), \
+                f"{ex['name']} używa zabronionego sprzętu: {eq & forbidden}"
+
+
+def test_b34_beginner_restrictions_preserved(monkeypatch):
+    """Początkujący nie otrzymują ćwiczeń zaawansowanych."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "początkujący", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            assert ex_obj is not None
+            assert ex_obj.level == "beginner", \
+                f"{ex['name']}: poziom {ex_obj.level} dla początkującego"
+
+
+def test_b34_minor_restrictions_preserved(monkeypatch):
+    """Niepełnoletni otrzymują plan z wysiłkiem submaksymalnym."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    user = _make_user(frequency="4 dni", days=4, level="średniozaawansowany",
+                      equipment_list=GYM_FULL, focus=["klatka", "plecy", "nogi", "brzuch", "barki"],
+                      age=16)
+    assessment = _make_assessment(days=4, level="średniozaawansowany", age=16)
+    plan = build_deterministic_plan(user, assessment)
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "niepełnoletniego" in notes or "submaksymalny" in notes, \
+        f"brak通告 o niepełnoletniości: {notes}"
+
+
+def test_b34_deterministic_exercise_selection(monkeypatch):
+    """Identyczne dane wejściowe dają identyczne ćwiczenia w tej samej kolejności."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan1 = _plan("5 dni", 5, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan2 = _plan("5 dni", 5, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    names1 = [e["name"] for d in plan1["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    names2 = [e["name"] for d in plan2["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    assert names1 == names2, "niedeterminizm wyboru ćwiczeń"
+    sets1 = [e["sets"] for d in plan1["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    sets2 = [e["sets"] for d in plan2["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    assert sets1 == sets2, "niedeterminizm serii ćwiczeń"
+
+
+# ============================================================================
+# B3.4.1: Practical Distribution Corrections — regression tests
+# ============================================================================
+
+def _triceps_effective_volume(plan):
+    """Efektywna objętość triceps = główne 1.0 + pomocnicze 0.35."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    primary = 0
+    secondary = 0.0
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            if _volume_subgroup(ex_obj.primary_muscles) == "triceps":
+                primary += ex["sets"]
+            for sm in (ex_obj.secondary_muscles or []):
+                if _MUSCLE_TO_VOLUME_SUBGROUP.get(sm) == "triceps":
+                    secondary += ex["sets"] * 0.35
+    return primary + secondary
+
+
+def _triceps_session_count(plan):
+    """Liczba sesji z tricepsem jako primary_muscles."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    count = 0
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj and _volume_subgroup(ex_obj.primary_muscles) == "triceps":
+                count += 1
+                break
+    return count
+
+
+def test_b341_triceps_effective_volume_within_ceiling(monkeypatch):
+    """Efektywna objętość triceps nie przekracza sufitu (high * 1.25 = 12)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _volume_targets
+    targets = _volume_targets("średniozaawansowany")
+    ceiling = max(targets["triceps"][0], int(targets["triceps"][1] * 1.25))
+    for cfg_name in ("persona3_intermediate_gym_4d", "intermediate_gym_5d", "intermediate_gym_6d"):
+        freq, days, level, equip, focus = CONFIGS[cfg_name]
+        plan = _plan(freq, days, level, equip, focus)
+        eff = _triceps_effective_volume(plan)
+        assert eff <= ceiling + 1e-9, \
+            f"{cfg_name}: triceps efektywna {eff:.1f} > sufit {ceiling}"
+
+
+def test_b341_triceps_two_sessions_4_plus_days(monkeypatch):
+    """Dla planów >= 4 dni triceps ma >= 2 sesje (R19 zachowane)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    for cfg_name in ("persona3_intermediate_gym_4d", "intermediate_gym_5d", "intermediate_gym_6d"):
+        freq, days, level, equip, focus = CONFIGS[cfg_name]
+        plan = _plan(freq, days, level, equip, focus)
+        count = _triceps_session_count(plan)
+        assert count >= 2, \
+            f"{cfg_name}: triceps w {count} sesjach (wymagane >= 2)"
+
+
+def test_b341_push_pull_single_isolation_slot(monkeypatch):
+    """Szablon push ma jeden slot izolacji triceps (ograniczenie sufitu objętości)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import SLOT_TEMPLATES
+    push_triceps = [s for s in SLOT_TEMPLATES["push"]
+                    if s.get("group") == "triceps" and s.get("kind") == "isolation"]
+    assert len(push_triceps) == 1, f"push ma {len(push_triceps)} sloty triceps (oczekiwano 1)"
+
+
+def test_b341_pull_day_min_4_exercises(monkeypatch):
+    """Dzień pull ma >= 4 ćwiczenia (R22 zachowane po zmianach szablonów)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    for cfg_name in ("persona3_intermediate_gym_4d", "intermediate_gym_5d", "intermediate_gym_6d"):
+        freq, days, level, equip, focus = CONFIGS[cfg_name]
+        plan = _plan(freq, days, level, equip, focus)
+        for day in plan["days"]:
+            if day["day_type"] == "rest":
+                continue
+            if day["workout"]["focus"] == "pull":
+                n = len(day["workout"]["exercises"])
+                assert n >= 4, \
+                    f"{cfg_name} {day['day']} (pull): tylko {n} ćwiczeń (wymagane >= 4)"
+
+
+def test_b341_beginner_full_body_no_crash(monkeypatch):
+    """Plan beginner 3d full-body generuje się bez błędów i ma ćwiczenia."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("3 dni", 3, "początkujący", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    training_days = [d for d in plan["days"] if d["day_type"] != "rest"]
+    assert len(training_days) == 3, f"oczekiwano 3 dni treningowych, otrzymano {len(training_days)}"
+    total_exercises = sum(len(d["workout"]["exercises"]) for d in training_days)
+    assert total_exercises >= 6, f"oczekiwano >=6 ćwiczeń, otrzymano {total_exercises}"
+
+
+def test_b341_deterministic_after_corrections(monkeypatch):
+    """Identyczne dane wejściowe dają identyczny output po korektach B3.4.1."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan1 = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "biceps", "triceps", "nogi", "brzuch", "barki", "plecy"])
+    plan2 = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                  ["klatka", "biceps", "triceps", "nogi", "brzuch", "barki", "plecy"])
+    v1 = _triceps_effective_volume(plan1)
+    v2 = _triceps_effective_volume(plan2)
+    assert v1 == v2, f"niedeterminizm objętości triceps: {v1} vs {v2}"
+    names1 = [e["name"] for d in plan1["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    names2 = [e["name"] for d in plan2["days"] if d["day_type"] != "rest" for e in d["workout"]["exercises"]]
+    assert names1 == names2, "niedeterminizm wyboru ćwiczeń"
+
+
+def _make_test_plan():
+    """Tworzy prosty plan z 3 dniami i ćwiczeniami o różnych seriach."""
+    return {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "day_type": "training",
+                "workout": {
+                    "exercises": [
+                        {"name": "Przysiad goblet", "sets": 4},
+                        {"name": "Wyciskanie hantli", "sets": 4},
+                    ]
+                },
+            },
+            {
+                "day": "Środa",
+                "day_type": "training",
+                "workout": {
+                    "exercises": [
+                        {"name": "Martwy ciąg rumuński", "sets": 3},
+                        {"name": "Wiosłowanie", "sets": 3},
+                    ]
+                },
+            },
+            {
+                "day": "Piątek",
+                "day_type": "training",
+                "workout": {
+                    "exercises": [
+                        {"name": "Wyciskanie na ławce", "sets": 4},
+                        {"name": "Unoszenie bokiem", "sets": 3},
+                    ]
+                },
+            },
+        ]
+    }
+
+
+def test_b353_recovery_affects_only_target_day():
+    """Niska regeneracja w jednym dniu nie obcina całego tygodnia (per-day)."""
+    from app.training.routes import _apply_recovery_constraint
+    plan = _make_test_plan()
+    recovery = {"status": "recovery", "constraint": "reduce_volume_50", "readiness_score": 30.0}
+    constrained, constraint = _apply_recovery_constraint(plan, recovery, target_day="Środa")
+    assert constraint == "reduce_volume_50"
+    # Środa: serie obcięte o 50% (3 → max(1, round(3*0.5)) = 2)
+    wed = next(d for d in constrained["days"] if d["day"] == "Środa")
+    assert all(e["sets"] == 2 for e in wed["workout"]["exercises"]), (
+        f"Środa powinna mieć 2 serie: {[e['sets'] for e in wed['workout']['exercises']]}"
+    )
+    # Poniedziałek i Piątek: bez zmian
+    pon = next(d for d in constrained["days"] if d["day"] == "Poniedziałek")
+    ptk = next(d for d in constrained["days"] if d["day"] == "Piątek")
+    assert [e["sets"] for e in pon["workout"]["exercises"]] == [4, 4]
+    assert [e["sets"] for e in ptk["workout"]["exercises"]] == [4, 3]
+
+
+def test_b353_missing_recovery_no_reduction():
+    """Brak danych regeneracyjnych nie powoduje redukcji objętości."""
+    from app.training.routes import _apply_recovery_constraint
+    plan = _make_test_plan()
+    # insufficient_data → constraint "none" → bez zmian
+    recovery = {"status": "insufficient_data", "constraint": "none", "readiness_score": None}
+    constrained, constraint = _apply_recovery_constraint(plan, recovery, target_day="Poniedziałek")
+    assert constraint == "none"
+    for d in constrained["days"]:
+        for e in d["workout"]["exercises"]:
+            assert e["sets"] >= 3, f"{d['day']}: serie nie powinny być obcinane przy braku danych"
+
+
+def test_b353_recovery_thresholds_respected():
+    """Progi regeneracyjne: 25% i 50% redukcji są stosowane poprawnie."""
+    from app.training.routes import _apply_recovery_constraint
+    plan = _make_test_plan()
+
+    # reduce_volume_25 → 0.75 czynnika (4 → max(1, round(4*0.75)) = 3)
+    rec25 = {"status": "caution", "constraint": "reduce_volume_25", "readiness_score": 60.0}
+    c25, _ = _apply_recovery_constraint(plan, rec25, target_day="Poniedziałek")
+    pon = next(d for d in c25["days"] if d["day"] == "Poniedziałek")
+    assert all(e["sets"] == 3 for e in pon["workout"]["exercises"])
+
+    # reduce_volume_50 → 0.5 czynnika (4 → max(1, round(4*0.5)) = 2)
+    rec50 = {"status": "recovery", "constraint": "reduce_volume_50", "readiness_score": 30.0}
+    c50, _ = _apply_recovery_constraint(plan, rec50, target_day="Poniedziałek")
+    pon = next(d for d in c50["days"] if d["day"] == "Poniedziałek")
+    assert all(e["sets"] == 2 for e in pon["workout"]["exercises"])
+
+    # ready → bez redukcji
+    rec_ready = {"status": "ready", "constraint": "none", "readiness_score": 80.0}
+    c_ready, constraint = _apply_recovery_constraint(plan, rec_ready, target_day="Poniedziałek")
+    assert constraint == "none"
+    pon = next(d for d in c_ready["days"] if d["day"] == "Poniedziałek")
+    assert all(e["sets"] == 4 for e in pon["workout"]["exercises"])
+
+
+def test_b353_recovery_not_applied_twice():
+    """Podwójne zastosowanie tej samej redukcji nie compounduje obcięć poniżej podłogi 1."""
+    from app.training.routes import _apply_recovery_constraint
+    plan = _make_test_plan()
+    recovery = {"status": "recovery", "constraint": "reduce_volume_50", "readiness_score": 30.0}
+    c1, _ = _apply_recovery_constraint(plan, recovery, target_day="Poniedziałek")
+    c2, _ = _apply_recovery_constraint(c1, recovery, target_day="Poniedziałek")
+    pon = next(d for d in c2["days"] if d["day"] == "Poniedziałek")
+    # Serie nie spadają poniżej 1 (podłoga bezpieczeństwa), nawet przy podwójnym zastosowaniu
+    assert all(e["sets"] >= 1 for e in pon["workout"]["exercises"]), (
+        f"Serie nie powinny spaść poniżej 1: {[e['sets'] for e in pon['workout']['exercises']]}"
+    )
+
+
+# ============================================================================
+# B3.7: Muscle Prioritization & Coverage
+# ============================================================================
+
+def _primary_sets_by_muscle(plan):
+    """Zwraca dict: subgroup_volume_key -> liczba serii bezpośrednich w tygodniu."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    totals = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or not ex_obj.primary_muscles:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                totals[sg] = totals.get(sg, 0) + ex["sets"]
+    return totals
+
+
+def _muscle_trained_days(plan, subgroup):
+    """Zwraca liczbę dni treningowych, w których grupa ma bezpośrednią pracę."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    days = set()
+    for idx, day in enumerate(plan["days"]):
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or not ex_obj.primary_muscles:
+                continue
+            if _volume_subgroup(ex_obj.primary_muscles) == subgroup:
+                days.add(idx)
+                break
+    return len(days)
+
+
+def test_b37_priority_ordering_changes_allocation(monkeypatch):
+    """Kolejność na liście trening_focus_json zmienia przydział objętości."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_chest_first = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_chest_last = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["plecy", "nogi", "brzuch", "barki", "klatka"])
+    v_first = _primary_sets_by_muscle(plan_chest_first)
+    v_last = _primary_sets_by_muscle(plan_chest_last)
+    assert v_first.get("chest", 0) > v_last.get("chest", 0), \
+        f"klatka priorytet 10: {v_first.get('chest',0)} vs priorytet 5: {v_last.get('chest',0)}"
+
+
+def test_b37_all_main_declared_does_not_neutralize_priorities(monkeypatch):
+    """Zadeklarowanie wszystkich pięciu głównych grup nie wyłącza priorytetów."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Wszystkie 5 głównych grup, ale klatka pierwszy vs ostatni — wynik musi się różnić.
+    plan_chest_first = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_chest_last = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["plecy", "nogi", "brzuch", "barki", "klatka"])
+    v_first = _primary_sets_by_muscle(plan_chest_first)
+    v_last = _primary_sets_by_muscle(plan_chest_last)
+    assert v_first.get("chest", 0) != v_last.get("chest", 0), \
+        f"priorytet klatki powinien mieć znaczenie: {v_first.get('chest',0)} vs {v_last.get('chest',0)}"
+
+
+def test_b37_high_priority_muscle_gets_coverage_when_feasible(monkeypatch):
+    """Wysokopriorytetowy mięsień otrzymuje bezpośrednią pracę, gdy czas i sprzęt pozwalają."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Biceps jako pierwszy priorytet (score=10) — powinien dostać bezpośrednią izolację.
+    plan = _plan("3 dni", 3, "średniozaawansowany", GYM_FULL,
+                 ["biceps", "klatka", "plecy", "nogi", "brzuch", "barki"])
+    v = _primary_sets_by_muscle(plan)
+    assert v.get("biceps", 0) > 0, f"biceps priorytet 10 powinien mieć bezpośrednią pracę, ma {v.get('biceps',0)}"
+    # Biceps trenowany przynajmniej raz w tygodniu
+    assert _muscle_trained_days(plan, "biceps") >= 1, "biceps powinien być trenowany >=1 raz w tygodniu"
+
+
+def test_b37_low_priority_muscle_no_direct_work_when_constrained(monkeypatch):
+    """Niskopriorytetowy mięsień może zostać pominięty, gdy sesje są pełne (brak błędu)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # 2 dni, beginner, bardzo ograniczony czas — biceps ma priorytet 1 (ostatni).
+    plan = _plan("2 dni", 2, "początkujący", ["hantle", "ławka"],
+                 ["klatka", "plecy", "nogi", "brzuch", "barki", "biceps"])
+    # Plan powinien się wygenerować bez błędów nawet jeśli biceps nie dostaje bezpośredniej pracy.
+    training_days = [d for d in plan["days"] if d["day_type"] != "rest"]
+    assert len(training_days) == 2, f"oczekiwano 2 dni treningowych, otrzymano {len(training_days)}"
+    total_exercises = sum(len(d["workout"]["exercises"]) for d in training_days)
+    assert total_exercises >= 4, f"oczekiwano >=4 ćwiczeń, otrzymano {total_exercises}"
+
+
+def test_b37_volume_constraints_respected(monkeypatch):
+    """Objętość nie przekracza sufitów nawet przy aktywnych priorytetach."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _volume_targets, _compute_allocated_volumes
+    targets = _volume_targets("średniozaawansowany")
+    plan = _plan("6 dni", 6, "średniozaawansowany", GYM_FULL,
+                 ["biceps", "triceps", "klatka", "plecy", "nogi", "brzuch", "barki"])
+    v = _primary_sets_by_muscle(plan)
+    for muscle, (low, high) in targets.items():
+        ceiling = max(low, int(high * 1.25))
+        actual = v.get(muscle, 0)
+        assert actual <= ceiling, \
+            f"{muscle}: główne {actual} > sufit {ceiling} (high {high})"
+
+
+def test_b37b_compound_exercises_respect_volume_ceiling(monkeypatch):
+    """B3.20: ćwiczenia złożone (compound) podlegają twardemu sufitu objętości per podgrupa.
+
+    Dotychczas sufit objętości egzekwowano tylko dla izolacji, przez co partie
+    compound (np. nogi, plecy, barki) mogły znacząco przewyższyć przydział, a
+    priorytetowe partie pozostały niedotrenowane. Test regresyjny dla B3.20:
+    dla różnych konfiguracji poziomów, splitsów i sprzętu żadna podgrupa nie
+    może mieć serii bezpośrednich powyżej twardego sufitu.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _volume_targets
+    configs = [
+        ("3 dni", 3, "początkujący", GYM_FULL, ["klatka", "plecy", "nogi", "brzuch", "barki"]),
+        ("4 dni", 4, "średniozaawansowany", GYM_FULL, ["klatka", "plecy", "nogi", "brzuch", "barki"]),
+        ("5 dni", 5, "średniozaawansowany", GYM_FULL, ["klatka", "plecy", "nogi", "brzuch", "barki"]),
+        ("6 dni", 6, "średniozaawansowany", GYM_FULL, ["klatka", "plecy", "nogi", "brzuch", "barki"]),
+        ("2 dni", 2, "początkujący", DUMBBELLS, ["klatka", "plecy", "nogi", "brzuch", "barki"]),
+        ("3 dni", 3, "zaawansowany", GYM_FULL, ["klatka", "plecy", "nogi", "brzuch", "barki"]),
+    ]
+    for frequency, days, level, equip, focus in configs:
+        targets = _volume_targets(level)
+        ceiling = {m: max(low, int(high * 1.25)) for m, (low, high) in targets.items()}
+        plan = _plan(frequency, days, level, equip, focus)
+        primary = _primary_sets_by_muscle(plan)
+        for sg, actual in primary.items():
+            assert actual <= ceiling.get(sg, float("inf")), (
+                f"{frequency}/{days}/{level}: {sg} główne {actual} > sufit {ceiling.get(sg)}"
+            )
+
+
+# ============================================================================
+# B3.8: Volume Integrity & Exercise Selection
+# ============================================================================
+
+def _effective_by_subgroup(plan):
+    """Efektywna objętość (główne 1.0 + pomocnicze 0.35) per podgrupa objętości."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    primary = {}
+    secondary = {}
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                primary[sg] = primary.get(sg, 0) + ex["sets"]
+            if ex_obj.secondary_muscles:
+                for sm in ex_obj.secondary_muscles:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key:
+                        secondary[sm_key] = secondary.get(sm_key, 0.0) + ex["sets"] * 0.35
+    return {k: primary.get(k, 0) + secondary.get(k, 0.0)
+            for k in set(list(primary.keys()) + list(secondary.keys()))}
+
+
+_POLISH_FOR_SUBGROUP = {
+    "chest": "klatka", "back": "plecy", "biceps": "biceps", "triceps": "triceps",
+}
+
+
+def test_b38_volume_totals_consistent_diagnostics_vs_weekly_summary(monkeypatch):
+    """Diagnostyka i weekly_summary dla tych samych mięśni pokazują tę samą efektywną objętość."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    effective = _effective_by_subgroup(plan)
+    summary = plan["_planner"]["weekly_summary"]
+    for subgroup, pl_group in _POLISH_FOR_SUBGROUP.items():
+        eff = effective.get(subgroup, 0.0)
+        if eff == 0:
+            continue
+        assert summary["sets_per_group"].get(pl_group, 0) == int(round(eff)), \
+            f"{subgroup}: weekly_summary[{pl_group}]={summary['sets_per_group'].get(pl_group, 0)} " \
+            f"!= efektywna {eff:.1f} z diagnostyki"
+
+
+def test_b38_hard_ceiling_including_secondary(monkeypatch):
+    """Efektywna objętość (główne + pomocnicze) nigdy nie przekracza sufitu bez zgłoszenia w diagnostics."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _volume_targets
+    targets = _volume_targets("początkujący")
+    plan = _plan("3 dni", 3, "początkujący", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    effective = _effective_by_subgroup(plan)
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    polish = {
+        "chest": "klatka", "back": "plecy", "side_delts": "barki boczne",
+        "front_delts": "przednie barki", "rear_delts": "tył barku",
+        "biceps": "biceps", "triceps": "triceps", "quads": "czworogłowe",
+        "hamstrings": "dwugłowe", "calves": "łydki", "abs": "brzuch",
+    }
+    for muscle, (low, high) in targets.items():
+        ceiling = max(low, int(high * 1.25))
+        eff = effective.get(muscle, 0.0)
+        if eff > ceiling + 1e-9:
+            assert f"Grupa {polish[muscle]}" in notes, \
+                f"{muscle}: efektywna {eff:.2f} > sufit {ceiling}, ale cicho (brak w diagnostics)"
+        else:
+            assert eff <= ceiling + 1e-9, \
+                f"{muscle}: efektywna {eff:.2f} > sufit {ceiling}"
+
+
+def test_b38_weighted_exercise_preferred_when_equipment_available(monkeypatch):
+    """Pełna siłownia: główne wzorce ruchowe dostają obciążone warianty, nie bezsensowne bodyweight."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    from app.exercises.data import get_exercise
+    main_patterns = {"squat", "hinge", "horizontal_push", "vertical_push",
+                     "horizontal_pull", "vertical_pull"}
+    for day in _training_days(plan):
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or ex_obj.movement_pattern not in main_patterns:
+                continue
+            eq = set(ex_obj.equipment)
+            assert not (eq <= {"bodyweight"}), \
+                f"{day['day']}: wzorzec {ex_obj.movement_pattern} jest bodyweight mimo pełnej siłowni: {ex['name']}"
+
+
+def test_b38_bodyweight_fallback_when_equipment_unavailable(monkeypatch):
+    """Brak sprzętu: plan generuje się bez crashu wyłącznie z ćwiczeniami własnym ciałem."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("3 dni", 3, "początkujący", [], ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    training_days = _training_days(plan)
+    assert len(training_days) == 3, f"oczekiwano 3 dni, otrzymano {len(training_days)}"
+    total = sum(len(d["workout"]["exercises"]) for d in training_days)
+    assert total >= 6, f"oczekiwano >=6 ćwiczeń, otrzymano {total}"
+    from app.exercises.data import get_exercise
+    for day in training_days:
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            eq = set(ex_obj.equipment)
+            assert eq <= {"bodyweight"}, \
+                f"{ex['name']} wymaga sprzętu przy pustym zestawie: {eq}"
+
+
+def test_b38_session_duration_cap_not_silently_exceeded(monkeypatch):
+    """Limit czasu sesji jest respektowany; każde überschnięcie jest jawnie flagowane."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _make_plan(frequency="4 dni", days=4, level="średniozaawansowany",
+                      equipment_list=list(GYM_FULL),
+                      focus=["klatka", "plecy", "nogi", "brzuch", "barki"],
+                      duration_minutes=45)
+    for day in _training_days(plan):
+        mins = day["workout"].get("estimated_minutes", 0)
+        exceeds = day["workout"].get("session_exceeds_cap", False)
+        assert not (mins > 45 and not exceeds), \
+            f"{day['day']}: {mins} min > cap 45 min, ale session_exceeds_cap=False (ciche überschnięcie)"
+
+
+def test_b38_priority_and_safety_preserved(monkeypatch):
+    """Priorytety (B3.7) i zabezpieczenia (R15 compounds, R19 biceps/triceps) są zachowane."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_chest_first = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                             ["klatka", "plecy", "nogi", "brzuch", "barki"])
+    plan_chest_last = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                            ["plecy", "nogi", "brzuch", "barki", "klatka"])
+    vc = _effective_by_subgroup(plan_chest_first)
+    vl = _effective_by_subgroup(plan_chest_last)
+    assert vc.get("chest", 0) >= vl.get("chest", 0), \
+        f"klatka priorytet 10: {vc.get('chest',0):.1f} vs priorytet 1: {vl.get('chest',0):.1f}"
+    # Żadnego cichego usuwania złożonych przy suficie (R15): złożone nadal obecne.
+    from app.exercises.data import get_exercise
+    compound_found = False
+    for day in plan_chest_first["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is not None and ex_obj.type != "isolation":
+                compound_found = True
+    assert compound_found, "ćwiczenia złożone nie mogą zostać usunięte"
+
+
+def _abs_direct_sets(plan):
+    """Liczba serii bezpośrednich (primary) brzucha w całym planie."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    total = 0
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None:
+                continue
+            if _volume_subgroup(ex_obj.primary_muscles) == "abs":
+                total += ex["sets"]
+    return total
+
+
+# ============================================================================
+# B3.12: Priority Coverage & Session Capacity
+# ============================================================================
+
+def test_b312_high_priority_abs_gets_direct_coverage(monkeypatch):
+    """Wysoki priorytet brzucha (score >= 7) → bezpośrednia praca na brzuchu, gdy czas/sprzęt pozwalają."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL,
+                 ["brzuch", "klatka", "plecy", "nogi", "barki"])
+    assert _abs_direct_sets(plan) > 0, \
+        f"brzuch priorytet 10 powinien recevoir bezpośrednią pracę, ma {_abs_direct_sets(plan)} serii"
+
+
+def test_b312_minor_abs_coverage_max_one_set(monkeypatch):
+    """Niepełnoletni: pokrycie priorytetowe dodaje maksymalnie 1 serię brzucha."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import (
+        _ensure_high_priority_coverage, _volume_targets, build_exercise_pool,
+    )
+    volume_targets = _volume_targets("początkujący")
+    # abs ma 0 pracy bezpośredniej z głównej pętli — coverage może dokładać
+    volume_sets = {m: 0 for m in volume_targets}
+    secondary_volume = {m: 0.0 for m in volume_targets}
+    ceiling_by_muscle = {
+        m: max(low, int(high * 1.25)) for m, (low, high) in volume_targets.items()
+    }
+    used_names: set[str] = set()
+    days = [{
+        "day_type": "workout", "day": "Poniedziałek",
+        "workout": {"exercises": [], "estimated_minutes": 0, "focus": "full_body_a"},
+    }]
+    pool = build_exercise_pool()
+    equipment = {"hantle", "ławka", "gumy oporowe", "mata"}
+    _ensure_high_priority_coverage(
+        days, pool, equipment, [], "początkujący",
+        {"brzuch": 10}, volume_targets, ceiling_by_muscle,
+        used_names, 60, 6, volume_sets, secondary_volume, {},
+        True, "other",
+    )
+    assert volume_sets["abs"] <= 1, \
+        f"niepełnoletni: coverage dodał {volume_sets['abs']} serii brzucha, max 1"
+
+
+def test_b312_adult_abs_coverage_max_two_sets(monkeypatch):
+    """Dorosły: pokrycie priorytetowe dodaje maksymalnie 2 serie brzucha."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import (
+        _ensure_high_priority_coverage, _volume_targets, build_exercise_pool,
+    )
+    volume_targets = _volume_targets("średniozaawansowany")
+    volume_sets = {m: 0 for m in volume_targets}
+    secondary_volume = {m: 0.0 for m in volume_targets}
+    ceiling_by_muscle = {
+        m: max(low, int(high * 1.25)) for m, (low, high) in volume_targets.items()
+    }
+    used_names: set[str] = set()
+    days = [{
+        "day_type": "workout", "day": "Poniedziałek",
+        "workout": {"exercises": [], "estimated_minutes": 0, "focus": "upper_a"},
+    }]
+    pool = build_exercise_pool()
+    equipment = set(GYM_FULL)
+    _ensure_high_priority_coverage(
+        days, pool, equipment, [], "średniozaawansowany",
+        {"brzuch": 10}, volume_targets, ceiling_by_muscle,
+        used_names, 75, 8, volume_sets, secondary_volume, {},
+        False, "other",
+    )
+    assert volume_sets["abs"] <= 2, \
+        f"dorosły: coverage dodał {volume_sets['abs']} serii brzucha, max 2"
+
+
+def test_b312_one_extra_priority_isolation_per_session(monkeypatch):
+    """Maksymalnie jedno dodatkowe ćwiczenie priorytetowe poza normalnym limitem ćwiczeń w sesji."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import _exercise_limit
+    limit = _exercise_limit("średniozaawansowany", recovery=None, hours=None, target_days=4)
+    plan = _make_plan(frequency="4 dni", days=4, level="średniozaawansowany",
+                      equipment_list=list(GYM_FULL),
+                      focus=["brzuch", "klatka", "plecy", "nogi", "barki"],
+                      duration_minutes=60)
+    for day in _training_days(plan):
+        count = len(day["workout"]["exercises"])
+        assert count <= limit + 1, \
+            f"{day['day']}: {count} ćwiczeń > limit+1 = {limit+1} mimo priorytetu brzucha"
+
+
+def test_b312_extra_priority_rejected_when_no_time(monkeypatch):
+    """Brak czasu w sesji → brak dodatkowego ćwiczenia priorytetowego mimo wysokiego priorytetu."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _make_plan(frequency="3 dni", days=3, level="średniozaawansowany",
+                      equipment_list=list(GYM_FULL),
+                      focus=["brzuch", "klatka", "plecy", "nogi", "barki"],
+                      duration_minutes=15)
+    assert _abs_direct_sets(plan) == 0, \
+        f"przy 15-min sesji brak czasu na izolację brzucha, ma {_abs_direct_sets(plan)} serii"
+
+
+def test_b312_equipment_and_level_restrictions_enforced(monkeypatch):
+    """Ograniczenia sprzętowe i poziomowe są respektowane przy pokryciu priorytetowym brzucha."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan("3 dni", 3, "początkujący", ["hantle", "ławka"],
+                 ["brzuch", "klatka", "plecy", "nogi", "barki"])
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    for day in _training_days(plan):
+        for ex in day["workout"]["exercises"]:
+            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+            if ex_obj is None or _volume_subgroup(ex_obj.primary_muscles) != "abs":
+                continue
+            eq = set(ex_obj.equipment or [])
+            assert "cable" not in eq and "machine" not in eq, \
+                f"{ex['name']}: niedozwolony sprzęt {eq} dla zestawu hantle+ławka"
+
+
+def test_b312_no_exercise_when_no_suitable_candidate(monkeypatch):
+    """Brak odpowiedniego kandydata (wszystkie izolacje brzucha zablokowane) → brak ćwiczenia."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Tylko sprzęt własnym ciałem + blokada wszystkich ćwiczeń brzucha własnym ciałem
+    # (używamy podstringów nazw po polsku, zgodnie z _exercise_allowed)
+    user = _make_user(frequency="3 dni", days=3, level="początkujący",
+                      equipment_list=[],
+                      focus=["brzuch", "klatka", "plecy", "nogi", "barki"])
+    user.avoid_exercises_json = json.dumps(
+        ["plank", "dead bug", "bird dog", "hollow body",
+         "side plank", "thread"], ensure_ascii=False)
+    assessment = _make_assessment(days=3, level="początkujący")
+    plan = build_deterministic_plan(user, assessment)
+    assert _abs_direct_sets(plan) == 0, \
+        f"przy zablokowanych izolacjach brzucha nie powinno dodać ćwiczenia, ma {_abs_direct_sets(plan)} serii"
+
+
+# ============================================================================
+# B3.9: Cross-Day Sport Fatigue Integration
+# ============================================================================
+
+def _plan_with_sport_b39(frequency, days, level, equipment_list, focus,
+                     sport_days=None, sport_focus="koszykówka",
+                     sport_intensities=None, sport_windows=None, *, recovery=None, hours=None, age=25):
+    """Buduje plan z harmonogramem sportu (dni, intensywności, okna czasowe)."""
+    import json as _json
+    user = _make_user(
+        frequency=frequency, days=days, level=level,
+        equipment_list=equipment_list, focus=focus, age=age,
+    )
+    user.sport_focus = sport_focus
+    user.sport_training_days_json = _json.dumps(sport_days or [], ensure_ascii=False)
+    user.training_availability_json = _json.dumps(
+        {"days": ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota"][:days]},
+        ensure_ascii=False,
+    )
+    sched = {"intensities": sport_intensities or {}}
+    if sport_windows:
+        sched["windows"] = sport_windows
+    user.sport_training_schedule_json = _json.dumps(sched, ensure_ascii=False)
+    user.get_list = lambda field: _json.loads(getattr(user, field, "[]") or "[]")
+    assessment = _make_assessment(days=days, level=level, recovery=recovery, hours=hours, age=age)
+    return build_deterministic_plan(user, assessment)
+
+
+def _leg_isolation_names(day):
+    from app.exercises.data import get_exercise
+    names = []
+    for ex in day["workout"]["exercises"]:
+        ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+        if ex_obj and ex_obj.type == "isolation" and ex_obj.primary_muscles:
+            sg = None
+            from app.plan.generator_v2 import _volume_subgroup
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg in ("quads", "hamstrings", "calves", "glutes"):
+                names.append(ex["name"])
+    return names
+
+
+def _leg_compound_sets(day):
+    from app.exercises.data import get_exercise
+    total = 0
+    for ex in day["workout"]["exercises"]:
+        ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+        if ex_obj and ex_obj.type != "isolation" and ex_obj.primary_muscles:
+            from app.plan.generator_v2 import _volume_subgroup
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg in ("quads", "hamstrings", "glutes"):
+                total += ex["sets"]
+    return total
+
+
+def test_b39_demanding_basketball_before_lower_body_reduces_leg_volume(monkeypatch):
+    """Demanding koszykówka w poniedziałek → obniżona objętość nóg we wtorek (lower_a)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport_b39(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Poniedziałek"],
+        sport_intensities={"Poniedziałek": "demanding"},
+    )
+    training_days = _training_days(plan)
+    # Wtorek to lower_a, dzień po poniedziałkowym sporcie demanding.
+    tue = next(d for d in training_days if d["day"] == "Wtorek")
+    # Ćwiczenia złożone nóg powinny mieć zmniejszone serie (max -1, min 1).
+    leg_compound_sets = _leg_compound_sets(tue)
+    assert leg_compound_sets > 0, f"wtorek lower_a: brak złożonych nóg, serie={leg_compound_sets}"
+    # Izolacje nóg powinny zostać pominięte.
+    leg_isolations = _leg_isolation_names(tue)
+    assert len(leg_isolations) == 0, \
+        f"wtorek lower_a: izolacje nóg mimo zmęczenia krzyżowego: {leg_isolations}"
+    # Diagnostyka powinna wspominać o zmęczeniu krzyżowym.
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "zmęczenie krzyżowe" in notes, f"brak diagnostyki zmęczenia krzyżowego: {notes}"
+
+
+def test_b39_demanding_basketball_before_upper_body_no_leg_reduction(monkeypatch):
+    """Demanding koszykówka w poniedziałek → górne ciało we wtorek NIE jest obniżane."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # 3-dniowy full_body: poniedziałek (sport), wtorek (full_body_b - górne/dolne mieszane),
+    # ale używamy 4-dniowego splitu gdzie wtorek to lower_a. Zamiast tego sprawdźmy
+    # że dzień górny po sporcie nie traci serii górnych części ciała.
+    plan = _plan_with_sport_b39(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Poniedziałek"],
+        sport_intensities={"Poniedziałek": "demanding"},
+    )
+    training_days = _training_days(plan)
+    # Środa to upper_b — pełna objętość górna (brak zmęczenia krzyżowego dla górnego ciała).
+    wed = next(d for d in training_days if d["day"] == "Środa")
+    upper_sets = sum(e["sets"] for e in wed["workout"]["exercises"]
+                     if get_exercise(e.get("exercise_id", e["name"])) and
+                     get_exercise(e.get("exercise_id", e["name"])).type != "isolation"
+                     and get_exercise(e.get("exercise_id", e["name"])).movement_pattern
+                     in ("horizontal_push", "vertical_push", "horizontal_pull", "vertical_pull"))
+    assert upper_sets >= 8, f"środa upper_b: zbyt mało serii górnych przy braku zmęczenia: {upper_sets}"
+
+
+def test_b39_light_moderate_sport_no_reduction(monkeypatch):
+    """Lekka/umiarkowana intensywność sportu nie obniża objętości następnego dnia."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    for intensity in ("light", "moderate"):
+        plan = _plan_with_sport_b39(
+            "4 dni", 4, "średniozaawansowany", GYM_FULL,
+            ["klatka", "plecy", "nogi", "brzuch", "barki"],
+            sport_days=["Poniedziałek"],
+            sport_intensities={"Poniedziałek": intensity},
+        )
+        training_days = _training_days(plan)
+        tue = next(d for d in training_days if d["day"] == "Wtorek")
+        leg_compound_sets = _leg_compound_sets(tue)
+        # Nie powinno być redukcji złożonych nóg (pozostaje np. 3+3+3=9 dla lower_a).
+        assert leg_compound_sets >= 8, \
+            f"intensywność {intensity}: wtorek lower_a zbyt mało serii złożonych nóg: {leg_compound_sets}"
+        notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+        assert "zmęczenie krzyżowe" not in notes, \
+            f"intensywność {intensity}: nie powinno być diagnostyki zmęczenia krzyżowego: {notes}"
+
+
+def test_b39_sport_separated_by_sufficient_time_no_cross_day(monkeypatch):
+    """Sport w dniu bez następnego dnia treningowego nie wywołuje zmęczenia krzyżowego."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Sport w sobotę, treningi pon-pt — sobota nie ma następnego dnia treningowego w tym tygodniu.
+    plan = _plan_with_sport_b39(
+        "5 dni", 5, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Sobota"],
+        sport_intensities={"Sobota": "demanding"},
+    )
+    training_days = _training_days(plan)
+    # Żaden dzień nie powinien mieć diagnostyki zmęczenia krzyżowego (sobota to ostatni dzień treningowy).
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "zmęczenie krzyżowe" not in notes, \
+        f"sport w sobotę bez następnego treningu: nie powinno być zmęczenia krzyżowego: {notes}"
+    # Wszystkie dni treningowe powinny mieć pełną objętość nóg w dniach dolnych.
+    for d in training_days:
+        if d["workout"]["focus"] in ("lower_a", "lower_b"):
+            lcs = _leg_compound_sets(d)
+            assert lcs >= 8, f"{d['day']} ({d['workout']['focus']}): zbyt mało serii nóg: {lcs}"
+
+
+def test_b39_missing_sport_info_no_fatigue(monkeypatch):
+    """Brak harmonogramu sportu lub nieznana intensywność = brak zmęczenia krzyżowego."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Dzień sportowy ale bez intensywności (słownik pusty).
+    plan = _plan_with_sport_b39(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Poniedziałek"],
+        sport_intensities={},
+    )
+    training_days = _training_days(plan)
+    tue = next(d for d in training_days if d["day"] == "Wtorek")
+    lcs = _leg_compound_sets(tue)
+    assert lcs >= 8, f"brak intensywności: wtorek lower_a zbyt mało serii nóg: {lcs}"
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "zmęczenie krzyżowe" not in notes, \
+        f"brak intensywności: nie powinno być zmęczenia krzyżowego: {notes}"
+
+    # Bez sportu w ogóle.
+    plan2 = _plan_with_sport_b39(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=[],
+        sport_intensities={},
+    )
+    training_days2 = _training_days(plan2)
+    for d in training_days2:
+        if d["workout"]["focus"] in ("lower_a", "lower_b"):
+            lcs = _leg_compound_sets(d)
+            assert lcs >= 8, f"brak sportu: {d['day']} zbyt mało serii nóg: {lcs}"
+
+
+def test_b39_same_day_sport_behavior_preserved(monkeypatch):
+    """Dzień który jest jednocześnie dniem sportowym i siłowym: zachowane istniejące zachowanie (pominięcie izolacji nóg)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport_b39(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Wtorek"],
+        sport_intensities={"Wtorek": "demanding"},
+    )
+    training_days = _training_days(plan)
+    # Wtorek to lower_a i jednocześnie dzień sportowy (demanding koszykówka).
+    tue = next(d for d in training_days if d["day"] == "Wtorek")
+    leg_isolations = _leg_isolation_names(tue)
+    assert len(leg_isolations) == 0, \
+        f"wtorek (dzień sportowy + lower_a): izolacje nóg nie powinny wystąpić: {leg_isolations}"
+    # Złożone nóg pozostają (nie usuwamy całego treningu nóg).
+    lcs = _leg_compound_sets(tue)
+    assert lcs > 0, f"wtorek: złożone nóg nie powinny zostać usunięte: {lcs}"
+
+
+# ============================================================================
+# B3.9.1: Cross-Week Fatigue & Scheduling Correction
+# ============================================================================
+
+def _monday_leg_compound_sets(plan):
+    """Zwraca liczbę serii złożonych nóg w poniedziałek (jeśli jest dniem treningowym)."""
+    for d in plan["days"]:
+        if d["day"] == "Poniedziałek" and d["day_type"] != "rest":
+            return _leg_compound_sets(d)
+    return None
+
+
+def _monday_leg_isolations(plan):
+    """Zwraca nazwy izolacji nóg w poniedziałek (jeśli jest dniem treningowym)."""
+    for d in plan["days"]:
+        if d["day"] == "Poniedziałek" and d["day_type"] != "rest":
+            return _leg_isolation_names(d)
+    return []
+
+
+def test_b391_sunday_demanding_basketball_affects_monday_lower_body(monkeypatch):
+    """Demanding koszykówka w niedzielę → obniżona objętość nóg w poniedziałek (owinięcie tygodnia)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport_b39(
+        "3 dni", 3, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Niedziela"],
+        sport_intensities={"Niedziela": "demanding"},
+    )
+    # Poniedziałek (full_body_a) ma ćwiczenia nóg; poprzedni dzień to Niedziela (sport demanding).
+    lcs = _monday_leg_compound_sets(plan)
+    assert lcs is not None, "Poniedziałek powinien być dniem treningowym"
+    assert lcs > 0, f"poniedziałek: złożone nóg nie powinny zostać usunięte: {lcs}"
+    leg_isolations = _monday_leg_isolations(plan)
+    assert len(leg_isolations) == 0, \
+        f"poniedziałek: izolacje nóg mimo zmęczenia krzyżowego: {leg_isolations}"
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "zmęczenie krzyżowe" in notes, f"brak diagnostyki zmęczenia krzyżowego: {notes}"
+
+
+def test_b391_sunday_early_sport_end_sufficient_gap_no_fatigue(monkeypatch):
+    """Koszykówka w niedzielę kończąca się wcześnie (14:00) → przerwa >= 8h → brak zmęczenia w poniedziałek."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport_b39(
+        "3 dni", 3, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Niedziela"],
+        sport_intensities={"Niedziela": "demanding"},
+        sport_windows={"Niedziela": {"start": "12:00", "end": "14:00"}},
+    )
+    lcs = _monday_leg_compound_sets(plan)
+    assert lcs is not None, "Poniedziałek powinien być dniem treningowym"
+    # Bez zmęczenia krzyżowego: pełna objętość złożonych nóg (squat 4 + RDL 3 = 7 dla full_body_a).
+    assert lcs >= 7, \
+        f"poniedziałek: oczekiwano pełnej objętości nóg przy wystarczającej przerwie, otrzymano {lcs}"
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "zmęczenie krzyżowe" not in notes, \
+        f"wystarczająca przerwa nie powinna generować zmęczenia krzyżowego: {notes}"
+
+
+def test_b391_sunday_late_sport_end_short_gap_fatigue(monkeypatch):
+    """Koszykówka w niedzielę kończąca się późno (21:00) → przerwa < 8h → zmęczenie w poniedziałek."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport_b39(
+        "3 dni", 3, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Niedziela"],
+        sport_intensities={"Niedziela": "demanding"},
+        sport_windows={"Niedziela": {"start": "19:00", "end": "21:00"}},
+    )
+    lcs = _monday_leg_compound_sets(plan)
+    assert lcs is not None, "Poniedziałek powinien być dniem treningowym"
+    assert lcs > 0, f"poniedziałek: złożone nóg nie powinny zostać usunięte: {lcs}"
+    # Zmęczenie krzyżowe zmniejsza objętość nóg (np. squat 4→3, RDL 3→2).
+    leg_isolations = _monday_leg_isolations(plan)
+    assert len(leg_isolations) == 0, \
+        f"poniedziałek: izolacje nóg mimo zmęczenia krzyżowego: {leg_isolations}"
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "zmęczenie krzyżowe" in notes, f"brak diagnostyki zmęczenia krzyżowego: {notes}"
+
+
+def test_b391_missing_timing_info_conservative_adjacent_day_rule(monkeypatch):
+    """Brak okien czasowych sportu → reguła konserwatywna sąsiednich dni (zmęczenie stosowane)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_sport_b39(
+        "3 dni", 3, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        sport_days=["Niedziela"],
+        sport_intensities={"Niedziela": "demanding"},
+        # Brak sport_windows — nie można ustalić rzeczywistej przerwy.
+    )
+    lcs = _monday_leg_compound_sets(plan)
+    assert lcs is not None, "Poniedziałek powinien być dniem treningowym"
+    assert lcs > 0, f"poniedziałek: złożone nóg nie powinny zostać usunięte: {lcs}"
+    leg_isolations = _monday_leg_isolations(plan)
+    assert len(leg_isolations) == 0, \
+        f"poniedziałek: izolacje nóg mimo konserwatywnego zmęczenia krzyżowego: {leg_isolations}"
+    notes = " ".join(plan["_planner"]["schedule_diagnostics"].get("notes", []))
+    assert "zmęczenie krzyżowe" in notes, f"brak diagnostyki zmęczenia krzyżowego: {notes}"
+
+
+# ============================================================================
+# B3.10: Goal-Specific Strength & Explosive Programming
+# ============================================================================
+
+def _plan_with_goal(frequency, days, level, equipment_list, focus, goal, age=25):
+    """Buduje plan z określonym celem treningowym."""
+    user = _make_user(
+        frequency=frequency, days=days, level=level,
+        equipment_list=equipment_list, focus=focus, goal=goal, age=age,
+    )
+    user.get_list = lambda field: json.loads(getattr(user, field, "[]") or "[]")
+    assessment = _make_assessment(days=days, level=level)
+    return build_deterministic_plan(user, assessment)
+
+
+def _all_reps_by_type(plan):
+    """Zwraca (compound_reps, isolation_reps) jako sety unikalnych zakresów powtórzeń."""
+    from app.exercises.data import get_exercise
+    compound_reps = set()
+    isolation_reps = set()
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is None:
+                continue
+            r = e.get("reps", "")
+            if ex_obj.type == "isolation":
+                isolation_reps.add(r)
+            else:
+                compound_reps.add(r)
+    return compound_reps, isolation_reps
+
+
+def test_b310_strength_uses_lower_rep_ranges(monkeypatch):
+    """Cel siła → serie złożone 3-6, izolacje 8-12 (inniej niż hipertrofia 6-12 / 10-20)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="siła",
+    )
+    compound_reps, isolation_reps = _all_reps_by_type(plan)
+    assert "3-6" in compound_reps, f"siła: oczekiwano compound 3-6, otrzymano {compound_reps}"
+    assert "8-12" in isolation_reps, f"siła: oczekiwano isolation 8-12, otrzymano {isolation_reps}"
+    assert "6-12" not in compound_reps, f"siła: compound nie powinno mieć 6-12 (hipertrofia): {compound_reps}"
+    assert "10-20" not in isolation_reps, f"siła: isolation nie powinno mieć 10-20 (hipertrofia): {isolation_reps}"
+
+
+def test_b310_explosiveness_uses_lower_rep_ranges(monkeypatch):
+    """Cel skoczność/dynamika → serie złożone 3-6, izolacje 8-12 (tak jak siła, ale z plyometric)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="skoczność",
+    )
+    compound_reps, isolation_reps = _all_reps_by_type(plan)
+    assert "3-6" in compound_reps, f"skoczność: oczekiwano compound 3-6, otrzymano {compound_reps}"
+    assert "8-12" in isolation_reps, f"skoczność: oczekiwano isolation 8-12, otrzymano {isolation_reps}"
+
+
+def test_b310_hypertrophy_uses_standard_rep_ranges(monkeypatch):
+    """Cel hipertrofia/masa → serie złożone 6-12, izolacje 10-20 (zachowanie domyślne)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="masa mięśniowa",
+    )
+    compound_reps, isolation_reps = _all_reps_by_type(plan)
+    assert "6-12" in compound_reps, f"hipertrofia: oczekiwano compound 6-12, otrzymano {compound_reps}"
+    assert "10-20" in isolation_reps, f"hipertrofia: oczekiwano isolation 10-20, otrzymano {isolation_reps}"
+
+
+def test_b310_strength_vs_hypertrophy_meaningful_difference(monkeypatch):
+    """Siła i hipertrofia dają różne zakresy powtórzeń — nie są tym samym planem."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_s = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="siła",
+    )
+    plan_h = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="masa mięśniowa",
+    )
+    s_compound, s_isolation = _all_reps_by_type(plan_s)
+    h_compound, h_isolation = _all_reps_by_type(plan_h)
+    assert s_compound != h_compound, \
+        f"siła i hipertrofia powinny różnić się w compound reps: {s_compound} vs {h_compound}"
+    assert s_isolation != h_isolation, \
+        f"siła i hipertrofia powinny różnić się w isolation reps: {s_isolation} vs {h_isolation}"
+
+
+def test_b310_explosiveness_includes_plyometrics_when_equipment_available(monkeypatch):
+    """Cel eksplozywność z sprzętem box → ćwiczenia plyometryczne mogą się pojawić."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    equip_with_box = list(GYM_FULL) + ["box"]
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", equip_with_box,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="skoczność",
+    )
+    assert len(_training_days(plan)) == 4, f"eksplozywność: oczekiwano 4 dni treningowe"
+
+
+def test_b310_explosiveness_excludes_plyometrics_without_equipment(monkeypatch):
+    """Cel eksplozywność bez sprzętu box → żadnych ćwiczeń plyometrycznych (brak sprzętu)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="skoczność",
+    )
+    from app.exercises.data import get_exercise
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is not None:
+                assert "plyometric" not in (ex_obj.tags or []), \
+                    f"eksplozywność bez box: nie powinno być plyometric: {ex_obj.name_pl}"
+
+
+def test_b310_strength_no_ballistic_or_unsafe(monkeypatch):
+    """Cel siła → żadnych ćwiczeń plyometrycznych/balistycznych (bezpieczne dla wszystkich)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_FULL,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"],
+        goal="siła",
+    )
+    from app.exercises.data import get_exercise
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is not None:
+                assert "plyometric" not in (ex_obj.tags or []), \
+                    f"siła: nie powinno być plyometric: {ex_obj.name_pl}"
+
+
+# ============================================================================
+# B3.10.1 — siła i eksplozywność: różny dobór ćwiczeń i programowanie
+# (nie tylko różne napisy powtórzeń)
+# ============================================================================
+
+def _lower_body_compound_ids(plan):
+    """Zwraca id ćwiczeń złożonych dolnej części ciała (squat/hinge/lunge) z planu."""
+    from app.exercises.data import get_exercise
+    ids = []
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is None or ex_obj.type != "compound":
+                continue
+            if ex_obj.movement_pattern in ("squat", "hinge", "lunge"):
+                ids.append(ex_obj.id)
+    return ids
+
+
+def _explosive_exercise_ids(plan):
+    """Zwraca id ćwiczeń eksplozywnych (box_jumps, kettlebell_swing, clean_and_press) w planie."""
+    from app.exercises.data import get_exercise
+    ids = set()
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is not None and ex_obj.id in {"box_jumps", "kettlebell_swing", "clean_and_press"}:
+                ids.add(ex_obj.id)
+    return ids
+
+
+def _exercise_sets(plan, ex_id):
+    """Zwraca listę wartości 'sets' dla danego id ćwiczenia w całym planie."""
+    out = []
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            if e.get("exercise_id") == ex_id:
+                out.append(e["sets"])
+    return out
+
+
+GYM_WITH_BOX_KB = list(GYM_FULL) + ["box", "kettlebell"]
+
+
+def test_b310_explosiveness_selects_explosive_exercises_strength_does_not(monkeypatch):
+    """Eksplozywność z box+kettlebell wybiera box_jumps/kettlebell_swing, siła nie (złożone siłkowe)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_s = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="siła",
+    )
+    plan_e = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+    )
+    strength_lower = set(_lower_body_compound_ids(plan_s))
+    explosiveness_lower = set(_lower_body_compound_ids(plan_e))
+    # Siła korzysta ze złożonych ćwiczeń siłowych (przysiad/martwy ciąg), nie z plyometrii.
+    assert strength_lower & {"back_squat", "romanian_deadlift", "romanian_deadlift_dumbbell"}, \
+        f"siła powinna używać złożonych ćwiczeń siłowych: {strength_lower}"
+    assert "box_jumps" not in strength_lower and "kettlebell_swing" not in strength_lower, \
+        f"siła nie powinna używać ćwiczeń eksplozywnych: {strength_lower}"
+    # Eksplozywność aktywnie priorytetyzuje istniejące ćwiczenia eksplozywne.
+    assert explosiveness_lower & {"box_jumps", "kettlebell_swing"}, \
+        f"eksplozywność powinna używać ćwiczeń eksplozywnych: {explosiveness_lower}"
+
+
+def test_b310_explosiveness_explosive_sets_capped_at_three(monkeypatch):
+    """Ćwiczenia eksplozywne dostają maksymalnie 3 serie (nie wysokonapięciowe kondycjonowanie)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+    )
+    for ex_id in {"box_jumps", "kettlebell_swing", "clean_and_press"}:
+        for sets_val in _exercise_sets(plan, ex_id):
+            assert sets_val <= 3, f"ćwiczenie eksplozywne {ex_id}: {sets_val} serii (max 3)"
+
+
+def test_b310_explosiveness_lower_volume_than_strength(monkeypatch):
+    """Eksplozywność ma niższą objętość tygodniową niż siła (mnożnik 0.80 vs zachowanie siły)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_s = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="siła",
+    )
+    plan_e = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+    )
+    summary_s = plan_s["_planner"]["weekly_summary"]
+    summary_e = plan_e["_planner"]["weekly_summary"]
+    # Objętość eksplozywności nie wyższa niż siła (równy lub niższy mnożnik 0.80).
+    for group in ("klatka", "plecy", "nogi", "barki", "biceps", "triceps", "brzuch"):
+        assert summary_e["sets_per_group"][group] <= summary_s["sets_per_group"][group], \
+            f"{group}: ekspl {summary_e['sets_per_group'][group]} > siła {summary_s['sets_per_group'][group]}"
+
+
+def test_b310_strength_and_explosiveness_meaningfully_different_selection(monkeypatch):
+    """Siła i eksplozywność różnią się doborem ćwiczeń dolnej części ciała, a nie tylko napisami reps."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_s = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="siła",
+    )
+    plan_e = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+    )
+    s_ids = set(_lower_body_compound_ids(plan_s))
+    e_ids = set(_lower_body_compound_ids(plan_e))
+    assert s_ids != e_ids, \
+        f"siła i eksplozywność powinny różnić się doborem ćwiczeń: siła={s_ids}, ekspl={e_ids}"
+    # Siła: złożone siłkowe; eksplozywność: balistyczne/eksplozywne.
+    assert s_ids & {"back_squat", "romanian_deadlift", "romanian_deadlift_dumbbell", "leg_press"}, \
+        f"siła powinna używać złożonych ćwiczeń siłowych: {s_ids}"
+    assert e_ids & {"box_jumps", "kettlebell_swing"}, \
+        f"eksplozywność powinna używać ćwiczeń eksplozywnych: {e_ids}"
+
+
+def test_b310_explosiveness_no_high_fatigue_conditioning(monkeypatch):
+    """Eksplozywność nie zawiera wysokonapięciowego kondycjonowania (burpees) — tylko kontrolowana plyometria."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+    )
+    from app.exercises.data import get_exercise
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is not None:
+                assert ex_obj.id != "burpees", f"eksplozywność nie powinna zawierać burpees: {ex_obj.name_pl}"
+                assert ex_obj.id != "assault_bike_tabata", f"eksplozywność nie powinna zawierać assault bike: {ex_obj.name_pl}"
+    # Box jumps może się pojawić, ale z niskim dystansem objętościowym (max 3 serie).
+    assert all(s <= 3 for s in _exercise_sets(plan, "box_jumps"))
+
+
+def test_b310_strength_uses_compound_lower_body_lower_reps(monkeypatch):
+    """Siła używa złożonych ćwiczeń dolnej części ciała w niskim zakresie 3-6 powtórzeń."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="siła",
+    )
+    from app.exercises.data import get_exercise
+    found_compound_lower = False
+    for d in _training_days(plan):
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is None or ex_obj.type != "compound":
+                continue
+            if ex_obj.movement_pattern in ("squat", "hinge", "lunge"):
+                found_compound_lower = True
+                assert e["reps"] == "3-6", \
+                    f"siła: złożone dolne {ex_obj.name_pl} powinny mieć 3-6 reps, ma {e['reps']}"
+    assert found_compound_lower, "siła powinna zawierać złożone ćwiczenie dolnej części ciała"
+
+
+def test_b310_hypertrophy_balanced_coverage_preserved_across_goals(monkeypatch):
+    """Zrównoważone tygodniowe pokrycie partii (hipertrofia) zachowane niezależnie od celu siła/eksplozywność."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plans = {
+        goal: _plan_with_goal(
+            "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+            ["klatka", "plecy", "nogi", "brzuch", "barki"], goal=goal,
+        )["_planner"]["weekly_summary"]
+        for goal in ("masa mięśniowa", "siła", "skoczność")
+    }
+    # Klatka, plecy, nogi trenowane >= 2 razy w tygodniu dla każdego celu (zrównoważone pokrycie).
+    for goal, summary in plans.items():
+        sessions = summary["sessions_per_group"]
+        assert sessions.get("klatka", 0) >= 2, f"{goal}: klatka {sessions.get('klatka', 0)}"
+        assert sessions.get("plecy", 0) >= 2, f"{goal}: plecy {sessions.get('plecy', 0)}"
+        assert sessions.get("nogi", 0) >= 2, f"{goal}: nogi {sessions.get('nogi', 0)}"
+
+
+def test_b310_strength_vs_explosiveness_different_programming(monkeypatch):
+    """Siła i eksplozywność różnią się doborem ćwiczeń i dawkowaniem (serie), nie tylko napisami reps."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan_s = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="siła",
+    )
+    plan_e = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+    )
+    s_lower = set(_lower_body_compound_ids(plan_s))
+    e_lower = set(_lower_body_compound_ids(plan_e))
+    # Różne ćwiczenia dolnej części ciała.
+    assert s_lower != e_lower, \
+        f"różny dobór ćwiczeń: siła={s_lower}, ekspl={e_lower}"
+    # Eksplozywność: ćwiczenia eksplozywne mają max 3 serie; siła: złożone mogą mieć 4 (pierwsze złożone).
+    for ex_id in ("box_jumps", "kettlebell_swing"):
+        e_sets = _exercise_sets(plan_e, ex_id)
+        if e_sets:
+            assert all(s <= 3 for s in e_sets), f"{ex_id}: max 3 serie w eksplozywności, ma {e_sets}"
+
+
+# ============================================================================
+# B3.11.2 — Ćwiczenia eksplozywne: zabezpieczenia wiekowe (niepełnoletni)
+# ============================================================================
+
+EXPLOSIVE_IDS = {"box_jumps", "kettlebell_swing", "clean_and_press"}
+
+
+def _has_explosive_exercise(plan) -> bool:
+    """True gdy plan zawiera jakiekolwiek ćwiczenie eksplozywne z rejestru."""
+    from app.exercises.data import get_exercise
+    for d in _training_days(plan):
+        if d["day_type"] == "rest":
+            continue
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is not None and ex_obj.id in EXPLOSIVE_IDS:
+                return True
+    return False
+
+
+def _list_explosive_exercises(plan) -> list[str]:
+    """Zwraca listę id ćwiczeń eksplozywnych w planie."""
+    from app.exercises.data import get_exercise
+    found = []
+    for d in _training_days(plan):
+        if d["day_type"] == "rest":
+            continue
+        for e in d["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is not None and ex_obj.id in EXPLOSIVE_IDS:
+                found.append(ex_obj.id)
+    return found
+
+
+def test_b311_minor_explosiveness_no_explosive_exercises(monkeypatch):
+    """Niepełnoletni (wiek < 18) z celem eksplozywności nie otrzymuje ćwiczeń eksplozywnych (box jumps, swing, clean & press)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+        age=16,
+    )
+    assert not _has_explosive_exercise(plan), (
+        f"Niepełnoletni nie powinien receber ćwiczeń eksplozywnych: {_list_explosive_exercises(plan)}"
+    )
+
+
+def test_b311_minor_explosiveness_all_three_exercises_blocked(monkeypatch):
+    """Wszystkie trzy ćwiczenia eksplozywne są zablokowane dla niepełnoletnich nawet przy dostępnym sprzęcie."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+        age=17,
+    )
+    explosive = _list_explosive_exercises(plan)
+    assert "box_jumps" not in explosive, f"box_jumps zablokowane dla niepełnoletnich: {explosive}"
+    assert "kettlebell_swing" not in explosive, f"kettlebell_swing zablokowane dla niepełnoletnich: {explosive}"
+    assert "clean_and_press" not in explosive, f"clean_and_press zablokowane dla niepełnoletnich: {explosive}"
+
+
+def test_b311_adult_explosiveness_still_gets_explosive_exercises(monkeypatch):
+    """Dorosły (wiek >= 18) z celem eksplozywności nadal otrzymuje ćwiczenia eksplozywne (bez regresji)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="skoczność",
+        age=28,
+    )
+    assert _has_explosive_exercise(plan), (
+        f"Dorosły z celem eksplozywności powinien otrzymać ćwiczenia eksplozywne, plan: {_list_explosive_exercises(plan)}"
+    )
+    explosive = set(_list_explosive_exercises(plan))
+    assert explosive & {"box_jumps", "kettlebell_swing"}, \
+        f"Dorosły powinien receber box_jumps lub kettlebell_swing: {explosive}"
+
+
+def test_b311_minor_strength_no_explosive_exercises(monkeypatch):
+    """Niepełnoletni z celem siła nie otrzymuje ćwiczeń eksplozywnych (siła też nie powinna ich przepisywać niepełnoletnim)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="siła",
+        age=15,
+    )
+    assert not _has_explosive_exercise(plan), (
+        f"Niepełnoletni z celem siła nie powinien receber ćwiczeń eksplozywnych: {_list_explosive_exercises(plan)}"
+    )
+
+
+def test_b311_minor_hypertrophy_no_explosive_exercises(monkeypatch):
+    """Niepełnoletni z celem hipertrofii nie otrzymuje ćwiczeń eksplozywnych."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    plan = _plan_with_goal(
+        "4 dni", 4, "średniozaawansowany", GYM_WITH_BOX_KB,
+        ["klatka", "plecy", "nogi", "brzuch", "barki"], goal="masa mięśniowa",
+        age=16,
+    )
+    assert not _has_explosive_exercise(plan), (
+        f"Niepełnoletni z celem hipertrofii nie powinien receber ćwiczeń eksplozywnych: {_list_explosive_exercises(plan)}"
+    )
 

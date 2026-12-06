@@ -164,6 +164,10 @@ def build_decision(
                 decision = "train_as_planned"
                 reason_codes.append("NO_MATERIAL_CHANGE")
 
+    if nutrition.get("energy_deficit_risk"):
+        reason_codes.append("NUTRITION_LARGE_DEFICIT")
+    if nutrition.get("low_protein_risk"):
+        reason_codes.append("NUTRITION_LOW_PROTEIN")
     if nutrition.get("status") == "insufficient_data":
         reason_codes.append("NUTRITION_DATA_INSUFFICIENT")
     elif nutrition.get("adaptation_allowed") is False:

@@ -2,52 +2,52 @@
 
 Generowane realnym kodem z `PLAN_GENERATOR=v2` (`app.plan.deterministic.build_deterministic_plan` -> `build_split_plan`).
 Serie są liczbami całkowitymi (pierwsze ćwiczenie złożone sesji dostaje górną wartość zakresu, pozostałe dolną).
-estimated_minutes = suma serii x 2,5 min + 5 min.
+estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego samego ćwiczenia × 1,0 min) + rozgrzewka 5 min + przejścia między ćwiczeniami (n−1) × 0,75 min + dodatkowy czas na ćwiczenia jednostronne (obie strony).
 
-## persona 1 (3 dni, siłownia)
+## persona 1 (3 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `full_body_3` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 3/3 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa barki boczne: 3 serii, cel 6-8 (brakuje 3). Grupa czworogłowe: 6 serii, cel 7-10 (brakuje 1).
+- Diagnostyka: Objętość poniżej celu: Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 16 serii (główne 13 + pomocnicze 3), twardy sufit 13 (przekroczenie o 4). Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa dwugłowe: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 8, w suficie 10. Grupa glutes: 7 serii (główne 3 + pomocnicze 4), powyżej przydziału 6, w suficie 10.
 
-- Balans pchanie/ciągnięcie: Pchanie = 14 serii, Ciągnięcie = 12 serii (stosunek ciągnięcie/pchanie = 0.86)
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | full_body_a | Przysiad goblet z hantlem | 3 | 8-12 | squat | - |
-| Poniedziałek | full_body_a | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Poniedziałek | full_body_a | Wyciskanie sztangi leżąc | 4 | 6-8 | horizontal_push | - |
-| Poniedziałek | full_body_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 10-12 | horizontal_pull | - |
-| Poniedziałek | full_body_a | Unoszenie hantli bokiem | 3 | 12-15 | isolation | - |
-| Poniedziałek | full_body_a | Crunch na maszynie z linką | 3 | 15-20 | core | - |
-| | | **Szacowany czas sesji: 46 min** | | | | |
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 14 serii, Ciągnięcie = 13 serii (stosunek ciągnięcie/pchanie = 0.93)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Środa | full_body_b | Hip thrust z hantlem | 3 | 10-15 | hinge | - |
-| Środa | full_body_b | Wyciskanie hantli nad głowę siedząc | 3 | 8-10 | vertical_push | - |
-| Środa | full_body_b | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 10-12 | vertical_pull | - |
-| Środa | full_body_b | Rozpiętki na bramie (kabel dolny) | 3 | 12-15 | isolation | - |
-| Środa | full_body_b | Uginania na wyciągu | 3 | 12-15 | isolation | - |
-| Środa | full_body_b | Uginanie nóg leżąc | 3 | 10-12 | isolation | - |
-| | | **Szacowany czas sesji: 44 min** | | | | |
+| Poniedziałek | full_body_a | Przysiad goblet z hantlem | 3 | 6-12 | squat | - |
+| Poniedziałek | full_body_a | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Poniedziałek | full_body_a | Wyciskanie sztangi leżąc | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | full_body_a | Wiosłowanie na maszynie siedząc (cable row) | 4 | 6-12 | horizontal_pull | - |
+| Poniedziałek | full_body_a | Unoszenie hantli bokiem | 3 | 10-20 | isolation | - |
+| Poniedziałek | full_body_a | Crunch na maszynie z linką | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 55 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Piątek | full_body_a | Leg press | 3 | 10-12 | squat | - |
-| Piątek | full_body_a | Wznosy tułowia na ławce rzymskiej | 3 | 10-15 | hinge | - |
-| Piątek | full_body_a | Wyciskanie hantli na skosie dodatnim | 4 | 8-10 | horizontal_push | - |
-| Piątek | full_body_a | Wiosłowanie hantlami na ławce skosnej | 3 | 10-12 | horizontal_pull | - |
-| Piątek | full_body_a | Pallof press na wyciągu | 3 | 10-12 | core | - |
-| Piątek | full_body_a | Wspięcia na palce stojąc | 2 | 15-20 | isolation | - |
-| | | **Szacowany czas sesji: 44 min** | | | | |
+| Środa | full_body_b | Hip thrust z hantlem | 3 | 6-12 | hinge | - |
+| Środa | full_body_b | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
+| Środa | full_body_b | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 6-12 | vertical_pull | - |
+| Środa | full_body_b | Rozpiętki na bramie (kabel dolny) | 3 | 10-20 | isolation | - |
+| Środa | full_body_b | Uginania na wyciągu | 3 | 10-20 | isolation | - |
+| Środa | full_body_b | Uginanie nóg leżąc | 3 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 50 min** | | | | |
 
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Piątek | full_body_a | Leg press | 3 | 6-12 | squat | - |
+| Piątek | full_body_a | Wznosy tułowia na ławce rzymskiej | 3 | 6-12 | hinge | - |
+| Piątek | full_body_a | Wyciskanie hantli na skosie dodatnim | 4 | 6-12 | horizontal_push | - |
+| Piątek | full_body_a | Wiosłowanie hantlami na ławce skosnej | 3 | 6-12 | horizontal_pull | - |
+| Piątek | full_body_a | Pallof press na wyciągu | 3 | 10-20 | core | - |
+| Piątek | full_body_a | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 50 min** | | | | |
+
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Przysiad goblet z hantlem | 3 | squat | nogi | żadne |
 | Poniedziałek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
 | Poniedziałek | Wyciskanie sztangi leżąc | 4 | horizontal_push | klatka | PCHANIE |
-| Poniedziałek | Wiosłowanie na maszynie siedząc (cable row) | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
+| Poniedziałek | Wiosłowanie na maszynie siedząc (cable row) | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Unoszenie hantli bokiem | 3 | isolation | barki | żadne |
 | Poniedziałek | Crunch na maszynie z linką | 3 | core | brzuch | żadne |
 | Środa | Hip thrust z hantlem | 3 | hinge | nogi | żadne |
@@ -62,7 +62,7 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Piątek | Wiosłowanie hantlami na ławce skosnej | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Piątek | Pallof press na wyciągu | 3 | core | brzuch | żadne |
 | Piątek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
-| **SUMA** | | | | | **Pchanie: 14, Ciągnięcie: 15 (ratio: 1.07)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 14, Ciągnięcie: 16 (ratio: 1.14)** |
 
 ### weekly_summary
 
@@ -70,18 +70,18 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 3 | 11 |
-| plecy | 3 | 12 |
-| barki | 2 | 6 |
-| biceps | 1 | 3 |
-| triceps | 0 | 0 |
-| nogi | 3 | 17 |
-| brzuch | 2 | 6 |
+| plecy | 3 | 16 |
+| barki | 3 | 11 |
+| biceps | 2 | 4 |
+| triceps | 1 | 1 |
+| nogi | 3 | 23 |
+| brzuch | 2 | 7 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
 |--------------------|--------------------------|---------------------|
 | klatka (chest) | 11 | 7-10 |
-| plecy (back) | 12 | 8-11 |
+| plecy (back) | 13 | 8-11 |
 | barki boczne (side_delts) | 3 | 6-8 |
 | biceps (biceps) | 3 | 4-7 |
 | triceps (triceps) | 0 | 4-7 |
@@ -89,68 +89,68 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | dwugłowe (hamstrings) | 6 | 6-8 |
 | łydki (calves) | 2 | 4-7 |
 
-## persona 2 (2 dni, siłownia)
+## persona 2 (2 dni, hantle, ławka)
 - Split: `full_body_2` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: hantle, ławka
 - Dni treningowe: 2/2 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa plecy: 6 serii, cel 8-11 (brakuje 2). Grupa barki boczne: 3 serii, cel 6-8 (brakuje 3). Grupa czworogłowe: 3 serii, cel 7-10 (brakuje 4). Grupa dwugłowe: 3 serii, cel 6-8 (brakuje 3).
+- Diagnostyka: Objętość poniżej celu: Grupa klatka: 8 serii (główne 8 + pomocnicze 0), przydzielono 10 (brakuje 2). Grupa plecy: 9 serii (główne 7 + pomocnicze 2), przydzielono 11 (brakuje 2). Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 4 serii (główne 3 + pomocnicze 1), przydzielono 6 (brakuje 2). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa brzuch: 3 serii (główne 3 + pomocnicze 0), przydzielono 5 (brakuje 2). Grupa czworogłowe: 3 serii (główne 3 + pomocnicze 0), przydzielono 9 (brakuje 6). Grupa dwugłowe: 4 serii (główne 3 + pomocnicze 1), przydzielono 8 (brakuje 4). Grupa glutes: 5 serii (główne 3 + pomocnicze 2), przydzielono 6 (brakuje 1).
 
-- Balans pchanie/ciągnięcie: Pchanie = 10 serii, Ciągnięcie = 9 serii (stosunek ciągnięcie/pchanie = 0.90)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 11 serii, Ciągnięcie = 10 serii (stosunek ciągnięcie/pchanie = 0.91)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | full_body_a | Przysiad goblet z hantlem | 3 | 8-12 | squat | - |
-| Poniedziałek | full_body_a | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Poniedziałek | full_body_a | Wyciskanie hantli na skosie dodatnim | 4 | 8-10 | horizontal_push | - |
-| Poniedziałek | full_body_a | Wiosłowanie hantlami na ławce skosnej | 3 | 10-12 | horizontal_pull | - |
-| Poniedziałek | full_body_a | Unoszenie hantli bokiem | 3 | 12-15 | isolation | - |
+| Poniedziałek | full_body_a | Przysiad goblet z hantlem | 3 | 6-12 | squat | - |
+| Poniedziałek | full_body_a | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Poniedziałek | full_body_a | Wyciskanie hantli na skosie dodatnim | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | full_body_a | Wiosłowanie hantlami na ławce skosnej | 4 | 6-12 | horizontal_pull | - |
+| Poniedziałek | full_body_a | Unoszenie hantli bokiem | 3 | 10-20 | isolation | - |
 | Poniedziałek | full_body_a | Plank przedni | 3 | 45-60 s | core | - |
-| | | **Szacowany czas sesji: 46 min** | | | | |
+| | | **Szacowany czas sesji: 55 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Czwartek | full_body_b | Hip thrust z hantlem | 3 | 10-15 | hinge | - |
-| Czwartek | full_body_b | Wyciskanie hantli nad głowę siedząc | 3 | 8-10 | vertical_push | - |
-| Czwartek | full_body_b | Wiosłowanie hantlem jednostronnie | 3 | 8-12/strona | horizontal_pull | - |
-| Czwartek | full_body_b | Rozpiętki hantlami na podłodze | 3 | 10-15 | isolation | - |
-| Czwartek | full_body_b | Uginania młotkowe | 3 | 10-12 | isolation | - |
-| Czwartek | full_body_b | Wspięcia na palce stojąc | 2 | 15-20 | isolation | - |
-| | | **Szacowany czas sesji: 42 min** | | | | |
+| Czwartek | full_body_b | Hip thrust z hantlem | 3 | 6-12 | hinge | - |
+| Czwartek | full_body_b | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
+| Czwartek | full_body_b | Wiosłowanie hantlem jednostronnie | 3 | 6-12 | horizontal_pull | - |
+| Czwartek | full_body_b | Rozpiętki hantlami na podłodze | 4 | 10-20 | isolation | - |
+| Czwartek | full_body_b | Uginania młotkowe | 3 | 10-20 | isolation | - |
+| Czwartek | full_body_b | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 51 min** | | | | |
 
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Przysiad goblet z hantlem | 3 | squat | nogi | żadne |
 | Poniedziałek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
 | Poniedziałek | Wyciskanie hantli na skosie dodatnim | 4 | horizontal_push | klatka | PCHANIE |
-| Poniedziałek | Wiosłowanie hantlami na ławce skosnej | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
+| Poniedziałek | Wiosłowanie hantlami na ławce skosnej | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Unoszenie hantli bokiem | 3 | isolation | barki | żadne |
 | Poniedziałek | Plank przedni | 3 | core | brzuch | żadne |
 | Czwartek | Hip thrust z hantlem | 3 | hinge | nogi | żadne |
 | Czwartek | Wyciskanie hantli nad głowę siedząc | 3 | vertical_push | barki | PCHANIE |
 | Czwartek | Wiosłowanie hantlem jednostronnie | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
-| Czwartek | Rozpiętki hantlami na podłodze | 3 | isolation | klatka | PCHANIE |
+| Czwartek | Rozpiętki hantlami na podłodze | 4 | isolation | klatka | PCHANIE |
 | Czwartek | Uginania młotkowe | 3 | isolation | biceps | CIĄGNIĘCIE |
 | Czwartek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
-| **SUMA** | | | | | **Pchanie: 10, Ciągnięcie: 9 (ratio: 0.90)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 11, Ciągnięcie: 10 (ratio: 0.91)** |
 
 ### weekly_summary
 
 #### Serie i sesje na grupę mięśniową
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
-| klatka | 2 | 7 |
-| plecy | 2 | 6 |
-| barki | 2 | 6 |
-| biceps | 1 | 3 |
+| klatka | 2 | 8 |
+| plecy | 2 | 9 |
+| barki | 2 | 10 |
+| biceps | 2 | 4 |
 | triceps | 0 | 0 |
-| nogi | 2 | 11 |
+| nogi | 2 | 14 |
 | brzuch | 1 | 3 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
 |--------------------|--------------------------|---------------------|
-| klatka (chest) | 7 | 7-10 |
-| plecy (back) | 6 | 8-11 |
+| klatka (chest) | 8 | 7-10 |
+| plecy (back) | 7 | 8-11 |
 | barki boczne (side_delts) | 3 | 6-8 |
 | biceps (biceps) | 3 | 4-7 |
 | triceps (triceps) | 0 | 4-7 |
@@ -158,57 +158,57 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | dwugłowe (hamstrings) | 3 | 6-8 |
 | łydki (calves) | 2 | 4-7 |
 
-## persona 3 (4 dni, siłownia)
+## persona 3 (4 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `upper_lower_4` | Cel: masa mięśniowa | Poziom: średniozaawansowany | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 4/4 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa plecy: 10 serii, cel 12-16 (brakuje 2).
+- Diagnostyka: Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa barki boczne: 9 serii (główne 8 + pomocnicze 1), przydzielono 10 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 9 (brakuje 3). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 8 (brakuje 2). Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), przydzielono 13 (brakuje 1). Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 16, w suficie 20. Grupa triceps: 9 serii (główne 6 + pomocnicze 3), powyżej przydziału 6, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 7, w suficie 10. Grupa glutes: 9 serii (główne 3 + pomocnicze 6), powyżej przydziału 8, w suficie 15.
 
-- Balans pchanie/ciągnięcie: Pchanie = 20 serii, Ciągnięcie = 22 serii (stosunek ciągnięcie/pchanie = 1.10)
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | upper_a | Wyciskanie sztangi leżąc | 4 | 6-8 | horizontal_push | - |
-| Poniedziałek | upper_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 10-12 | horizontal_pull | - |
-| Poniedziałek | upper_a | Wyciskanie hantli nad głowę siedząc | 3 | 8-10 | vertical_push | - |
-| Poniedziałek | upper_a | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 10-12 | vertical_pull | - |
-| Poniedziałek | upper_a | Unoszenie hantli bokiem | 4 | 12-15 | isolation | - |
-| Poniedziałek | upper_a | Face pull na wyciągu (z liną) | 3 | 15-20 | isolation | - |
-| Poniedziałek | upper_a | Uginania na wyciągu | 3 | 12-15 | isolation | - |
-| Poniedziałek | upper_a | Prostowanie ramion na wyciągu | 3 | 12-15 | isolation | - |
-| | | **Szacowany czas sesji: 61 min** | | | | |
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 21 serii, Ciągnięcie = 22 serii (stosunek ciągnięcie/pchanie = 1.05)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Wtorek | lower_a | Przysiad ze sztangą | 4 | 6-8 | squat | - |
-| Wtorek | lower_a | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Wtorek | lower_a | Wykroki bułgarskie (na ławce) | 3 | 8/strona | lunge | - |
-| Wtorek | lower_a | Uginanie nóg leżąc | 3 | 10-12 | isolation | - |
-| Wtorek | lower_a | Wspięcia na palce stojąc | 3 | 15-20 | isolation | - |
-| Wtorek | lower_a | Crunch na maszynie z linką | 3 | 15-20 | core | - |
-| | | **Szacowany czas sesji: 47 min** | | | | |
+| Poniedziałek | upper_a | Wyciskanie sztangi leżąc | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | upper_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 6-12 | horizontal_pull | - |
+| Poniedziałek | upper_a | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
+| Poniedziałek | upper_a | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 6-12 | vertical_pull | - |
+| Poniedziałek | upper_a | Unoszenie hantli bokiem | 4 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Face pull na wyciągu (z liną) | 3 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Uginania na wyciągu | 3 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Prostowanie ramion na wyciągu | 3 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 70 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Czwartek | upper_b | Wyciskanie sztangi na ławce skosnej | 4 | 6-8 | horizontal_push | - |
-| Czwartek | upper_b | Wiosłowanie sztangą w opadzie tułowia | 4 | 6-8 | horizontal_pull | - |
-| Czwartek | upper_b | Rozpiętki na bramie (kabel dolny) | 3 | 12-15 | isolation | - |
-| Czwartek | upper_b | Unoszenie hantli bokiem | 4 | 12-15 | isolation | - |
-| Czwartek | upper_b | Odwrotne rozpiętki na maszynie (rear delt fly) | 3 | 12-15 | isolation | - |
-| Czwartek | upper_b | Uginania młotkowe | 3 | 10-12 | isolation | - |
-| Czwartek | upper_b | French press ze sztangą stojąc | 3 | 10-12 | isolation | - |
-| | | **Szacowany czas sesji: 57 min** | | | | |
+| Wtorek | lower_a | Przysiad ze sztangą | 4 | 6-12 | squat | - |
+| Wtorek | lower_a | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Wtorek | lower_a | Wykroki bułgarskie (na ławce) | 3 | 6-12 | lunge | - |
+| Wtorek | lower_a | Uginanie nóg leżąc | 3 | 10-20 | isolation | - |
+| Wtorek | lower_a | Wspięcia na palce stojąc | 3 | 10-20 | isolation | - |
+| Wtorek | lower_a | Crunch na maszynie z linką | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 53 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Piątek | lower_b | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Piątek | lower_b | Leg press | 4 | 10-12 | squat | - |
-| Piątek | lower_b | Wejścia na ławkę z hantlami | 3 | 10/strona | lunge | - |
-| Piątek | lower_b | Uginanie nóg leżąc | 3 | 10-12 | isolation | - |
-| Piątek | lower_b | Wspięcia na palce stojąc | 3 | 15-20 | isolation | - |
-| Piątek | lower_b | Pallof press na wyciągu | 3 | 10-12 | core | - |
-| | | **Szacowany czas sesji: 47 min** | | | | |
+| Czwartek | upper_b | Wyciskanie sztangi na ławce skosnej | 4 | 6-12 | horizontal_push | - |
+| Czwartek | upper_b | Wiosłowanie sztangą w opadzie tułowia | 4 | 6-12 | horizontal_pull | - |
+| Czwartek | upper_b | Rozpiętki na bramie (kabel dolny) | 4 | 10-20 | isolation | - |
+| Czwartek | upper_b | Unoszenie hantli bokiem | 4 | 10-20 | isolation | - |
+| Czwartek | upper_b | Odwrotne rozpiętki na maszynie (rear delt fly) | 3 | 10-20 | isolation | - |
+| Czwartek | upper_b | Uginania młotkowe | 3 | 10-20 | isolation | - |
+| Czwartek | upper_b | French press ze sztangą stojąc | 3 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 68 min** | | | | |
 
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Piątek | lower_b | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Piątek | lower_b | Leg press | 4 | 6-12 | squat | - |
+| Piątek | lower_b | Wejścia na ławkę z hantlami | 3 | 6-12 | lunge | - |
+| Piątek | lower_b | Uginanie nóg leżąc | 2 | 10-20 | isolation | - |
+| Piątek | lower_b | Wspięcia na palce stojąc | 3 | 10-20 | isolation | - |
+| Piątek | lower_b | Pallof press na wyciągu | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 51 min** | | | | |
+
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Wyciskanie sztangi leżąc | 4 | horizontal_push | klatka | PCHANIE |
@@ -227,7 +227,7 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Wtorek | Crunch na maszynie z linką | 3 | core | brzuch | żadne |
 | Czwartek | Wyciskanie sztangi na ławce skosnej | 4 | horizontal_push | klatka | PCHANIE |
 | Czwartek | Wiosłowanie sztangą w opadzie tułowia | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
-| Czwartek | Rozpiętki na bramie (kabel dolny) | 3 | isolation | klatka | PCHANIE |
+| Czwartek | Rozpiętki na bramie (kabel dolny) | 4 | isolation | klatka | PCHANIE |
 | Czwartek | Unoszenie hantli bokiem | 4 | isolation | barki | żadne |
 | Czwartek | Odwrotne rozpiętki na maszynie (rear delt fly) | 3 | isolation | barki | CIĄGNIĘCIE |
 | Czwartek | Uginania młotkowe | 3 | isolation | biceps | CIĄGNIĘCIE |
@@ -235,171 +235,170 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Piątek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
 | Piątek | Leg press | 4 | squat | nogi | żadne |
 | Piątek | Wejścia na ławkę z hantlami | 3 | lunge | nogi | żadne |
-| Piątek | Uginanie nóg leżąc | 3 | isolation | nogi | żadne |
+| Piątek | Uginanie nóg leżąc | 2 | isolation | nogi | żadne |
 | Piątek | Wspięcia na palce stojąc | 3 | isolation | nogi | żadne |
 | Piątek | Pallof press na wyciągu | 3 | core | brzuch | żadne |
-| **SUMA** | | | | | **Pchanie: 20, Ciągnięcie: 22 (ratio: 1.10)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 21, Ciągnięcie: 22 (ratio: 1.05)** |
 
 ### weekly_summary
 
 #### Serie i sesje na grupę mięśniową
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
-| klatka | 2 | 11 |
-| plecy | 2 | 10 |
-| barki | 2 | 17 |
+| klatka | 2 | 12 |
+| plecy | 4 | 18 |
+| barki | 2 | 21 |
 | biceps | 2 | 6 |
-| triceps | 2 | 6 |
-| nogi | 2 | 32 |
-| brzuch | 2 | 6 |
+| triceps | 2 | 9 |
+| nogi | 2 | 38 |
+| brzuch | 2 | 7 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
 |--------------------|--------------------------|---------------------|
-| klatka (chest) | 11 | 10-14 |
+| klatka (chest) | 12 | 10-14 |
 | plecy (back) | 10 | 12-16 |
 | barki boczne (side_delts) | 8 | 8-12 |
 | biceps (biceps) | 6 | 6-10 |
 | triceps (triceps) | 6 | 6-10 |
 | czworogłowe (quads) | 11 | 10-14 |
-| dwugłowe (hamstrings) | 12 | 8-12 |
+| dwugłowe (hamstrings) | 11 | 8-12 |
 | łydki (calves) | 6 | 6-10 |
 
-## persona 7 pure bodyweight (3 dni, siłownia)
+## persona 7 pure bodyweight (3 dni, masa własna)
 - Split: `full_body_3` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: masa własna
 - Dni treningowe: 3/3 | Niewypełnione: 0
 - Diagnostyka: Brak ćwiczeń ciągnących bez drążka, stołu lub gum. Dodaj sprzęt w profilu, aby plan zawierał wiosłowanie i podciąganie. Uwaga: niektóre grupy poniżej celu objętości.
 
-- Balans pchanie/ciągnięcie: Pchanie = 10 serii, Ciągnięcie = 6 serii (stosunek ciągnięcie/pchanie = 0.60)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 10 serii, Ciągnięcie = 4 serii (stosunek ciągnięcie/pchanie = 0.40)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | full_body_a | Przysiad z masą własną | 3 | 10-15 | squat | - |
-| Poniedziałek | full_body_a | Mostek biodrowy | 3 | 12-15 | hinge | - |
-| Poniedziałek | full_body_a | Pompki klasyczne | 4 | 8-15 | horizontal_push | - |
-| Poniedziałek | full_body_a | Superman | 3 | 10-15 | isolation | - |
-| Poniedziałek | full_body_a | Prone Y-T-W raises | 3 | 10-15 | isolation | - |
+| Poniedziałek | full_body_a | Przysiad z masą własną | 3 | 6-12 | squat | - |
+| Poniedziałek | full_body_a | Mostek biodrowy | 3 | 6-12 | hinge | - |
+| Poniedziałek | full_body_a | Pompki klasyczne | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | full_body_a | Superman | 4 | 10-20 | isolation | - |
+| Poniedziałek | full_body_a | Prone Y-T-W raises | 2 | 10-20 | isolation | - |
 | Poniedziałek | full_body_a | Plank przedni | 3 | 45-60 s | core | - |
-| | | **Szacowany czas sesji: 46 min** | | | | |
+| | | **Szacowany czas sesji: 52 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Środa | full_body_b | Dobry poranek bez obciążenia | 3 | 10-15 | hinge | - |
-| Środa | full_body_b | Pompki diamentowe na kolanach | 3 | 8-12 | horizontal_push | - |
-| Środa | full_body_b | Cobra w leżeniu przodem | 3 | 10-15 | isolation | - |
-| Środa | full_body_b | Wspięcia na palce stojąc | 2 | 15-20 | isolation | - |
-| | | **Szacowany czas sesji: 28 min** | | | | |
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Piątek | full_body_a | Pompki wąskie | 3 | 8-12 | horizontal_push | - |
-| Piątek | full_body_a | Wall sit | 3 | 30-45 s | squat | - |
-| Piątek | full_body_a | Reverse snow angel | 3 | 10-15 | isolation | - |
-| Piątek | full_body_a | Dead bug | 3 | 10/strona | core | - |
+| Środa | full_body_b | Dobry poranek bez obciążenia | 3 | 6-12 | hinge | - |
+| Środa | full_body_b | Pompki diamentowe na kolanach | 3 | 6-12 | horizontal_push | - |
+| Środa | full_body_b | Cobra w leżeniu przodem | 3 | 10-20 | isolation | - |
+| Środa | full_body_b | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
 | | | **Szacowany czas sesji: 32 min** | | | | |
 
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Piątek | full_body_a | Pompki wąskie | 3 | 6-12 | horizontal_push | - |
+| Piątek | full_body_a | Wall sit | 2 | 30-45 s | squat | - |
+| Piątek | full_body_a | Reverse snow angel | 2 | 10-20 | isolation | - |
+| Piątek | full_body_a | Dead bug | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 30 min** | | | | |
+
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Przysiad z masą własną | 3 | squat | nogi | żadne |
 | Poniedziałek | Mostek biodrowy | 3 | hinge | nogi | żadne |
 | Poniedziałek | Pompki klasyczne | 4 | horizontal_push | klatka | PCHANIE |
-| Poniedziałek | Superman | 3 | isolation | plecy | CIĄGNIĘCIE |
-| Poniedziałek | Prone Y-T-W raises | 3 | isolation | barki | CIĄGNIĘCIE |
+| Poniedziałek | Superman | 4 | isolation | plecy | CIĄGNIĘCIE |
+| Poniedziałek | Prone Y-T-W raises | 2 | isolation | barki | CIĄGNIĘCIE |
 | Poniedziałek | Plank przedni | 3 | core | brzuch | żadne |
 | Środa | Dobry poranek bez obciążenia | 3 | hinge | plecy | CIĄGNIĘCIE |
 | Środa | Pompki diamentowe na kolanach | 3 | horizontal_push | triceps | PCHANIE |
 | Środa | Cobra w leżeniu przodem | 3 | isolation | plecy | CIĄGNIĘCIE |
 | Środa | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
 | Piątek | Pompki wąskie | 3 | horizontal_push | triceps | PCHANIE |
-| Piątek | Wall sit | 3 | squat | nogi | żadne |
-| Piątek | Reverse snow angel | 3 | isolation | barki | CIĄGNIĘCIE |
+| Piątek | Wall sit | 2 | squat | nogi | żadne |
+| Piątek | Reverse snow angel | 2 | isolation | barki | CIĄGNIĘCIE |
 | Piątek | Dead bug | 3 | core | brzuch | żadne |
-| **SUMA** | | | | | **Pchanie: 10, Ciągnięcie: 15 (ratio: 1.50)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 10, Ciągnięcie: 14 (ratio: 1.40)** |
 
 ### weekly_summary
 
 #### Serie i sesje na grupę mięśniową
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
-| klatka | 1 | 4 |
-| plecy | 2 | 9 |
-| barki | 2 | 6 |
+| klatka | 3 | 6 |
+| plecy | 3 | 11 |
+| barki | 3 | 9 |
 | biceps | 0 | 0 |
-| triceps | 2 | 6 |
-| nogi | 3 | 11 |
+| triceps | 3 | 7 |
+| nogi | 3 | 16 |
 | brzuch | 2 | 6 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
 |--------------------|--------------------------|---------------------|
 | klatka (chest) | 4 | 7-10 |
-| plecy (back) | 9 | 8-11 |
+| plecy (back) | 10 | 8-11 |
 | barki boczne (side_delts) | 0 | 6-8 |
 | biceps (biceps) | 0 | 4-7 |
 | triceps (triceps) | 6 | 4-7 |
-| czworogłowe (quads) | 6 | 7-10 |
+| czworogłowe (quads) | 5 | 7-10 |
 | dwugłowe (hamstrings) | 0 | 6-8 |
 | łydki (calves) | 2 | 4-7 |
 
-## intermediate gym 5d (5 dni, siłownia)
+## intermediate gym 5d (5 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `upper_lower_push_pull_legs_5` | Cel: masa mięśniowa | Poziom: średniozaawansowany | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 5/5 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa plecy: 10 serii, cel 12-16 (brakuje 2).
+- Diagnostyka: Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 8 (brakuje 2). Grupa dwugłowe: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa glutes: 7 serii (główne 0 + pomocnicze 7), przydzielono 8 (brakuje 1). Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 16, w suficie 20. Grupa barki boczne: 10 serii (główne 8 + pomocnicze 2), powyżej przydziału 10, w suficie 15. Grupa front_delts: 10 serii (główne 7 + pomocnicze 3), powyżej przydziału 9, w suficie 15. Grupa triceps: 10 serii (główne 6 + pomocnicze 4), powyżej przydziału 6, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 7, w suficie 10. Grupa czworogłowe: 16 serii (główne 16 + pomocnicze 0), powyżej przydziału 13, w suficie 17.
 
-- Balans pchanie/ciągnięcie: Pchanie = 27 serii, Ciągnięcie = 25 serii (stosunek ciągnięcie/pchanie = 0.93)
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | upper_a | Wyciskanie sztangi leżąc | 4 | 6-8 | horizontal_push | - |
-| Poniedziałek | upper_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 10-12 | horizontal_pull | - |
-| Poniedziałek | upper_a | Wyciskanie hantli nad głowę siedząc | 3 | 8-10 | vertical_push | - |
-| Poniedziałek | upper_a | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 10-12 | vertical_pull | - |
-| Poniedziałek | upper_a | Unoszenie hantli bokiem | 4 | 12-15 | isolation | - |
-| Poniedziałek | upper_a | Face pull na wyciągu (z liną) | 3 | 15-20 | isolation | - |
-| Poniedziałek | upper_a | Uginania na wyciągu | 3 | 12-15 | isolation | - |
-| Poniedziałek | upper_a | Prostowanie ramion na wyciągu | 3 | 12-15 | isolation | - |
-| | | **Szacowany czas sesji: 61 min** | | | | |
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 25 serii, Ciągnięcie = 22 serii (stosunek ciągnięcie/pchanie = 0.88)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Wtorek | lower_a | Przysiad ze sztangą | 4 | 6-8 | squat | - |
-| Wtorek | lower_a | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Wtorek | lower_a | Wykroki bułgarskie (na ławce) | 3 | 8/strona | lunge | - |
-| Wtorek | lower_a | Uginanie nóg leżąc | 3 | 10-12 | isolation | - |
-| Wtorek | lower_a | Wspięcia na palce stojąc | 3 | 15-20 | isolation | - |
-| Wtorek | lower_a | Crunch na maszynie z linką | 3 | 15-20 | core | - |
-| | | **Szacowany czas sesji: 47 min** | | | | |
+| Poniedziałek | upper_a | Wyciskanie sztangi leżąc | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | upper_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 6-12 | horizontal_pull | - |
+| Poniedziałek | upper_a | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
+| Poniedziałek | upper_a | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 6-12 | vertical_pull | - |
+| Poniedziałek | upper_a | Unoszenie hantli bokiem | 4 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Face pull na wyciągu (z liną) | 3 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Uginania na wyciągu | 2 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Prostowanie ramion na wyciągu | 3 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 67 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Środa | push | Wyciskanie sztangi na ławce skosnej | 4 | 6-8 | horizontal_push | - |
-| Środa | push | Wyciskanie żołnierskie (military press) ze sztangą | 4 | 6-8 | vertical_push | - |
-| Środa | push | Rozpiętki na bramie (kabel dolny) | 3 | 12-15 | isolation | - |
-| Środa | push | Unoszenie hantli bokiem | 4 | 12-15 | isolation | - |
-| Środa | push | Francuskie wyciskanie hantli oburącz zza głowy | 3 | 10-12 | isolation | - |
-| Środa | push | Triceps kick-back hantlem | 3 | 12-15/strona | isolation | - |
+| Wtorek | lower_a | Przysiad ze sztangą | 4 | 6-12 | squat | - |
+| Wtorek | lower_a | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Wtorek | lower_a | Wykroki bułgarskie (na ławce) | 3 | 6-12 | lunge | - |
+| Wtorek | lower_a | Uginanie nóg leżąc | 3 | 10-20 | isolation | - |
+| Wtorek | lower_a | Wspięcia na palce stojąc | 3 | 10-20 | isolation | - |
+| Wtorek | lower_a | Crunch na maszynie z linką | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 53 min** | | | | |
+
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Środa | push | Wyciskanie sztangi na ławce skosnej | 4 | 6-12 | horizontal_push | - |
+| Środa | push | Wyciskanie żołnierskie (military press) ze sztangą | 4 | 6-12 | vertical_push | - |
+| Środa | push | Rozpiętki na bramie (kabel dolny) | 4 | 10-20 | isolation | - |
+| Środa | push | Unoszenie hantli bokiem | 4 | 10-20 | isolation | - |
+| Środa | push | Francuskie wyciskanie hantli oburącz zza głowy | 3 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 53 min** | | | | |
+
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Piątek | pull | Wiosłowanie sztangą w opadzie tułowia | 4 | 6-12 | horizontal_pull | - |
+| Piątek | pull | Face pull na wyciągu (z liną) | 3 | 10-20 | isolation | - |
+| Piątek | pull | Uginania ze sztangą stojąc | 2 | 10-20 | isolation | - |
+| Piątek | pull | Uginania młotkowe | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 32 min** | | | | |
+
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Sobota | legs | Leg press | 4 | 6-12 | squat | - |
+| Sobota | legs | Rumuński martwy ciąg ze sztangą | 3 | 6-12 | hinge | - |
+| Sobota | legs | Wykroki w marszu z hantlami | 3 | 6-12 | lunge | - |
+| Sobota | legs | Wyprosty nóg na maszynie | 2 | 10-20 | isolation | - |
+| Sobota | legs | Wspięcia na palce stojąc | 3 | 10-20 | isolation | - |
+| Sobota | legs | Pallof press na wyciągu | 3 | 10-20 | core | - |
 | | | **Szacowany czas sesji: 51 min** | | | | |
 
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Piątek | pull | Wiosłowanie sztangą w opadzie tułowia | 4 | 6-8 | horizontal_pull | - |
-| Piątek | pull | Face pull na wyciągu (z liną) | 3 | 15-20 | isolation | - |
-| Piątek | pull | Uginania ze sztangą stojąc | 3 | 8-10 | isolation | - |
-| Piątek | pull | Uginania młotkowe | 3 | 10-12 | isolation | - |
-| | | **Szacowany czas sesji: 33 min** | | | | |
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Sobota | legs | Leg press | 4 | 10-12 | squat | - |
-| Sobota | legs | Rumuński martwy ciąg ze sztangą | 3 | 8-10 | hinge | - |
-| Sobota | legs | Wykroki w marszu z hantlami | 3 | 10/strona | lunge | - |
-| Sobota | legs | Wyprosty nóg na maszynie | 3 | 12-15 | isolation | - |
-| Sobota | legs | Wspięcia na palce stojąc | 3 | 15-20 | isolation | - |
-| Sobota | legs | Pallof press na wyciągu | 3 | 10-12 | core | - |
-| | | **Szacowany czas sesji: 47 min** | | | | |
-
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Wyciskanie sztangi leżąc | 4 | horizontal_push | klatka | PCHANIE |
@@ -408,7 +407,7 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Poniedziałek | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | vertical_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Unoszenie hantli bokiem | 4 | isolation | barki | żadne |
 | Poniedziałek | Face pull na wyciągu (z liną) | 3 | isolation | barki | CIĄGNIĘCIE |
-| Poniedziałek | Uginania na wyciągu | 3 | isolation | biceps | CIĄGNIĘCIE |
+| Poniedziałek | Uginania na wyciągu | 2 | isolation | biceps | CIĄGNIĘCIE |
 | Poniedziałek | Prostowanie ramion na wyciągu | 3 | isolation | triceps | PCHANIE |
 | Wtorek | Przysiad ze sztangą | 4 | squat | nogi | żadne |
 | Wtorek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
@@ -418,112 +417,109 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Wtorek | Crunch na maszynie z linką | 3 | core | brzuch | żadne |
 | Środa | Wyciskanie sztangi na ławce skosnej | 4 | horizontal_push | klatka | PCHANIE |
 | Środa | Wyciskanie żołnierskie (military press) ze sztangą | 4 | vertical_push | barki | PCHANIE |
-| Środa | Rozpiętki na bramie (kabel dolny) | 3 | isolation | klatka | PCHANIE |
+| Środa | Rozpiętki na bramie (kabel dolny) | 4 | isolation | klatka | PCHANIE |
 | Środa | Unoszenie hantli bokiem | 4 | isolation | barki | żadne |
 | Środa | Francuskie wyciskanie hantli oburącz zza głowy | 3 | isolation | triceps | PCHANIE |
-| Środa | Triceps kick-back hantlem | 3 | isolation | triceps | PCHANIE |
 | Piątek | Wiosłowanie sztangą w opadzie tułowia | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Piątek | Face pull na wyciągu (z liną) | 3 | isolation | barki | CIĄGNIĘCIE |
-| Piątek | Uginania ze sztangą stojąc | 3 | isolation | biceps | CIĄGNIĘCIE |
-| Piątek | Uginania młotkowe | 3 | isolation | biceps | CIĄGNIĘCIE |
+| Piątek | Uginania ze sztangą stojąc | 2 | isolation | biceps | CIĄGNIĘCIE |
+| Piątek | Uginania młotkowe | 2 | isolation | biceps | CIĄGNIĘCIE |
 | Sobota | Leg press | 4 | squat | nogi | żadne |
 | Sobota | Rumuński martwy ciąg ze sztangą | 3 | hinge | nogi | żadne |
 | Sobota | Wykroki w marszu z hantlami | 3 | lunge | nogi | żadne |
-| Sobota | Wyprosty nóg na maszynie | 3 | isolation | nogi | żadne |
+| Sobota | Wyprosty nóg na maszynie | 2 | isolation | nogi | żadne |
 | Sobota | Wspięcia na palce stojąc | 3 | isolation | nogi | żadne |
 | Sobota | Pallof press na wyciągu | 3 | core | brzuch | żadne |
-| **SUMA** | | | | | **Pchanie: 27, Ciągnięcie: 25 (ratio: 0.93)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 25, Ciągnięcie: 22 (ratio: 0.88)** |
 
 ### weekly_summary
 
 #### Serie i sesje na grupę mięśniową
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
-| klatka | 2 | 11 |
-| plecy | 2 | 10 |
-| barki | 3 | 21 |
-| biceps | 2 | 9 |
-| triceps | 2 | 9 |
-| nogi | 2 | 32 |
-| brzuch | 2 | 6 |
+| klatka | 2 | 12 |
+| plecy | 4 | 18 |
+| barki | 3 | 26 |
+| biceps | 2 | 6 |
+| triceps | 2 | 10 |
+| nogi | 2 | 39 |
+| brzuch | 2 | 7 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
 |--------------------|--------------------------|---------------------|
-| klatka (chest) | 11 | 10-14 |
+| klatka (chest) | 12 | 10-14 |
 | plecy (back) | 10 | 12-16 |
 | barki boczne (side_delts) | 8 | 8-12 |
-| biceps (biceps) | 9 | 6-10 |
-| triceps (triceps) | 9 | 6-10 |
-| czworogłowe (quads) | 17 | 10-14 |
+| biceps (biceps) | 6 | 6-10 |
+| triceps (triceps) | 6 | 6-10 |
+| czworogłowe (quads) | 16 | 10-14 |
 | dwugłowe (hamstrings) | 9 | 8-12 |
 | łydki (calves) | 6 | 6-10 |
 
-## intermediate gym 6d (6 dni, siłownia)
+## intermediate gym 6d (6 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `push_pull_legs_x2_6` | Cel: masa mięśniowa | Poziom: średniozaawansowany | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 6/6 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa plecy: 10 serii, cel 12-16 (brakuje 2).
+- Diagnostyka: Objętość poniżej celu: Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 8 (brakuje 2). Grupa dwugłowe: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa glutes: 8 serii (główne 3 + pomocnicze 5), przydzielono 8 (brakuje 0). Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 16, w suficie 20. Grupa barki boczne: 10 serii (główne 8 + pomocnicze 2), powyżej przydziału 10, w suficie 15. Grupa front_delts: 10 serii (główne 7 + pomocnicze 3), powyżej przydziału 9, w suficie 15. Grupa biceps: 9 serii (główne 9 + pomocnicze 0), powyżej przydziału 6, w suficie 12. Grupa triceps: 10 serii (główne 6 + pomocnicze 4), powyżej przydziału 6, w suficie 12. Grupa brzuch: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 7, w suficie 10. Grupa czworogłowe: 14 serii (główne 13 + pomocnicze 1), powyżej przydziału 13, w suficie 17.
 
-- Balans pchanie/ciągnięcie: Pchanie = 33 serii, Ciągnięcie = 28 serii (stosunek ciągnięcie/pchanie = 0.85)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 27 serii, Ciągnięcie = 25 serii (stosunek ciągnięcie/pchanie = 0.93)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | push | Wyciskanie sztangi leżąc | 4 | 6-8 | horizontal_push | - |
-| Poniedziałek | push | Wyciskanie hantli nad głowę siedząc | 3 | 8-10 | vertical_push | - |
-| Poniedziałek | push | Rozpiętki na bramie (kabel dolny) | 3 | 12-15 | isolation | - |
-| Poniedziałek | push | Unoszenie hantli bokiem | 4 | 12-15 | isolation | - |
-| Poniedziałek | push | Prostowanie ramion na wyciągu | 3 | 12-15 | isolation | - |
-| Poniedziałek | push | Francuskie wyciskanie hantli oburącz zza głowy | 3 | 10-12 | isolation | - |
+| Poniedziałek | push | Wyciskanie sztangi leżąc | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | push | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
+| Poniedziałek | push | Rozpiętki na bramie (kabel dolny) | 3 | 10-20 | isolation | - |
+| Poniedziałek | push | Unoszenie hantli bokiem | 4 | 10-20 | isolation | - |
+| Poniedziałek | push | Prostowanie ramion na wyciągu | 3 | 10-20 | isolation | - |
 | | | **Szacowany czas sesji: 48 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Wtorek | pull | Wiosłowanie na maszynie siedząc (cable row) | 3 | 10-12 | horizontal_pull | - |
-| Wtorek | pull | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 10-12 | vertical_pull | - |
-| Wtorek | pull | Face pull na wyciągu (z liną) | 3 | 15-20 | isolation | - |
-| Wtorek | pull | Uginania na wyciągu | 3 | 12-15 | isolation | - |
-| Wtorek | pull | Uginania młotkowe | 3 | 10-12 | isolation | - |
-| | | **Szacowany czas sesji: 37 min** | | | | |
+| Wtorek | pull | Wiosłowanie na maszynie siedząc (cable row) | 3 | 6-12 | horizontal_pull | - |
+| Wtorek | pull | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 6-12 | vertical_pull | - |
+| Wtorek | pull | Face pull na wyciągu (z liną) | 3 | 10-20 | isolation | - |
+| Wtorek | pull | Uginania na wyciągu | 3 | 10-20 | isolation | - |
+| Wtorek | pull | Uginania młotkowe | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 39 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Środa | legs | Leg press | 4 | 10-12 | squat | - |
-| Środa | legs | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Środa | legs | Wykroki w marszu z hantlami | 3 | 10/strona | lunge | - |
-| Środa | legs | Uginanie nóg leżąc | 3 | 10-12 | isolation | - |
-| Środa | legs | Wspięcia na palce stojąc | 3 | 15-20 | isolation | - |
-| Środa | legs | Crunch na maszynie z linką | 3 | 15-20 | core | - |
-| | | **Szacowany czas sesji: 47 min** | | | | |
+| Środa | legs | Leg press | 4 | 6-12 | squat | - |
+| Środa | legs | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Środa | legs | Wykroki w marszu z hantlami | 3 | 6-12 | lunge | - |
+| Środa | legs | Uginanie nóg leżąc | 3 | 10-20 | isolation | - |
+| Środa | legs | Wspięcia na palce stojąc | 3 | 10-20 | isolation | - |
+| Środa | legs | Crunch na maszynie z linką | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 53 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Czwartek | push | Wyciskanie sztangi na ławce skosnej | 4 | 6-8 | horizontal_push | - |
-| Czwartek | push | Wyciskanie żołnierskie (military press) ze sztangą | 4 | 6-8 | vertical_push | - |
-| Czwartek | push | Rozpiętki na maszynie (pec deck) | 3 | 12-15 | isolation | - |
-| Czwartek | push | Unoszenie hantli bokiem | 4 | 12-15 | isolation | - |
-| Czwartek | push | Skull crushers (łamiące czaszkę) z hantlami | 3 | 10-12 | isolation | - |
-| Czwartek | push | Triceps kick-back hantlem | 3 | 12-15/strona | isolation | - |
+| Czwartek | push | Wyciskanie sztangi na ławce skosnej | 4 | 6-12 | horizontal_push | - |
+| Czwartek | push | Wyciskanie żołnierskie (military press) ze sztangą | 4 | 6-12 | vertical_push | - |
+| Czwartek | push | Rozpiętki na maszynie (pec deck) | 3 | 10-20 | isolation | - |
+| Czwartek | push | Unoszenie hantli bokiem | 4 | 10-20 | isolation | - |
+| Czwartek | push | Francuskie wyciskanie hantli oburącz zza głowy | 3 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 50 min** | | | | |
+
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Piątek | pull | Wiosłowanie sztangą w opadzie tułowia | 4 | 6-12 | horizontal_pull | - |
+| Piątek | pull | Face pull na wyciągu (z liną) | 3 | 10-20 | isolation | - |
+| Piątek | pull | Uginania ze sztangą stojąc | 2 | 10-20 | isolation | - |
+| Piątek | pull | Uginania hantlami naprzemiennie | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 33 min** | | | | |
+
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Sobota | legs | Front squat | 4 | 6-12 | squat | - |
+| Sobota | legs | Rumuński martwy ciąg ze sztangą | 3 | 6-12 | hinge | - |
+| Sobota | legs | Wejścia na ławkę z hantlami | 3 | 6-12 | lunge | - |
+| Sobota | legs | Wyprosty nóg na maszynie | 2 | 10-20 | isolation | - |
+| Sobota | legs | Wspięcia na palce stojąc | 3 | 10-20 | isolation | - |
+| Sobota | legs | Pallof press na wyciągu | 3 | 10-20 | core | - |
 | | | **Szacowany czas sesji: 51 min** | | | | |
 
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Piątek | pull | Wiosłowanie sztangą w opadzie tułowia | 4 | 6-8 | horizontal_pull | - |
-| Piątek | pull | Face pull na wyciągu (z liną) | 3 | 15-20 | isolation | - |
-| Piątek | pull | Uginania ze sztangą stojąc | 3 | 8-10 | isolation | - |
-| Piątek | pull | Uginania hantlami naprzemiennie | 3 | 10/strona | isolation | - |
-| | | **Szacowany czas sesji: 34 min** | | | | |
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Sobota | legs | Front squat | 4 | 6-8 | squat | - |
-| Sobota | legs | Rumuński martwy ciąg ze sztangą | 3 | 8-10 | hinge | - |
-| Sobota | legs | Wejścia na ławkę z hantlami | 3 | 10/strona | lunge | - |
-| Sobota | legs | Wyprosty nóg na maszynie | 3 | 12-15 | isolation | - |
-| Sobota | legs | Wspięcia na palce stojąc | 3 | 15-20 | isolation | - |
-| Sobota | legs | Pallof press na wyciągu | 3 | 10-12 | core | - |
-| | | **Szacowany czas sesji: 47 min** | | | | |
-
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Wyciskanie sztangi leżąc | 4 | horizontal_push | klatka | PCHANIE |
@@ -531,12 +527,11 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Poniedziałek | Rozpiętki na bramie (kabel dolny) | 3 | isolation | klatka | PCHANIE |
 | Poniedziałek | Unoszenie hantli bokiem | 4 | isolation | barki | żadne |
 | Poniedziałek | Prostowanie ramion na wyciągu | 3 | isolation | triceps | PCHANIE |
-| Poniedziałek | Francuskie wyciskanie hantli oburącz zza głowy | 3 | isolation | triceps | PCHANIE |
 | Wtorek | Wiosłowanie na maszynie siedząc (cable row) | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Wtorek | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | vertical_pull | plecy | CIĄGNIĘCIE |
 | Wtorek | Face pull na wyciągu (z liną) | 3 | isolation | barki | CIĄGNIĘCIE |
 | Wtorek | Uginania na wyciągu | 3 | isolation | biceps | CIĄGNIĘCIE |
-| Wtorek | Uginania młotkowe | 3 | isolation | biceps | CIĄGNIĘCIE |
+| Wtorek | Uginania młotkowe | 2 | isolation | biceps | CIĄGNIĘCIE |
 | Środa | Leg press | 4 | squat | nogi | żadne |
 | Środa | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
 | Środa | Wykroki w marszu z hantlami | 3 | lunge | nogi | żadne |
@@ -547,19 +542,18 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Czwartek | Wyciskanie żołnierskie (military press) ze sztangą | 4 | vertical_push | barki | PCHANIE |
 | Czwartek | Rozpiętki na maszynie (pec deck) | 3 | isolation | klatka | PCHANIE |
 | Czwartek | Unoszenie hantli bokiem | 4 | isolation | barki | żadne |
-| Czwartek | Skull crushers (łamiące czaszkę) z hantlami | 3 | isolation | triceps | PCHANIE |
-| Czwartek | Triceps kick-back hantlem | 3 | isolation | triceps | PCHANIE |
+| Czwartek | Francuskie wyciskanie hantli oburącz zza głowy | 3 | isolation | triceps | PCHANIE |
 | Piątek | Wiosłowanie sztangą w opadzie tułowia | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Piątek | Face pull na wyciągu (z liną) | 3 | isolation | barki | CIĄGNIĘCIE |
-| Piątek | Uginania ze sztangą stojąc | 3 | isolation | biceps | CIĄGNIĘCIE |
-| Piątek | Uginania hantlami naprzemiennie | 3 | isolation | biceps | CIĄGNIĘCIE |
+| Piątek | Uginania ze sztangą stojąc | 2 | isolation | biceps | CIĄGNIĘCIE |
+| Piątek | Uginania hantlami naprzemiennie | 2 | isolation | biceps | CIĄGNIĘCIE |
 | Sobota | Front squat | 4 | squat | nogi | żadne |
 | Sobota | Rumuński martwy ciąg ze sztangą | 3 | hinge | nogi | żadne |
 | Sobota | Wejścia na ławkę z hantlami | 3 | lunge | nogi | żadne |
-| Sobota | Wyprosty nóg na maszynie | 3 | isolation | nogi | żadne |
+| Sobota | Wyprosty nóg na maszynie | 2 | isolation | nogi | żadne |
 | Sobota | Wspięcia na palce stojąc | 3 | isolation | nogi | żadne |
 | Sobota | Pallof press na wyciągu | 3 | core | brzuch | żadne |
-| **SUMA** | | | | | **Pchanie: 33, Ciągnięcie: 28 (ratio: 0.85)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 27, Ciągnięcie: 25 (ratio: 0.93)** |
 
 ### weekly_summary
 
@@ -567,12 +561,12 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 2 | 14 |
-| plecy | 2 | 10 |
-| barki | 4 | 21 |
-| biceps | 2 | 12 |
-| triceps | 2 | 12 |
-| nogi | 2 | 32 |
-| brzuch | 2 | 6 |
+| plecy | 4 | 18 |
+| barki | 4 | 26 |
+| biceps | 2 | 9 |
+| triceps | 2 | 10 |
+| nogi | 2 | 38 |
+| brzuch | 2 | 8 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
@@ -580,31 +574,31 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | klatka (chest) | 14 | 10-14 |
 | plecy (back) | 10 | 12-16 |
 | barki boczne (side_delts) | 8 | 8-12 |
-| biceps (biceps) | 12 | 6-10 |
-| triceps (triceps) | 12 | 6-10 |
-| czworogłowe (quads) | 14 | 10-14 |
+| biceps (biceps) | 9 | 6-10 |
+| triceps (triceps) | 6 | 6-10 |
+| czworogłowe (quads) | 13 | 10-14 |
 | dwugłowe (hamstrings) | 9 | 8-12 |
 | łydki (calves) | 6 | 6-10 |
 
-## intermediate gym 1d (1 dni, siłownia)
+## intermediate gym 1d (1 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `full_body_1` | Cel: masa mięśniowa | Poziom: średniozaawansowany | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 1/1 | Niewypełnione: 0
 - Diagnostyka: Uwaga: niektóre grupy poniżej celu objętości.
 
-- Balans pchanie/ciągnięcie: Pchanie = 7 serii, Ciągnięcie = 8 serii (stosunek ciągnięcie/pchanie = 1.14)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 7 serii, Ciągnięcie = 8 serii (stosunek ciągnięcie/pchanie = 1.14)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | full_body_1_ext | Przysiad ze sztangą | 4 | 6-8 | squat | - |
-| Poniedziałek | full_body_1_ext | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Poniedziałek | full_body_1_ext | Wyciskanie sztangi leżąc | 4 | 6-8 | horizontal_push | - |
-| Poniedziałek | full_body_1_ext | Wyciskanie hantli nad głowę siedząc | 3 | 8-10 | vertical_push | - |
-| Poniedziałek | full_body_1_ext | Wiosłowanie na maszynie siedząc (cable row) | 4 | 10-12 | horizontal_pull | - |
-| Poniedziałek | full_body_1_ext | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 4 | 10-12 | vertical_pull | - |
-| Poniedziałek | full_body_1_ext | Crunch na maszynie z linką | 3 | 15-20 | core | - |
-| | | **Szacowany czas sesji: 59 min** | | | | |
+| Poniedziałek | full_body_1_ext | Przysiad ze sztangą | 4 | 6-12 | squat | - |
+| Poniedziałek | full_body_1_ext | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Poniedziałek | full_body_1_ext | Wyciskanie sztangi leżąc | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | full_body_1_ext | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
+| Poniedziałek | full_body_1_ext | Wiosłowanie na maszynie siedząc (cable row) | 4 | 6-12 | horizontal_pull | - |
+| Poniedziałek | full_body_1_ext | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 4 | 6-12 | vertical_pull | - |
+| Poniedziałek | full_body_1_ext | Crunch na maszynie z linką | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 68 min** | | | | |
 
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Przysiad ze sztangą | 4 | squat | nogi | żadne |
@@ -614,7 +608,7 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Poniedziałek | Wiosłowanie na maszynie siedząc (cable row) | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 4 | vertical_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Crunch na maszynie z linką | 3 | core | brzuch | żadne |
-| **SUMA** | | | | | **Pchanie: 7, Ciągnięcie: 8 (ratio: 1.14)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 7, Ciągnięcie: 8 (ratio: 1.14)** |
 
 ### weekly_summary
 
@@ -622,11 +616,11 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 1 | 4 |
-| plecy | 1 | 8 |
-| barki | 1 | 3 |
+| plecy | 1 | 12 |
+| barki | 1 | 5 |
 | biceps | 0 | 0 |
-| triceps | 0 | 0 |
-| nogi | 1 | 7 |
+| triceps | 1 | 1 |
+| nogi | 1 | 9 |
 | brzuch | 1 | 3 |
 
 #### Serie na mięsień (podgrupy)
@@ -641,81 +635,79 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | dwugłowe (hamstrings) | 3 | 8-12 |
 | łydki (calves) | 0 | 6-10 |
 
-## beginner gym 4d (4 dni, siłownia)
+## beginner gym 4d (4 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `upper_lower_4` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 4/4 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa barki boczne: 3 serii, cel 6-8 (brakuje 3).
+- Diagnostyka: Objętość poniżej celu: Grupa klatka: 8 serii (główne 8 + pomocnicze 0), przydzielono 10 (brakuje 2). Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Uwaga objętości: Grupa plecy: 13 serii (główne 9 + pomocnicze 4), twardy sufit 13 (przekroczenie o 0). Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa czworogłowe: 10 serii (główne 8 + pomocnicze 2), powyżej przydziału 9, w suficie 12. Grupa glutes: 10 serii (główne 6 + pomocnicze 4), twardy sufit 10 (przekroczenie o 0).
 
-- Balans pchanie/ciągnięcie: Pchanie = 17 serii, Ciągnięcie = 18 serii (stosunek ciągnięcie/pchanie = 1.06)
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Poniedziałek | upper_a | Wyciskanie sztangi leżąc | 4 | 6-8 | horizontal_push | - |
-| Poniedziałek | upper_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 10-12 | horizontal_pull | - |
-| Poniedziałek | upper_a | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 10-12 | vertical_pull | - |
-| Poniedziałek | upper_a | Unoszenie hantli bokiem | 3 | 12-15 | isolation | - |
-| Poniedziałek | upper_a | Uginania na wyciągu | 3 | 12-15 | isolation | - |
-| Poniedziałek | upper_a | Prostowanie ramion na wyciągu | 3 | 12-15 | isolation | - |
-| | | **Szacowany czas sesji: 46 min** | | | | |
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 15 serii, Ciągnięcie = 13 serii (stosunek ciągnięcie/pchanie = 0.87)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Wtorek | lower_a | Przysiad goblet z hantlem | 3 | 8-12 | squat | - |
-| Wtorek | lower_a | Rumuński martwy ciąg z hantlami | 3 | 8-10 | hinge | - |
-| Wtorek | lower_a | Wejścia na ławkę z hantlami | 3 | 10/strona | lunge | - |
-| Wtorek | lower_a | Uginanie nóg leżąc | 3 | 10-12 | isolation | - |
-| Wtorek | lower_a | Wspięcia na palce stojąc | 2 | 15-20 | isolation | - |
-| Wtorek | lower_a | Crunch na maszynie z linką | 3 | 15-20 | core | - |
-| | | **Szacowany czas sesji: 42 min** | | | | |
-
-| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
-|-------|-------|-------------|-------|-------------|---------------|-------------|
-| Czwartek | upper_b | Wyciskanie hantli na skosie dodatnim | 4 | 8-10 | horizontal_push | - |
-| Czwartek | upper_b | Wyciskanie hantli nad głowę siedząc | 3 | 8-10 | vertical_push | - |
-| Czwartek | upper_b | Wiosłowanie hantlami na ławce skosnej | 3 | 10-12 | horizontal_pull | - |
-| Czwartek | upper_b | Face pull na wyciągu (z liną) | 3 | 15-20 | isolation | - |
-| Czwartek | upper_b | Uginania młotkowe | 3 | 10-12 | isolation | - |
-| Czwartek | upper_b | Triceps kick-back hantlem | 3 | 12-15/strona | isolation | - |
+| Poniedziałek | upper_a | Wyciskanie sztangi leżąc | 4 | 6-12 | horizontal_push | - |
+| Poniedziałek | upper_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 6-12 | horizontal_pull | - |
+| Poniedziałek | upper_a | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 6-12 | vertical_pull | - |
+| Poniedziałek | upper_a | Unoszenie hantli bokiem | 3 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Uginania na wyciągu | 2 | 10-20 | isolation | - |
+| Poniedziałek | upper_a | Prostowanie ramion na wyciągu | 2 | 10-20 | isolation | - |
 | | | **Szacowany czas sesji: 47 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
-| Piątek | lower_b | Hip thrust z hantlem | 3 | 10-15 | hinge | - |
-| Piątek | lower_b | Leg press | 3 | 10-12 | squat | - |
-| Piątek | lower_b | Wykrok w tył | 3 | 10/strona | lunge | - |
-| Piątek | lower_b | Wyprosty nóg na maszynie | 3 | 12-15 | isolation | - |
-| Piątek | lower_b | Wspięcia na palce stojąc | 2 | 15-20 | isolation | - |
-| Piątek | lower_b | Pallof press na wyciągu | 3 | 10-12 | core | - |
-| | | **Szacowany czas sesji: 42 min** | | | | |
+| Wtorek | lower_a | Przysiad goblet z hantlem | 3 | 6-12 | squat | - |
+| Wtorek | lower_a | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Wtorek | lower_a | Wejścia na ławkę z hantlami | 3 | 6-12 | lunge | - |
+| Wtorek | lower_a | Uginanie nóg leżąc | 2 | 10-20 | isolation | - |
+| Wtorek | lower_a | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
+| Wtorek | lower_a | Crunch na maszynie z linką | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 45 min** | | | | |
 
-### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne)
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Czwartek | upper_b | Wyciskanie hantli na skosie dodatnim | 4 | 6-12 | horizontal_push | - |
+| Czwartek | upper_b | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
+| Czwartek | upper_b | Wiosłowanie hantlami na ławce skosnej | 3 | 6-12 | horizontal_pull | - |
+| Czwartek | upper_b | Uginania młotkowe | 2 | 10-20 | isolation | - |
+| Czwartek | upper_b | Triceps kick-back hantlem | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 40 min** | | | | |
+
+| Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
+|-------|-------|-------------|-------|-------------|---------------|-------------|
+| Piątek | lower_b | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
+| Piątek | lower_b | Leg press | 3 | 6-12 | squat | - |
+| Piątek | lower_b | Wejścia na ławkę z hantlami | 3 | 6-12 | lunge | - |
+| Piątek | lower_b | Wyprosty nóg na maszynie | 2 | 10-20 | isolation | - |
+| Piątek | lower_b | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
+| Piątek | lower_b | Pallof press na wyciągu | 3 | 10-20 | core | - |
+| | | **Szacowany czas sesji: 45 min** | | | | |
+
+### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
 |-------|-----------|-------|---------------|--------------|--------------|
 | Poniedziałek | Wyciskanie sztangi leżąc | 4 | horizontal_push | klatka | PCHANIE |
 | Poniedziałek | Wiosłowanie na maszynie siedząc (cable row) | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | vertical_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Unoszenie hantli bokiem | 3 | isolation | barki | żadne |
-| Poniedziałek | Uginania na wyciągu | 3 | isolation | biceps | CIĄGNIĘCIE |
-| Poniedziałek | Prostowanie ramion na wyciągu | 3 | isolation | triceps | PCHANIE |
+| Poniedziałek | Uginania na wyciągu | 2 | isolation | biceps | CIĄGNIĘCIE |
+| Poniedziałek | Prostowanie ramion na wyciągu | 2 | isolation | triceps | PCHANIE |
 | Wtorek | Przysiad goblet z hantlem | 3 | squat | nogi | żadne |
 | Wtorek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
 | Wtorek | Wejścia na ławkę z hantlami | 3 | lunge | nogi | żadne |
-| Wtorek | Uginanie nóg leżąc | 3 | isolation | nogi | żadne |
+| Wtorek | Uginanie nóg leżąc | 2 | isolation | nogi | żadne |
 | Wtorek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
 | Wtorek | Crunch na maszynie z linką | 3 | core | brzuch | żadne |
 | Czwartek | Wyciskanie hantli na skosie dodatnim | 4 | horizontal_push | klatka | PCHANIE |
 | Czwartek | Wyciskanie hantli nad głowę siedząc | 3 | vertical_push | barki | PCHANIE |
 | Czwartek | Wiosłowanie hantlami na ławce skosnej | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
-| Czwartek | Face pull na wyciągu (z liną) | 3 | isolation | barki | CIĄGNIĘCIE |
-| Czwartek | Uginania młotkowe | 3 | isolation | biceps | CIĄGNIĘCIE |
-| Czwartek | Triceps kick-back hantlem | 3 | isolation | triceps | PCHANIE |
-| Piątek | Hip thrust z hantlem | 3 | hinge | nogi | żadne |
+| Czwartek | Uginania młotkowe | 2 | isolation | biceps | CIĄGNIĘCIE |
+| Czwartek | Triceps kick-back hantlem | 2 | isolation | triceps | PCHANIE |
+| Piątek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
 | Piątek | Leg press | 3 | squat | nogi | żadne |
-| Piątek | Wykrok w tył | 3 | lunge | nogi | żadne |
-| Piątek | Wyprosty nóg na maszynie | 3 | isolation | nogi | żadne |
+| Piątek | Wejścia na ławkę z hantlami | 3 | lunge | nogi | żadne |
+| Piątek | Wyprosty nóg na maszynie | 2 | isolation | nogi | żadne |
 | Piątek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
 | Piątek | Pallof press na wyciągu | 3 | core | brzuch | żadne |
-| **SUMA** | | | | | **Pchanie: 17, Ciągnięcie: 18 (ratio: 1.06)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 15, Ciągnięcie: 13 (ratio: 0.87)** |
 
 ### weekly_summary
 
@@ -723,12 +715,12 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 2 | 8 |
-| plecy | 2 | 9 |
-| barki | 2 | 9 |
-| biceps | 2 | 6 |
-| triceps | 2 | 6 |
-| nogi | 2 | 28 |
-| brzuch | 2 | 6 |
+| plecy | 4 | 13 |
+| barki | 2 | 11 |
+| biceps | 2 | 5 |
+| triceps | 2 | 5 |
+| nogi | 2 | 32 |
+| brzuch | 2 | 7 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
@@ -736,9 +728,9 @@ estimated_minutes = suma serii x 2,5 min + 5 min.
 | klatka (chest) | 8 | 7-10 |
 | plecy (back) | 9 | 8-11 |
 | barki boczne (side_delts) | 3 | 6-8 |
-| biceps (biceps) | 6 | 4-7 |
-| triceps (triceps) | 6 | 4-7 |
-| czworogłowe (quads) | 12 | 7-10 |
-| dwugłowe (hamstrings) | 6 | 6-8 |
+| biceps (biceps) | 4 | 4-7 |
+| triceps (triceps) | 4 | 4-7 |
+| czworogłowe (quads) | 8 | 7-10 |
+| dwugłowe (hamstrings) | 8 | 6-8 |
 | łydki (calves) | 4 | 4-7 |
 
