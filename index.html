@@ -13817,13 +13817,19 @@
       p.allergies = document.getElementById('pAllergies').value || p.allergies;
       p.goal = document.getElementById('pGoal').value || p.goal;
       const strExpEl = document.getElementById('pStrengthExperience');
-      if (strExpEl && strExpEl.value) p.strengthTrainingExperience = strExpEl.value;
+      if (strExpEl) p.strengthTrainingExperience = strExpEl.value || null;
       const dbTypeEl = document.getElementById('pDumbbellType');
-      if (dbTypeEl && dbTypeEl.value) p.dumbbellType = dbTypeEl.value;
+      if (dbTypeEl) p.dumbbellType = dbTypeEl.value || null;
       const dbMaxEl = document.getElementById('pDumbbellMaxKg');
-      if (dbMaxEl && dbMaxEl.value !== '') p.dumbbellMaxKg = parseFloat(dbMaxEl.value);
+      if (dbMaxEl) {
+        const parsedMax = dbMaxEl.value !== '' ? parseFloat(String(dbMaxEl.value).replace(',', '.')) : null;
+        p.dumbbellMaxKg = (parsedMax !== null && Number.isFinite(parsedMax)) ? parsedMax : null;
+      }
       const dbIncEl = document.getElementById('pDumbbellIncKg');
-      if (dbIncEl && dbIncEl.value !== '') p.dumbbellIncKg = parseFloat(dbIncEl.value);
+      if (dbIncEl) {
+        const parsedInc = dbIncEl.value !== '' ? parseFloat(String(dbIncEl.value).replace(',', '.')) : null;
+        p.dumbbellIncKg = (parsedInc !== null && Number.isFinite(parsedInc)) ? parsedInc : null;
+      }
 
       // Oblicz cele odżywiania i regeneruj plan lokalnie tylko bez sesji API.
       const { tdee, protein } = calculateNutrition(p);
@@ -13855,27 +13861,33 @@
       const addIf = (key, value) => {
         if (value !== undefined && value !== null && value !== '') payload[key] = value;
       };
-      addIf('name', p.name);
-      addIf('age', p.age);
-      addIf('height', p.height);
-      addIf('weight', p.weight);
-      addIf('target_weight', p.targetWeight);
-      addIf('gender', p.gender);
-      addIf('frequency', p.frequency);
-      addIf('diet', p.dietType);
-      addIf('goal', p.goal);
-      addIf('meals_per_day', p.mealsPerDay);
-      addIf('allergies', p.allergies);
-      if (p.equipment && p.equipment.length) addIf('available_equipment', p.equipment);
-      if (p.exclusions && p.exclusions.length) addIf('avoid_exercises', p.exclusions);
-      if (p.injuries) addIf('health_limitations', p.injuries);
-      if (p.goals && p.goals.length) addIf('training_focus', p.goals);
-      if (p.sportFocus) addIf('sport_focus', p.sportFocus);
-      if (p.sportSpecialization) addIf('sport_specialization', p.sportSpecialization);
+      const asStrList = (val) => Array.isArray(val)
+        ? val.map(x => String(x || '').trim()).filter(Boolean)
+        : [];
+      addIf('name', p.name ? String(p.name).trim() : null);
+      if (Number.isFinite(Number(p.age)) && Number(p.age) >= 13) payload.age = Math.round(Number(p.age));
+      if (Number.isFinite(Number(p.height)) && Number(p.height) > 100) payload.height = Number(p.height);
+      if (Number.isFinite(Number(p.weight)) && Number(p.weight) > 25) payload.weight = Number(p.weight);
+      if (Number.isFinite(Number(p.targetWeight)) && Number(p.targetWeight) > 25) payload.target_weight = Number(p.targetWeight);
+      addIf('gender', p.gender ? String(p.gender) : null);
+      addIf('frequency', p.frequency ? String(p.frequency) : null);
+      addIf('diet', p.dietType ? String(p.dietType) : null);
+      addIf('goal', p.goal ? String(p.goal) : null);
+      if (Number.isFinite(Number(p.mealsPerDay)) && Number(p.mealsPerDay) >= 1) payload.meals_per_day = Math.round(Number(p.mealsPerDay));
+      if (typeof p.allergies === 'string' && p.allergies) payload.allergies = p.allergies;
+      const eqList = asStrList(p.equipment);
+      if (eqList.length) payload.available_equipment = eqList;
+      const exList = asStrList(p.exclusions);
+      if (exList.length) payload.avoid_exercises = exList;
+      if (typeof p.injuries === 'string' && p.injuries) payload.health_limitations = p.injuries;
+      const goalList = asStrList(p.goals);
+      if (goalList.length) payload.training_focus = goalList;
+      if (typeof p.sportFocus === 'string' && p.sportFocus) payload.sport_focus = p.sportFocus;
+      if (typeof p.sportSpecialization === 'string' && p.sportSpecialization) payload.sport_specialization = p.sportSpecialization;
       addIf('strength_training_experience', p.strengthTrainingExperience);
       addIf('dumbbell_type', p.dumbbellType);
-      if (p.dumbbellMaxKg != null && !isNaN(p.dumbbellMaxKg)) payload.dumbbell_max_kg_per_dumbbell = p.dumbbellMaxKg;
-      if (p.dumbbellIncKg != null && !isNaN(p.dumbbellIncKg)) payload.dumbbell_increment_kg = p.dumbbellIncKg;
+      if (p.dumbbellMaxKg != null && Number.isFinite(Number(p.dumbbellMaxKg)) && Number(p.dumbbellMaxKg) >= 0) payload.dumbbell_max_kg_per_dumbbell = Number(p.dumbbellMaxKg);
+      if (p.dumbbellIncKg != null && Number.isFinite(Number(p.dumbbellIncKg)) && Number(p.dumbbellIncKg) >= 0) payload.dumbbell_increment_kg = Number(p.dumbbellIncKg);
 
       const send = () => fetch(apiBase + '/app/profile', {
         method: 'PUT',
@@ -13919,7 +13931,16 @@
 
       // Niepowodzenie zapisu — nie traktuj jako sukcesu, dane pozostały lokalnie.
       let detail = '';
-      try { const d = await res.json(); detail = d.detail || ''; } catch { /* ignore */ }
+      try {
+        const d = await res.json();
+        if (Array.isArray(d.detail)) {
+          detail = d.detail.map(e => (Array.isArray(e.loc) ? e.loc.slice(-1)[0] + ': ' : '') + (e.msg || JSON.stringify(e))).join('; ');
+        } else if (d.detail && typeof d.detail === 'object') {
+          detail = d.detail.message || JSON.stringify(d.detail);
+        } else {
+          detail = d.detail || '';
+        }
+      } catch { /* ignore */ }
       if (typeof showToast === 'function') showToast('❌ Nie udało się zapisać profilu: ' + (detail || res.status) + '. Dane zostały zapisane lokalnie.', 'error');
     }
 
