@@ -2108,7 +2108,7 @@
           class="nav-item flex items-center gap-3 p-3 text-sm font-medium text-gray-400 hover:text-white"
           title="Sen, gotowość i zmęczenie"><span>🔋</span><span>Regeneracja</span> <span class="text-xs bg-cyan-500/20 border border-cyan-500/30 text-cyan-400 px-2 py-0.5 rounded ml-2">beta</span></a>
         <a href="#" onclick="showTab('assessment'); return false;" data-tab="assessment"
-          class="nav-item flex items-center gap-3 p-3 text-sm font-medium text-gray-400 hover:text-white"
+          class="hidden nav-item flex items-center gap-3 p-3 text-sm font-medium text-gray-400 hover:text-white"
           title="Ocena wyjściowa i generowanie planu"><span>📋</span><span>Assessment & Baza</span></a>
       </nav>
       <div class="glass rounded-2xl p-4">
@@ -14822,10 +14822,8 @@
         if (!res.ok || !data.plan || !Array.isArray(data.plan.days)) {
           var detail = typeof data.detail === 'string' ? data.detail : 'Nie udało się wygenerować planu.';
           if (container) {
-            var needAssess = detail.toLowerCase().indexOf('assessment') !== -1;
             container.innerHTML = '<div class="p-4 rounded-xl text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10">'
               + '<p class="font-bold mb-1">⚠️ ' + detail + '</p>'
-              + (needAssess ? '<button type="button" onclick="closePlanBuilderModal(); showTab(\'assessment\');" class="mt-2 px-3 py-1.5 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40">Przejdź do Assessment & Baza</button>' : '')
               + '</div>';
           }
           if (showToastMsg && typeof showToast === 'function') showToast('⚠️ ' + detail, 'warning');

@@ -256,7 +256,7 @@ def planning_readiness(
     plan_stale = bool(user.weekly_plan_json) and (profile_stale or assessment_stale or progress_stale)
     assessment_ready = assessment is not None
     return {
-        "ready": not missing_profile and assessment_ready,
+        "ready": not missing_profile,
         "profile_ready": not missing_profile,
         "missing_profile": missing_profile,
         "assessment_ready": assessment_ready,
@@ -268,7 +268,7 @@ def planning_readiness(
         "assessment_stale": assessment_stale,
         "progress_stale": progress_stale,
         "personalization_level": "assessed" if assessment else "profile_only",
-        "next": "complete_profile" if missing_profile else ("complete_assessment" if not assessment else ("regenerate_plan" if plan_stale else "generate_plan")),
+        "next": "complete_profile" if missing_profile else ("regenerate_plan" if plan_stale else "generate_plan"),
     }
 
 
@@ -361,8 +361,6 @@ def app_generate_plan(
         .where(AssessmentDB.user_id == user.id)
         .order_by(AssessmentDB.assessment_version.desc(), AssessmentDB.created_at.desc())
     ).first()
-    if assessment is None:
-        raise HTTPException(status_code=400, detail="Najpierw wykonaj assessment początkowy.")
 
     profile_inputs = _profile_inputs(user)
     assessment_inputs = _assessment_inputs(assessment)
@@ -394,8 +392,8 @@ def app_generate_plan(
             "planning_source": "deterministic-v2",
             "profile_inputs": profile_inputs,
             "profile_fingerprint": _fingerprint(profile_inputs),
-            "assessment_id": assessment.id,
-            "assessment_version": assessment.assessment_version,
+            "assessment_id": assessment.id if assessment else None,
+            "assessment_version": assessment.assessment_version if assessment else None,
             "assessment_inputs": assessment_inputs,
             "assessment_fingerprint": _fingerprint(assessment_inputs),
             "progress_fingerprint": progress_fingerprint,
@@ -414,7 +412,7 @@ def app_generate_plan(
     return {
         "status": "ok",
         "plan": user.get_dict("weekly_plan_json"),
-        "personalization_level": "assessed",
+        "personalization_level": "assessed" if assessment else "profile_only",
         "reused_existing": reused_existing,
     }
 
