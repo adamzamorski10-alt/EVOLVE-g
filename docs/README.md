@@ -31,6 +31,7 @@ Ten katalog zawiera dokumenty opisujące aktualną architekturę, wymagania dome
 - [Zewnętrzna weryfikacja](EXTERNAL_VERIFICATION.md)
 - [Checklist wdrożenia](DEPLOY_CHECKLIST.md)
 - [Weryfikacja backendu i migracji — Stage 20N](STAGE_20N_DATABASE_BACKEND_VERIFICATION.md)
+- [Hostile audit — Stage 20P](STAGE_20P_HOSTILE_AUDIT.md)
 - [Audyt integralności danych sportowych](../EVOLVE_SPORT_DATA_INTEGRITY_AUDIT.md)
 
 ## Jak czytać starsze audyty
