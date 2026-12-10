@@ -1,0 +1,3023 @@
+[
+  {
+    "key": "p1_beginner_full_body",
+    "label": "Początkujący — trening całego ciała (3 dni, pełna siłownia)",
+    "plan_summary": {
+      "training_days": 3,
+      "total_exercises": 18,
+      "total_sets": 56,
+      "total_minutes": 155,
+      "avg_minutes_per_session": 51.7,
+      "split_key": "full_body_3",
+      "weekly_goal": "masa mięśniowa",
+      "exercises": [
+        {
+          "day": "Poniedziałek",
+          "name": "Przysiad goblet z hantlem",
+          "exercise_id": "goblet_squat",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie sztangi leżąc",
+          "exercise_id": "barbell_bench_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wiosłowanie na maszynie siedząc (cable row)",
+          "exercise_id": "seated_cable_row",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Crunch na maszynie z linką",
+          "exercise_id": "cable_crunch",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Środa",
+          "name": "Hip thrust z hantlem",
+          "exercise_id": "dumbbell_hip_thrust",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Wyciskanie hantli nad głowę siedząc",
+          "exercise_id": "seated_dumbbell_press",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+          "exercise_id": "lat_pulldown",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Rozpiętki na bramie (kabel dolny)",
+          "exercise_id": "cable_crossover",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Uginania na wyciągu",
+          "exercise_id": "cable_curl",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Leg press",
+          "exercise_id": "leg_press",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wznosy tułowia na ławce rzymskiej",
+          "exercise_id": "back_extension",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wyciskanie hantli na skosie dodatnim",
+          "exercise_id": "incline_dumbbell_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wiosłowanie hantlami na ławce skosnej",
+          "exercise_id": "chest_supported_row",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Pallof press na wyciągu",
+          "exercise_id": "pallof_press",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 2,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        }
+      ],
+      "schedule_diagnostics": {
+        "requested_training_days": 3,
+        "scheduled_training_days": 3,
+        "unmet_training_days": 0,
+        "strength_training_days": [
+          "Piątek",
+          "Poniedziałek",
+          "Środa"
+        ],
+        "sport_training_days": [],
+        "overlap_days": [],
+        "sport_windows": {},
+        "sport_intensities": {},
+        "sport_load_per_day": {},
+        "strength_availability_windows": {},
+        "time_window_conflicts": [],
+        "scheduling_information_complete": false,
+        "sport_reserved_days": [],
+        "excluded_days": [],
+        "split": "full_body_3",
+        "notes": [
+          "Objętość poniżej celu: Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3).",
+          "Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 16 serii (główne 13 + pomocnicze 3), twardy sufit 13 (przekroczenie o 4). Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa dwugłowe: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 8, w suficie 10. Grupa glutes: 7 serii (główne 3 + pomocnicze 4), powyżej przydziału 6, w suficie 10."
+        ]
+      },
+      "reduced_days": [],
+      "notes": []
+    },
+    "quality_score": 98,
+    "quality_band": "A",
+    "confidence": "wysoki",
+    "safety_level": "brak",
+    "area_scores": {
+      "A1": {
+        "score": 100,
+        "justification": "Obejrzał 18 ćwiczeń (11 złożonych, 7 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, squat, vertical_pull, vertical_push. Brakujące kluczowe: brak.",
+        "reason_codes": []
+      },
+      "A2": {
+        "score": 100,
+        "justification": "3 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 3, 'calves': 2, 'chest': 11, 'front_delts': 3, 'glutes': 3, 'hamstrings': 6, 'lats': 3, 'lower_back': 3, 'quads': 6, 'side_delts': 3}. Maksymalna objętość w jednym dniu: 20 serii.",
+        "reason_codes": []
+      },
+      "A3": {
+        "score": 90,
+        "justification": "18 ćwiczeń w planie. 18 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": [
+          "A3-MISSING_RISR_ALL"
+        ]
+      },
+      "A4": {
+        "score": 100,
+        "justification": "3 dni treningowych, 4 dni wolnych. Dni z treningiem tej samej partii po sobie: brak. Wynik regeneracji: nieznany.",
+        "reason_codes": []
+      },
+      "A5": {
+        "score": 100,
+        "justification": "18 ćwiczeń, 18 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 18. Historia adaptacji: nie.",
+        "reason_codes": []
+      },
+      "A6": {
+        "score": 100,
+        "justification": "Brak wykrytych zagrożeń bezpieczeństwa na podstawie dostępnych danych.",
+        "reason_codes": []
+      },
+      "A7": {
+        "score": 100,
+        "justification": "3 dni treningowych (zadeklarowano: 3). 18/18 ćwiczeń z instrukcjami wykonania.",
+        "reason_codes": []
+      }
+    },
+    "safety_threats": [],
+    "contract_issues": [],
+    "soft_findings": [
+      [
+        "A3-MISSING_RISR_ALL",
+        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+      ]
+    ],
+    "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
+    "recommendations": [
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+    ],
+    "missing_data": [],
+    "exercises": [
+      {
+        "day": "Poniedziałek",
+        "name": "Przysiad goblet z hantlem",
+        "exercise_id": "goblet_squat",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie sztangi leżąc",
+        "exercise_id": "barbell_bench_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wiosłowanie na maszynie siedząc (cable row)",
+        "exercise_id": "seated_cable_row",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Crunch na maszynie z linką",
+        "exercise_id": "cable_crunch",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Środa",
+        "name": "Hip thrust z hantlem",
+        "exercise_id": "dumbbell_hip_thrust",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Wyciskanie hantli nad głowę siedząc",
+        "exercise_id": "seated_dumbbell_press",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+        "exercise_id": "lat_pulldown",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Rozpiętki na bramie (kabel dolny)",
+        "exercise_id": "cable_crossover",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Uginania na wyciągu",
+        "exercise_id": "cable_curl",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Leg press",
+        "exercise_id": "leg_press",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wznosy tułowia na ławce rzymskiej",
+        "exercise_id": "back_extension",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wyciskanie hantli na skosie dodatnim",
+        "exercise_id": "incline_dumbbell_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wiosłowanie hantlami na ławce skosnej",
+        "exercise_id": "chest_supported_row",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Pallof press na wyciągu",
+        "exercise_id": "pallof_press",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 2,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      }
+    ]
+  },
+  {
+    "key": "p2_intermediate_hypertrophy",
+    "label": "Średniozaawansowany — hipertrofia (4 dni, górne/dolne)",
+    "plan_summary": {
+      "training_days": 4,
+      "total_exercises": 27,
+      "total_sets": 88,
+      "total_minutes": 242,
+      "avg_minutes_per_session": 60.5,
+      "split_key": "upper_lower_4",
+      "weekly_goal": "masa mięśniowa",
+      "exercises": [
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie sztangi leżąc",
+          "exercise_id": "barbell_bench_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wiosłowanie na maszynie siedząc (cable row)",
+          "exercise_id": "seated_cable_row",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie hantli nad głowę siedząc",
+          "exercise_id": "seated_dumbbell_press",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+          "exercise_id": "lat_pulldown",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Face pull na wyciągu (z liną)",
+          "exercise_id": "face_pull",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Uginania na wyciągu",
+          "exercise_id": "cable_curl",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Prostowanie ramion na wyciągu",
+          "exercise_id": "triceps_pushdown",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Przysiad ze sztangą",
+          "exercise_id": "back_squat",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wykroki bułgarskie (na ławce)",
+          "exercise_id": "bulgarian_split_squat",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Crunch na maszynie z linką",
+          "exercise_id": "cable_crunch",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Wyciskanie sztangi na ławce skosnej",
+          "exercise_id": "incline_barbell_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Wiosłowanie sztangą w opadzie tułowia",
+          "exercise_id": "barbell_row",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Rozpiętki na bramie (kabel dolny)",
+          "exercise_id": "cable_crossover",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+          "exercise_id": "rear_delt_fly",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Uginania młotkowe",
+          "exercise_id": "hammer_curl",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "French press ze sztangą stojąc",
+          "exercise_id": "french_press",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Leg press",
+          "exercise_id": "leg_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wejścia na ławkę z hantlami",
+          "exercise_id": "step_up",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 2,
+          "reps": "10-20",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Pallof press na wyciągu",
+          "exercise_id": "pallof_press",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_b"
+        }
+      ],
+      "schedule_diagnostics": {
+        "requested_training_days": 4,
+        "scheduled_training_days": 4,
+        "unmet_training_days": 0,
+        "strength_training_days": [
+          "Czwartek",
+          "Piątek",
+          "Poniedziałek",
+          "Wtorek"
+        ],
+        "sport_training_days": [],
+        "overlap_days": [],
+        "sport_windows": {},
+        "sport_intensities": {},
+        "sport_load_per_day": {},
+        "strength_availability_windows": {},
+        "time_window_conflicts": [],
+        "scheduling_information_complete": false,
+        "sport_reserved_days": [],
+        "excluded_days": [],
+        "split": "upper_lower_4",
+        "notes": [
+          "Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa barki boczne: 9 serii (główne 8 + pomocnicze 1), przydzielono 10 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 8 (brakuje 2). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 7 (brakuje 1). Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), przydzielono 13 (brakuje 1). Grupa glutes: 9 serii (główne 3 + pomocnicze 6), przydzielono 10 (brakuje 1). Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3).",
+          "Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 16, w suficie 20. Grupa triceps: 9 serii (główne 6 + pomocnicze 3), powyżej przydziału 6, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 7, w suficie 10."
+        ]
+      },
+      "reduced_days": [],
+      "notes": []
+    },
+    "quality_score": 98,
+    "quality_band": "A",
+    "confidence": "wysoki",
+    "safety_level": "brak",
+    "area_scores": {
+      "A1": {
+        "score": 100,
+        "justification": "Obejrzał 27 ćwiczeń (12 złożonych, 15 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, lunge, squat, vertical_pull, vertical_push. Brakujące kluczowe: brak.",
+        "reason_codes": []
+      },
+      "A2": {
+        "score": 100,
+        "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 6, 'calves': 6, 'chest': 12, 'front_delts': 3, 'glutes': 3, 'hamstrings': 11, 'lats': 3, 'quads': 11, 'rear_delts': 6, 'side_delts': 8, 'triceps': 6}. Maksymalna objętość w jednym dniu: 26 serii.",
+        "reason_codes": []
+      },
+      "A3": {
+        "score": 90,
+        "justification": "27 ćwiczeń w planie. 27 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": [
+          "A3-MISSING_RISR_ALL"
+        ]
+      },
+      "A4": {
+        "score": 100,
+        "justification": "4 dni treningowych, 3 dni wolnych. Dni z treningiem tej samej partii po sobie: brak. Wynik regeneracji: nieznany.",
+        "reason_codes": []
+      },
+      "A5": {
+        "score": 100,
+        "justification": "27 ćwiczeń, 27 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 24. Historia adaptacji: nie.",
+        "reason_codes": []
+      },
+      "A6": {
+        "score": 100,
+        "justification": "Brak wykrytych zagrożeń bezpieczeństwa na podstawie dostępnych danych.",
+        "reason_codes": []
+      },
+      "A7": {
+        "score": 100,
+        "justification": "4 dni treningowych (zadeklarowano: 4). 27/27 ćwiczeń z instrukcjami wykonania.",
+        "reason_codes": []
+      }
+    },
+    "safety_threats": [],
+    "contract_issues": [],
+    "soft_findings": [
+      [
+        "A3-MISSING_RISR_ALL",
+        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+      ]
+    ],
+    "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
+    "recommendations": [
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+    ],
+    "missing_data": [],
+    "exercises": [
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie sztangi leżąc",
+        "exercise_id": "barbell_bench_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wiosłowanie na maszynie siedząc (cable row)",
+        "exercise_id": "seated_cable_row",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie hantli nad głowę siedząc",
+        "exercise_id": "seated_dumbbell_press",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+        "exercise_id": "lat_pulldown",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Face pull na wyciągu (z liną)",
+        "exercise_id": "face_pull",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Uginania na wyciągu",
+        "exercise_id": "cable_curl",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Prostowanie ramion na wyciągu",
+        "exercise_id": "triceps_pushdown",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Przysiad ze sztangą",
+        "exercise_id": "back_squat",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wykroki bułgarskie (na ławce)",
+        "exercise_id": "bulgarian_split_squat",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Crunch na maszynie z linką",
+        "exercise_id": "cable_crunch",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Wyciskanie sztangi na ławce skosnej",
+        "exercise_id": "incline_barbell_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Wiosłowanie sztangą w opadzie tułowia",
+        "exercise_id": "barbell_row",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Rozpiętki na bramie (kabel dolny)",
+        "exercise_id": "cable_crossover",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+        "exercise_id": "rear_delt_fly",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Uginania młotkowe",
+        "exercise_id": "hammer_curl",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "French press ze sztangą stojąc",
+        "exercise_id": "french_press",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Leg press",
+        "exercise_id": "leg_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wejścia na ławkę z hantlami",
+        "exercise_id": "step_up",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 2,
+        "reps": "10-20",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Pallof press na wyciągu",
+        "exercise_id": "pallof_press",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_b"
+      }
+    ]
+  },
+  {
+    "key": "p3_advanced_strength",
+    "label": "Zaawansowany — siła (4 dni, pełna siłownia)",
+    "plan_summary": {
+      "training_days": 4,
+      "total_exercises": 27,
+      "total_sets": 82,
+      "total_minutes": 282,
+      "avg_minutes_per_session": 70.5,
+      "split_key": "upper_lower_4",
+      "weekly_goal": "siła",
+      "exercises": [
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie sztangi leżąc",
+          "exercise_id": "barbell_bench_press",
+          "sets": 4,
+          "reps": "3-6",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wiosłowanie na maszynie siedząc (cable row)",
+          "exercise_id": "seated_cable_row",
+          "sets": 3,
+          "reps": "3-6",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie hantli nad głowę siedząc",
+          "exercise_id": "seated_dumbbell_press",
+          "sets": 3,
+          "reps": "3-6",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+          "exercise_id": "lat_pulldown",
+          "sets": 3,
+          "reps": "3-6",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 4,
+          "reps": "8-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Face pull na wyciągu (z liną)",
+          "exercise_id": "face_pull",
+          "sets": 2,
+          "reps": "8-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Uginania na wyciągu",
+          "exercise_id": "cable_curl",
+          "sets": 3,
+          "reps": "8-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Prostowanie ramion na wyciągu",
+          "exercise_id": "triceps_pushdown",
+          "sets": 2,
+          "reps": "8-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Przysiad ze sztangą",
+          "exercise_id": "back_squat",
+          "sets": 4,
+          "reps": "3-6",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "3-6",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wykroki bułgarskie (na ławce)",
+          "exercise_id": "bulgarian_split_squat",
+          "sets": 3,
+          "reps": "3-6",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 2,
+          "reps": "8-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "8-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Crunch na maszynie z linką",
+          "exercise_id": "cable_crunch",
+          "sets": 3,
+          "reps": "8-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Wyciskanie sztangi na ławce skosnej",
+          "exercise_id": "incline_barbell_press",
+          "sets": 4,
+          "reps": "3-6",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Wiosłowanie sztangą w opadzie tułowia",
+          "exercise_id": "barbell_row",
+          "sets": 4,
+          "reps": "3-6",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Rozpiętki na bramie (kabel dolny)",
+          "exercise_id": "cable_crossover",
+          "sets": 2,
+          "reps": "8-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 4,
+          "reps": "8-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+          "exercise_id": "rear_delt_fly",
+          "sets": 2,
+          "reps": "8-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Uginania młotkowe",
+          "exercise_id": "hammer_curl",
+          "sets": 3,
+          "reps": "8-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "French press ze sztangą stojąc",
+          "exercise_id": "french_press",
+          "sets": 3,
+          "reps": "8-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "3-6",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Leg press",
+          "exercise_id": "leg_press",
+          "sets": 4,
+          "reps": "3-6",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wejścia na ławkę z hantlami",
+          "exercise_id": "step_up",
+          "sets": 3,
+          "reps": "3-6",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 2,
+          "reps": "8-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "8-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Pallof press na wyciągu",
+          "exercise_id": "pallof_press",
+          "sets": 3,
+          "reps": "8-12",
+          "focus": "lower_b"
+        }
+      ],
+      "schedule_diagnostics": {
+        "requested_training_days": 4,
+        "scheduled_training_days": 4,
+        "unmet_training_days": 0,
+        "strength_training_days": [
+          "Czwartek",
+          "Piątek",
+          "Poniedziałek",
+          "Wtorek"
+        ],
+        "sport_training_days": [],
+        "overlap_days": [],
+        "sport_windows": {},
+        "sport_intensities": {},
+        "sport_load_per_day": {},
+        "strength_availability_windows": {},
+        "time_window_conflicts": [],
+        "scheduling_information_complete": false,
+        "sport_reserved_days": [],
+        "excluded_days": [],
+        "split": "upper_lower_4",
+        "notes": [
+          "Objętość poniżej celu: Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 8 (brakuje 2).",
+          "Uwaga objętości: Grupa plecy: 17 serii (główne 10 + pomocnicze 7), powyżej przydziału 13, w suficie 20. Grupa barki boczne: 9 serii (główne 8 + pomocnicze 1), powyżej przydziału 8, w suficie 15. Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), powyżej przydziału 4, w suficie 15. Grupa triceps: 8 serii (główne 5 + pomocnicze 3), powyżej przydziału 6, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 4, w suficie 10. Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), powyżej przydziału 11, w suficie 17. Grupa glutes: 9 serii (główne 3 + pomocnicze 6), powyżej przydziału 8, w suficie 15.",
+          "Poniedziałek: 81 min (ponad 80 min)."
+        ]
+      },
+      "reduced_days": [],
+      "notes": []
+    },
+    "quality_score": 96,
+    "quality_band": "A",
+    "confidence": "wysoki",
+    "safety_level": "brak",
+    "area_scores": {
+      "A1": {
+        "score": 90,
+        "justification": "Obejrzał 27 ćwiczeń (12 złożonych, 15 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, lunge, squat, vertical_pull, vertical_push. Brakujące kluczowe: brak.",
+        "reason_codes": [
+          "A1-TOO_LITTLE_COMPOUND_FOR_STRENGTH"
+        ]
+      },
+      "A2": {
+        "score": 100,
+        "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 6, 'calves': 6, 'chest': 10, 'front_delts': 3, 'glutes': 3, 'hamstrings': 10, 'lats': 3, 'quads': 11, 'rear_delts': 4, 'side_delts': 8, 'triceps': 5}. Maksymalna objętość w jednym dniu: 24 serii.",
+        "reason_codes": []
+      },
+      "A3": {
+        "score": 90,
+        "justification": "27 ćwiczeń w planie. 27 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": [
+          "A3-MISSING_RISR_ALL"
+        ]
+      },
+      "A4": {
+        "score": 100,
+        "justification": "4 dni treningowych, 3 dni wolnych. Dni z treningiem tej samej partii po sobie: brak. Wynik regeneracji: nieznany.",
+        "reason_codes": []
+      },
+      "A5": {
+        "score": 100,
+        "justification": "27 ćwiczeń, 27 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 23. Historia adaptacji: nie.",
+        "reason_codes": []
+      },
+      "A6": {
+        "score": 100,
+        "justification": "Brak wykrytych zagrożeń bezpieczeństwa na podstawie dostępnych danych.",
+        "reason_codes": []
+      },
+      "A7": {
+        "score": 100,
+        "justification": "4 dni treningowych (zadeklarowano: 4). 27/27 ćwiczeń z instrukcjami wykonania.",
+        "reason_codes": []
+      }
+    },
+    "safety_threats": [],
+    "contract_issues": [
+      "Sesja Poniedziałek: 8 ćwiczeń, limit 6 dla poziomu advanced.",
+      "Sesja Czwartek: 7 ćwiczeń, limit 6 dla poziomu advanced."
+    ],
+    "soft_findings": [
+      [
+        "A1-TOO_LITTLE_COMPOUND_FOR_STRENGTH",
+        "Cel siła, ale ćwiczenia złożone stanowią mniejszość planu."
+      ],
+      [
+        "A3-MISSING_RISR_ALL",
+        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+      ]
+    ],
+    "summary": "Plan oceniony na 96/100 (band A) — brak bezpieczeństwa.",
+    "recommendations": [
+      "[A1] Zobacz uzasadnienie oceny dla szczegółów.",
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+    ],
+    "missing_data": [],
+    "exercises": [
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie sztangi leżąc",
+        "exercise_id": "barbell_bench_press",
+        "sets": 4,
+        "reps": "3-6",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wiosłowanie na maszynie siedząc (cable row)",
+        "exercise_id": "seated_cable_row",
+        "sets": 3,
+        "reps": "3-6",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie hantli nad głowę siedząc",
+        "exercise_id": "seated_dumbbell_press",
+        "sets": 3,
+        "reps": "3-6",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+        "exercise_id": "lat_pulldown",
+        "sets": 3,
+        "reps": "3-6",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 4,
+        "reps": "8-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Face pull na wyciągu (z liną)",
+        "exercise_id": "face_pull",
+        "sets": 2,
+        "reps": "8-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Uginania na wyciągu",
+        "exercise_id": "cable_curl",
+        "sets": 3,
+        "reps": "8-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Prostowanie ramion na wyciągu",
+        "exercise_id": "triceps_pushdown",
+        "sets": 2,
+        "reps": "8-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Przysiad ze sztangą",
+        "exercise_id": "back_squat",
+        "sets": 4,
+        "reps": "3-6",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "3-6",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wykroki bułgarskie (na ławce)",
+        "exercise_id": "bulgarian_split_squat",
+        "sets": 3,
+        "reps": "3-6",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 2,
+        "reps": "8-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "8-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Crunch na maszynie z linką",
+        "exercise_id": "cable_crunch",
+        "sets": 3,
+        "reps": "8-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Wyciskanie sztangi na ławce skosnej",
+        "exercise_id": "incline_barbell_press",
+        "sets": 4,
+        "reps": "3-6",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Wiosłowanie sztangą w opadzie tułowia",
+        "exercise_id": "barbell_row",
+        "sets": 4,
+        "reps": "3-6",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Rozpiętki na bramie (kabel dolny)",
+        "exercise_id": "cable_crossover",
+        "sets": 2,
+        "reps": "8-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 4,
+        "reps": "8-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+        "exercise_id": "rear_delt_fly",
+        "sets": 2,
+        "reps": "8-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Uginania młotkowe",
+        "exercise_id": "hammer_curl",
+        "sets": 3,
+        "reps": "8-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "French press ze sztangą stojąc",
+        "exercise_id": "french_press",
+        "sets": 3,
+        "reps": "8-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "3-6",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Leg press",
+        "exercise_id": "leg_press",
+        "sets": 4,
+        "reps": "3-6",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wejścia na ławkę z hantlami",
+        "exercise_id": "step_up",
+        "sets": 3,
+        "reps": "3-6",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 2,
+        "reps": "8-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "8-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Pallof press na wyciągu",
+        "exercise_id": "pallof_press",
+        "sets": 3,
+        "reps": "8-12",
+        "focus": "lower_b"
+      }
+    ]
+  },
+  {
+    "key": "p4_specialization_chest_arms",
+    "label": "Specjalizacja — klatka i ramiona (4 dni, skupienie na górnej części)",
+    "plan_summary": {
+      "training_days": 4,
+      "total_exercises": 27,
+      "total_sets": 89,
+      "total_minutes": 246,
+      "avg_minutes_per_session": 61.5,
+      "split_key": "upper_lower_4",
+      "weekly_goal": "masa mięśniowa",
+      "exercises": [
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie sztangi leżąc",
+          "exercise_id": "barbell_bench_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wiosłowanie na maszynie siedząc (cable row)",
+          "exercise_id": "seated_cable_row",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie hantli nad głowę siedząc",
+          "exercise_id": "seated_dumbbell_press",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+          "exercise_id": "lat_pulldown",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Face pull na wyciągu (z liną)",
+          "exercise_id": "face_pull",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Uginania na wyciągu",
+          "exercise_id": "cable_curl",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Prostowanie ramion na wyciągu",
+          "exercise_id": "triceps_pushdown",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Przysiad ze sztangą",
+          "exercise_id": "back_squat",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wykroki bułgarskie (na ławce)",
+          "exercise_id": "bulgarian_split_squat",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 2,
+          "reps": "10-20",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Crunch na maszynie z linką",
+          "exercise_id": "cable_crunch",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_a"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Wyciskanie sztangi na ławce skosnej",
+          "exercise_id": "incline_barbell_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Wiosłowanie sztangą w opadzie tułowia",
+          "exercise_id": "barbell_row",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Rozpiętki na bramie (kabel dolny)",
+          "exercise_id": "cable_crossover",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+          "exercise_id": "rear_delt_fly",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Uginania młotkowe",
+          "exercise_id": "hammer_curl",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "French press ze sztangą stojąc",
+          "exercise_id": "french_press",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "upper_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Leg press",
+          "exercise_id": "leg_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wejścia na ławkę z hantlami",
+          "exercise_id": "step_up",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 2,
+          "reps": "10-20",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Pallof press na wyciągu",
+          "exercise_id": "pallof_press",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "lower_b"
+        }
+      ],
+      "schedule_diagnostics": {
+        "requested_training_days": 4,
+        "scheduled_training_days": 4,
+        "unmet_training_days": 0,
+        "strength_training_days": [
+          "Czwartek",
+          "Piątek",
+          "Poniedziałek",
+          "Wtorek"
+        ],
+        "sport_training_days": [],
+        "overlap_days": [],
+        "sport_windows": {},
+        "sport_intensities": {},
+        "sport_load_per_day": {},
+        "strength_availability_windows": {},
+        "time_window_conflicts": [],
+        "scheduling_information_complete": false,
+        "sport_reserved_days": [],
+        "excluded_days": [],
+        "split": "upper_lower_4",
+        "notes": [
+          "Objętość poniżej celu: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), przydzielono 12 (brakuje 1). Grupa barki boczne: 9 serii (główne 8 + pomocnicze 1), przydzielono 10 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 8 (brakuje 2). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 7 (brakuje 1). Grupa biceps: 8 serii (główne 8 + pomocnicze 0), przydzielono 9 (brakuje 1).",
+          "Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 12, w suficie 20. Grupa triceps: 10 serii (główne 7 + pomocnicze 3), powyżej przydziału 9, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 4, w suficie 10. Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), powyżej przydziału 10, w suficie 17. Grupa dwugłowe: 10 serii (główne 10 + pomocnicze 0), powyżej przydziału 8, w suficie 15. Grupa glutes: 9 serii (główne 3 + pomocnicze 6), powyżej przydziału 8, w suficie 15."
+        ]
+      },
+      "reduced_days": [],
+      "notes": []
+    },
+    "quality_score": 98,
+    "quality_band": "A",
+    "confidence": "wysoki",
+    "safety_level": "brak",
+    "area_scores": {
+      "A1": {
+        "score": 100,
+        "justification": "Obejrzał 27 ćwiczeń (12 złożonych, 15 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, lunge, squat, vertical_pull, vertical_push. Brakujące kluczowe: brak.",
+        "reason_codes": []
+      },
+      "A2": {
+        "score": 100,
+        "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 8, 'calves': 6, 'chest': 11, 'front_delts': 3, 'glutes': 3, 'hamstrings': 10, 'lats': 3, 'quads': 11, 'rear_delts': 6, 'side_delts': 8, 'triceps': 7}. Maksymalna objętość w jednym dniu: 27 serii.",
+        "reason_codes": []
+      },
+      "A3": {
+        "score": 90,
+        "justification": "27 ćwiczeń w planie. 27 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": [
+          "A3-MISSING_RISR_ALL"
+        ]
+      },
+      "A4": {
+        "score": 100,
+        "justification": "4 dni treningowych, 3 dni wolnych. Dni z treningiem tej samej partii po sobie: brak. Wynik regeneracji: nieznany.",
+        "reason_codes": []
+      },
+      "A5": {
+        "score": 100,
+        "justification": "27 ćwiczeń, 27 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 23. Historia adaptacji: nie.",
+        "reason_codes": []
+      },
+      "A6": {
+        "score": 100,
+        "justification": "Brak wykrytych zagrożeń bezpieczeństwa na podstawie dostępnych danych.",
+        "reason_codes": []
+      },
+      "A7": {
+        "score": 100,
+        "justification": "4 dni treningowych (zadeklarowano: 4). 27/27 ćwiczeń z instrukcjami wykonania.",
+        "reason_codes": []
+      }
+    },
+    "safety_threats": [],
+    "contract_issues": [],
+    "soft_findings": [
+      [
+        "A3-MISSING_RISR_ALL",
+        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+      ]
+    ],
+    "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
+    "recommendations": [
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+    ],
+    "missing_data": [],
+    "exercises": [
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie sztangi leżąc",
+        "exercise_id": "barbell_bench_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wiosłowanie na maszynie siedząc (cable row)",
+        "exercise_id": "seated_cable_row",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie hantli nad głowę siedząc",
+        "exercise_id": "seated_dumbbell_press",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+        "exercise_id": "lat_pulldown",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Face pull na wyciągu (z liną)",
+        "exercise_id": "face_pull",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Uginania na wyciągu",
+        "exercise_id": "cable_curl",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Prostowanie ramion na wyciągu",
+        "exercise_id": "triceps_pushdown",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Przysiad ze sztangą",
+        "exercise_id": "back_squat",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wykroki bułgarskie (na ławce)",
+        "exercise_id": "bulgarian_split_squat",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 2,
+        "reps": "10-20",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Crunch na maszynie z linką",
+        "exercise_id": "cable_crunch",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_a"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Wyciskanie sztangi na ławce skosnej",
+        "exercise_id": "incline_barbell_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Wiosłowanie sztangą w opadzie tułowia",
+        "exercise_id": "barbell_row",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Rozpiętki na bramie (kabel dolny)",
+        "exercise_id": "cable_crossover",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+        "exercise_id": "rear_delt_fly",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Uginania młotkowe",
+        "exercise_id": "hammer_curl",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "French press ze sztangą stojąc",
+        "exercise_id": "french_press",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "upper_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Leg press",
+        "exercise_id": "leg_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wejścia na ławkę z hantlami",
+        "exercise_id": "step_up",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 2,
+        "reps": "10-20",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Pallof press na wyciągu",
+        "exercise_id": "pallof_press",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "lower_b"
+      }
+    ]
+  },
+  {
+    "key": "p5_athlete_basketball",
+    "label": "Koszykarz — siła + wymagający sport (koszykówka 3x/tydzień)",
+    "plan_summary": {
+      "training_days": 3,
+      "total_exercises": 19,
+      "total_sets": 63,
+      "total_minutes": 173,
+      "avg_minutes_per_session": 57.7,
+      "split_key": "full_body_3",
+      "weekly_goal": "masa mięśniowa",
+      "exercises": [
+        {
+          "day": "Wtorek",
+          "name": "Przysiad ze sztangą",
+          "exercise_id": "back_squat",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wyciskanie sztangi leżąc",
+          "exercise_id": "barbell_bench_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wiosłowanie na maszynie siedząc (cable row)",
+          "exercise_id": "seated_cable_row",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 4,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Crunch na maszynie z linką",
+          "exercise_id": "cable_crunch",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Rumuński martwy ciąg ze sztangą",
+          "exercise_id": "romanian_deadlift",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Wyciskanie hantli nad głowę siedząc",
+          "exercise_id": "seated_dumbbell_press",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+          "exercise_id": "lat_pulldown",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Rozpiętki na bramie (kabel dolny)",
+          "exercise_id": "cable_crossover",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Uginania na wyciągu",
+          "exercise_id": "cable_curl",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Czwartek",
+          "name": "Uginanie nóg leżąc",
+          "exercise_id": "leg_curl",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Sobota",
+          "name": "Przysiad goblet z hantlem",
+          "exercise_id": "goblet_squat",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Sobota",
+          "name": "Hip thrust ze sztanga",
+          "exercise_id": "hip_thrust",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Sobota",
+          "name": "Wyciskanie sztangi na ławce skosnej",
+          "exercise_id": "incline_barbell_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Sobota",
+          "name": "Wiosłowanie sztangą w opadzie tułowia",
+          "exercise_id": "barbell_row",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Sobota",
+          "name": "Pallof press na wyciągu",
+          "exercise_id": "pallof_press",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Sobota",
+          "name": "Wspięcia na palce stojąc",
+          "exercise_id": "standing_calf_raise",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        }
+      ],
+      "schedule_diagnostics": {
+        "requested_training_days": 3,
+        "scheduled_training_days": 3,
+        "unmet_training_days": 0,
+        "strength_training_days": [
+          "Czwartek",
+          "Sobota",
+          "Wtorek"
+        ],
+        "sport_training_days": [
+          "Piątek",
+          "Poniedziałek",
+          "Środa"
+        ],
+        "overlap_days": [],
+        "sport_windows": {},
+        "sport_intensities": {},
+        "sport_load_per_day": {},
+        "strength_availability_windows": {},
+        "time_window_conflicts": [],
+        "scheduling_information_complete": false,
+        "sport_reserved_days": [
+          "Piątek",
+          "Poniedziałek",
+          "Środa"
+        ],
+        "excluded_days": [],
+        "split": "full_body_3",
+        "notes": [
+          "Uwzględniono specjalizację sportową: motoryka.",
+          "Objętość poniżej celu: Grupa barki boczne: 5 serii (główne 4 + pomocnicze 1), przydzielono 11 (brakuje 6). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 9 (brakuje 9). Grupa biceps: 3 serii (główne 3 + pomocnicze 0), przydzielono 6 (brakuje 3). Grupa triceps: 3 serii (główne 0 + pomocnicze 3), przydzielono 6 (brakuje 3). Grupa czworogłowe: 7 serii (główne 7 + pomocnicze 0), przydzielono 13 (brakuje 6). Grupa dwugłowe: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa glutes: 8 serii (główne 3 + pomocnicze 5), przydzielono 8 (brakuje 0). Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3).",
+          "Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 17. Grupa plecy: 17 serii (główne 11 + pomocnicze 6), powyżej przydziału 12, w suficie 20. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 4, w suficie 10."
+        ]
+      },
+      "reduced_days": [],
+      "notes": []
+    },
+    "quality_score": 98,
+    "quality_band": "A",
+    "confidence": "wysoki",
+    "safety_level": "brak",
+    "area_scores": {
+      "A1": {
+        "score": 100,
+        "justification": "Obejrzał 19 ćwiczeń (11 złożonych, 8 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, squat, vertical_pull, vertical_push. Brakujące kluczowe: brak.",
+        "reason_codes": []
+      },
+      "A2": {
+        "score": 100,
+        "justification": "3 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 8, 'biceps': 3, 'calves': 6, 'chest': 11, 'front_delts': 3, 'glutes': 3, 'hamstrings': 9, 'lats': 3, 'quads': 7, 'side_delts': 4}. Maksymalna objętość w jednym dniu: 25 serii.",
+        "reason_codes": []
+      },
+      "A3": {
+        "score": 90,
+        "justification": "19 ćwiczeń w planie. 19 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": [
+          "A3-MISSING_RISR_ALL"
+        ]
+      },
+      "A4": {
+        "score": 100,
+        "justification": "3 dni treningowych, 4 dni wolnych. Dni z treningiem tej samej partii po sobie: brak. Wynik regeneracji: nieznany.",
+        "reason_codes": []
+      },
+      "A5": {
+        "score": 100,
+        "justification": "19 ćwiczeń, 19 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 18. Historia adaptacji: nie.",
+        "reason_codes": []
+      },
+      "A6": {
+        "score": 100,
+        "justification": "Brak wykrytych zagrożeń bezpieczeństwa na podstawie dostępnych danych.",
+        "reason_codes": []
+      },
+      "A7": {
+        "score": 100,
+        "justification": "3 dni treningowych (zadeklarowano: 3). 19/19 ćwiczeń z instrukcjami wykonania.",
+        "reason_codes": []
+      }
+    },
+    "safety_threats": [],
+    "contract_issues": [],
+    "soft_findings": [
+      [
+        "A3-MISSING_RISR_ALL",
+        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+      ]
+    ],
+    "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
+    "recommendations": [
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+    ],
+    "missing_data": [],
+    "exercises": [
+      {
+        "day": "Wtorek",
+        "name": "Przysiad ze sztangą",
+        "exercise_id": "back_squat",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wyciskanie sztangi leżąc",
+        "exercise_id": "barbell_bench_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wiosłowanie na maszynie siedząc (cable row)",
+        "exercise_id": "seated_cable_row",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 4,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Crunch na maszynie z linką",
+        "exercise_id": "cable_crunch",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Rumuński martwy ciąg ze sztangą",
+        "exercise_id": "romanian_deadlift",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Wyciskanie hantli nad głowę siedząc",
+        "exercise_id": "seated_dumbbell_press",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+        "exercise_id": "lat_pulldown",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Rozpiętki na bramie (kabel dolny)",
+        "exercise_id": "cable_crossover",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Uginania na wyciągu",
+        "exercise_id": "cable_curl",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Czwartek",
+        "name": "Uginanie nóg leżąc",
+        "exercise_id": "leg_curl",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Sobota",
+        "name": "Przysiad goblet z hantlem",
+        "exercise_id": "goblet_squat",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Sobota",
+        "name": "Hip thrust ze sztanga",
+        "exercise_id": "hip_thrust",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Sobota",
+        "name": "Wyciskanie sztangi na ławce skosnej",
+        "exercise_id": "incline_barbell_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Sobota",
+        "name": "Wiosłowanie sztangą w opadzie tułowia",
+        "exercise_id": "barbell_row",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Sobota",
+        "name": "Pallof press na wyciągu",
+        "exercise_id": "pallof_press",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Sobota",
+        "name": "Wspięcia na palce stojąc",
+        "exercise_id": "standing_calf_raise",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      }
+    ]
+  },
+  {
+    "key": "p6_limited_time_equipment",
+    "label": "Ograniczony czas i sprzęt — 2 dni, hantle + ławka",
+    "plan_summary": {
+      "training_days": 2,
+      "total_exercises": 12,
+      "total_sets": 36,
+      "total_minutes": 89,
+      "avg_minutes_per_session": 44.5,
+      "split_key": "full_body_2",
+      "weekly_goal": "redukcja tkanki tłuszczowej",
+      "exercises": [
+        {
+          "day": "Wtorek",
+          "name": "Przysiad goblet z hantlem",
+          "exercise_id": "goblet_squat",
+          "sets": 3,
+          "reps": "8-15",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 2,
+          "reps": "8-15",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wyciskanie hantli na skosie dodatnim",
+          "exercise_id": "incline_dumbbell_press",
+          "sets": 4,
+          "reps": "8-15",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Wiosłowanie hantlami na ławce skosnej",
+          "exercise_id": "chest_supported_row",
+          "sets": 4,
+          "reps": "8-15",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Unoszenie hantli bokiem",
+          "exercise_id": "lateral_raise",
+          "sets": 3,
+          "reps": "12-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Wtorek",
+          "name": "Plank przedni",
+          "exercise_id": "plank",
+          "sets": 2,
+          "reps": "45-60 s",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Sobota",
+          "name": "Hip thrust z hantlem",
+          "exercise_id": "dumbbell_hip_thrust",
+          "sets": 3,
+          "reps": "8-15",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Sobota",
+          "name": "Wyciskanie hantli nad głowę siedząc",
+          "exercise_id": "seated_dumbbell_press",
+          "sets": 3,
+          "reps": "8-15",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Sobota",
+          "name": "Wiosłowanie hantlem jednostronnie",
+          "exercise_id": "one_arm_dumbbell_row",
+          "sets": 3,
+          "reps": "8-15",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Sobota",
+          "name": "Rozpiętki hantlami na podłodze",
+          "exercise_id": "floor_fly",
+          "sets": 4,
+          "reps": "12-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Sobota",
+          "name": "Uginania młotkowe",
+          "exercise_id": "hammer_curl",
+          "sets": 3,
+          "reps": "12-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Sobota",
+          "name": "Cobra w leżeniu przodem",
+          "exercise_id": "prone_cobra",
+          "sets": 2,
+          "reps": "12-20",
+          "focus": "full_body_b"
+        }
+      ],
+      "schedule_diagnostics": {
+        "requested_training_days": 2,
+        "scheduled_training_days": 2,
+        "unmet_training_days": 0,
+        "strength_training_days": [
+          "Sobota",
+          "Wtorek"
+        ],
+        "sport_training_days": [],
+        "overlap_days": [],
+        "sport_windows": {},
+        "sport_intensities": {},
+        "sport_load_per_day": {},
+        "strength_availability_windows": {},
+        "time_window_conflicts": [],
+        "scheduling_information_complete": false,
+        "sport_reserved_days": [],
+        "excluded_days": [],
+        "split": "full_body_2",
+        "notes": [
+          "Objętość poniżej celu: Grupa klatka: 8 serii (główne 8 + pomocnicze 0), przydzielono 9 (brakuje 1). Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 6 (brakuje 2). Grupa rear_delts: 2 serii (główne 0 + pomocnicze 2), przydzielono 3 (brakuje 1). Grupa brzuch: 2 serii (główne 2 + pomocnicze 0), przydzielono 4 (brakuje 2). Grupa czworogłowe: 3 serii (główne 3 + pomocnicze 0), przydzielono 8 (brakuje 5). Grupa dwugłowe: 3 serii (główne 2 + pomocnicze 1), przydzielono 7 (brakuje 4). Grupa glutes: 5 serii (główne 3 + pomocnicze 2), przydzielono 6 (brakuje 1).",
+          "Uwaga objętości: Grupa plecy: 11 serii (główne 9 + pomocnicze 2), powyżej przydziału 10, w suficie 13. Grupa front_delts: 4 serii (główne 3 + pomocnicze 1), powyżej przydziału 3, w suficie 10."
+        ]
+      },
+      "reduced_days": [],
+      "notes": []
+    },
+    "quality_score": 98,
+    "quality_band": "A",
+    "confidence": "wysoki",
+    "safety_level": "brak",
+    "area_scores": {
+      "A1": {
+        "score": 96,
+        "justification": "Obejrzał 12 ćwiczeń (7 złożonych, 5 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, squat, vertical_push. Brakujące kluczowe: vertical_pull.",
+        "reason_codes": [
+          "A1-MISSING_PATTERNS"
+        ]
+      },
+      "A2": {
+        "score": 100,
+        "justification": "2 dni treningowych w tygodniu. Objętość per partia: {'abs': 2, 'back': 7, 'biceps': 3, 'chest': 8, 'front_delts': 3, 'glutes': 3, 'hamstrings': 2, 'lower_back': 2, 'quads': 3, 'side_delts': 3}. Maksymalna objętość w jednym dniu: 18 serii.",
+        "reason_codes": []
+      },
+      "A3": {
+        "score": 90,
+        "justification": "12 ćwiczeń w planie. 11 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": [
+          "A3-EXTREME_REPS",
+          "A3-MISSING_RISR_PARTIAL"
+        ]
+      },
+      "A4": {
+        "score": 100,
+        "justification": "2 dni treningowych, 5 dni wolnych. Dni z treningiem tej samej partii po sobie: brak. Wynik regeneracji: nieznany.",
+        "reason_codes": []
+      },
+      "A5": {
+        "score": 100,
+        "justification": "12 ćwiczeń, 12 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 12. Historia adaptacji: nie.",
+        "reason_codes": []
+      },
+      "A6": {
+        "score": 100,
+        "justification": "Brak wykrytych zagrożeń bezpieczeństwa na podstawie dostępnych danych.",
+        "reason_codes": []
+      },
+      "A7": {
+        "score": 100,
+        "justification": "2 dni treningowych (zadeklarowano: 2). 12/12 ćwiczeń z instrukcjami wykonania.",
+        "reason_codes": []
+      }
+    },
+    "safety_threats": [],
+    "contract_issues": [],
+    "soft_findings": [
+      [
+        "A1-MISSING_PATTERNS",
+        "Brak kluczowych wzorców ruchu: vertical_pull."
+      ],
+      [
+        "A3-EXTREME_REPS",
+        "Plank przedni: zakres powtórzeń 45-60 s — powyżej typowego zakresu treningowego."
+      ],
+      [
+        "A3-MISSING_RISR_PARTIAL",
+        "Brak RIR/wysiłku dla 11/12 ćwiczeń."
+      ]
+    ],
+    "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
+    "recommendations": [
+      "[A1] Zobacz uzasadnienie oceny dla szczegółów.",
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów.",
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+    ],
+    "missing_data": [],
+    "exercises": [
+      {
+        "day": "Wtorek",
+        "name": "Przysiad goblet z hantlem",
+        "exercise_id": "goblet_squat",
+        "sets": 3,
+        "reps": "8-15",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 2,
+        "reps": "8-15",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wyciskanie hantli na skosie dodatnim",
+        "exercise_id": "incline_dumbbell_press",
+        "sets": 4,
+        "reps": "8-15",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Wiosłowanie hantlami na ławce skosnej",
+        "exercise_id": "chest_supported_row",
+        "sets": 4,
+        "reps": "8-15",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Unoszenie hantli bokiem",
+        "exercise_id": "lateral_raise",
+        "sets": 3,
+        "reps": "12-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Wtorek",
+        "name": "Plank przedni",
+        "exercise_id": "plank",
+        "sets": 2,
+        "reps": "45-60 s",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Sobota",
+        "name": "Hip thrust z hantlem",
+        "exercise_id": "dumbbell_hip_thrust",
+        "sets": 3,
+        "reps": "8-15",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Sobota",
+        "name": "Wyciskanie hantli nad głowę siedząc",
+        "exercise_id": "seated_dumbbell_press",
+        "sets": 3,
+        "reps": "8-15",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Sobota",
+        "name": "Wiosłowanie hantlem jednostronnie",
+        "exercise_id": "one_arm_dumbbell_row",
+        "sets": 3,
+        "reps": "8-15",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Sobota",
+        "name": "Rozpiętki hantlami na podłodze",
+        "exercise_id": "floor_fly",
+        "sets": 4,
+        "reps": "12-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Sobota",
+        "name": "Uginania młotkowe",
+        "exercise_id": "hammer_curl",
+        "sets": 3,
+        "reps": "12-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Sobota",
+        "name": "Cobra w leżeniu przodem",
+        "exercise_id": "prone_cobra",
+        "sets": 2,
+        "reps": "12-20",
+        "focus": "full_body_b"
+      }
+    ]
+  },
+  {
+    "key": "p7_low_recovery_stress",
+    "label": "Niska regeneracja — stres, mało snu (3 dni, profil niskiej regeneracji)",
+    "plan_summary": {
+      "training_days": 3,
+      "total_exercises": 12,
+      "total_sets": 36,
+      "total_minutes": 104,
+      "avg_minutes_per_session": 34.7,
+      "split_key": "full_body_3",
+      "weekly_goal": "masa mięśniowa",
+      "exercises": [
+        {
+          "day": "Poniedziałek",
+          "name": "Przysiad goblet z hantlem",
+          "exercise_id": "goblet_squat",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Rumuński martwy ciąg z hantlami",
+          "exercise_id": "romanian_deadlift_dumbbell",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Wyciskanie sztangi leżąc",
+          "exercise_id": "barbell_bench_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Poniedziałek",
+          "name": "Prostowanie ramion na wyciągu",
+          "exercise_id": "triceps_pushdown",
+          "sets": 3,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Środa",
+          "name": "Hip thrust z hantlem",
+          "exercise_id": "dumbbell_hip_thrust",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Wyciskanie hantli nad głowę siedząc",
+          "exercise_id": "seated_dumbbell_press",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+          "exercise_id": "lat_pulldown",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Środa",
+          "name": "Rozpiętki hantlami na podłodze",
+          "exercise_id": "floor_fly",
+          "sets": 2,
+          "reps": "10-20",
+          "focus": "full_body_b"
+        },
+        {
+          "day": "Piątek",
+          "name": "Leg press",
+          "exercise_id": "leg_press",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wznosy tułowia na ławce rzymskiej",
+          "exercise_id": "back_extension",
+          "sets": 3,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Wyciskanie hantli na skosie dodatnim",
+          "exercise_id": "incline_dumbbell_press",
+          "sets": 4,
+          "reps": "6-12",
+          "focus": "full_body_a"
+        },
+        {
+          "day": "Piątek",
+          "name": "Cobra w leżeniu przodem",
+          "exercise_id": "prone_cobra",
+          "sets": 2,
+          "reps": "10-20",
+          "focus": "full_body_a"
+        }
+      ],
+      "schedule_diagnostics": {
+        "requested_training_days": 3,
+        "scheduled_training_days": 3,
+        "unmet_training_days": 0,
+        "strength_training_days": [
+          "Piątek",
+          "Poniedziałek",
+          "Środa"
+        ],
+        "sport_training_days": [],
+        "overlap_days": [],
+        "sport_windows": {},
+        "sport_intensities": {},
+        "sport_load_per_day": {},
+        "strength_availability_windows": {},
+        "time_window_conflicts": [],
+        "scheduling_information_complete": false,
+        "sport_reserved_days": [],
+        "excluded_days": [],
+        "split": "full_body_3",
+        "notes": [
+          "Objętość poniżej celu: Grupa plecy: 10 serii (główne 8 + pomocnicze 2), przydzielono 11 (brakuje 1). Grupa barki boczne: 1 serii (główne 0 + pomocnicze 1), przydzielono 6 (brakuje 5). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 3 (brakuje 2). Grupa brzuch: 0 serii (główne 0 + pomocnicze 0), przydzielono 5 (brakuje 5). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Grupa dwugłowe: 5 serii (główne 3 + pomocnicze 2), przydzielono 8 (brakuje 3).",
+          "Uwaga objętości: Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), powyżej przydziału 3, w suficie 10. Grupa glutes: 8 serii (główne 3 + pomocnicze 5), powyżej przydziału 6, w suficie 10."
+        ]
+      },
+      "reduced_days": [],
+      "notes": []
+    },
+    "quality_score": 97,
+    "quality_band": "A",
+    "confidence": "wysoki",
+    "safety_level": "brak",
+    "area_scores": {
+      "A1": {
+        "score": 92,
+        "justification": "Obejrzał 12 ćwiczeń (9 złożonych, 3 izolacyjnych). Wzorce ruchu obecne: hinge, horizontal_push, isolation, squat, vertical_pull, vertical_push. Brakujące kluczowe: core, horizontal_pull.",
+        "reason_codes": [
+          "A1-MISSING_PATTERNS"
+        ]
+      },
+      "A2": {
+        "score": 100,
+        "justification": "3 dni treningowych w tygodniu. Objętość per partia: {'chest': 10, 'front_delts': 3, 'glutes': 3, 'hamstrings': 3, 'lats': 3, 'lower_back': 5, 'quads': 6, 'triceps': 3}. Maksymalna objętość w jednym dniu: 13 serii.",
+        "reason_codes": []
+      },
+      "A3": {
+        "score": 95,
+        "justification": "12 ćwiczeń w planie. 9 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": [
+          "A3-MISSING_RISR_PARTIAL"
+        ]
+      },
+      "A4": {
+        "score": 95,
+        "justification": "3 dni treningowych, 4 dni wolnych. Dni z treningiem tej samej partii po sobie: brak. Wynik regeneracji: 3.",
+        "reason_codes": [
+          "A4-LOW_RECOVERY_NO_ADJUSTMENT"
+        ]
+      },
+      "A5": {
+        "score": 100,
+        "justification": "12 ćwiczeń, 12 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 12. Historia adaptacji: nie.",
+        "reason_codes": []
+      },
+      "A6": {
+        "score": 100,
+        "justification": "Brak wykrytych zagrożeń bezpieczeństwa na podstawie dostępnych danych.",
+        "reason_codes": []
+      },
+      "A7": {
+        "score": 100,
+        "justification": "3 dni treningowych (zadeklarowano: 3). 12/12 ćwiczeń z instrukcjami wykonania.",
+        "reason_codes": []
+      }
+    },
+    "safety_threats": [],
+    "contract_issues": [],
+    "soft_findings": [
+      [
+        "A1-MISSING_PATTERNS",
+        "Brak kluczowych wzorców ruchu: core, horizontal_pull."
+      ],
+      [
+        "A3-MISSING_RISR_PARTIAL",
+        "Brak RIR/wysiłku dla 9/12 ćwiczeń."
+      ],
+      [
+        "A4-LOW_RECOVERY_NO_ADJUSTMENT",
+        "Niski wynik regeneracji (3/10) — plan nie zawiera widocznej redukcji objętości/intensywności."
+      ]
+    ],
+    "summary": "Plan oceniony na 97/100 (band A) — brak bezpieczeństwa.",
+    "recommendations": [
+      "[A1] Zobacz uzasadnienie oceny dla szczegółów.",
+      "[A3] Zobacz uzasadnienie oceny dla szczegółów.",
+      "[A4] Zobacz uzasadnienie oceny dla szczegółów."
+    ],
+    "missing_data": [],
+    "exercises": [
+      {
+        "day": "Poniedziałek",
+        "name": "Przysiad goblet z hantlem",
+        "exercise_id": "goblet_squat",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Rumuński martwy ciąg z hantlami",
+        "exercise_id": "romanian_deadlift_dumbbell",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Wyciskanie sztangi leżąc",
+        "exercise_id": "barbell_bench_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Poniedziałek",
+        "name": "Prostowanie ramion na wyciągu",
+        "exercise_id": "triceps_pushdown",
+        "sets": 3,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Środa",
+        "name": "Hip thrust z hantlem",
+        "exercise_id": "dumbbell_hip_thrust",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Wyciskanie hantli nad głowę siedząc",
+        "exercise_id": "seated_dumbbell_press",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+        "exercise_id": "lat_pulldown",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Środa",
+        "name": "Rozpiętki hantlami na podłodze",
+        "exercise_id": "floor_fly",
+        "sets": 2,
+        "reps": "10-20",
+        "focus": "full_body_b"
+      },
+      {
+        "day": "Piątek",
+        "name": "Leg press",
+        "exercise_id": "leg_press",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wznosy tułowia na ławce rzymskiej",
+        "exercise_id": "back_extension",
+        "sets": 3,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Wyciskanie hantli na skosie dodatnim",
+        "exercise_id": "incline_dumbbell_press",
+        "sets": 4,
+        "reps": "6-12",
+        "focus": "full_body_a"
+      },
+      {
+        "day": "Piątek",
+        "name": "Cobra w leżeniu przodem",
+        "exercise_id": "prone_cobra",
+        "sets": 2,
+        "reps": "10-20",
+        "focus": "full_body_a"
+      }
+    ]
+  }
+]
