@@ -7,6 +7,8 @@
 **Last reviewed:** 2026-12-10
 **Current repository snapshot:** public `main` at `e1288362a92aff896fed7dca0dcb0927b11cfd40`
 
+> **Training-system execution plan:** See [docs/TRAINING_INTELLIGENCE_ROADMAP.md](docs/TRAINING_INTELLIGENCE_ROADMAP.md) for the active, quality-gated sequence for generator, progression, evaluation and adaptation work. This specialised roadmap takes precedence for training-intelligence execution; this document remains the broader product direction.
+>
 > **Current checkpoint (2026-12-10):** The repository already contains generator v2, real training execution/history, progression, adaptive-plan revisions, recovery constraints, goals, Decision Engine and TODAY integration. The current public `main` CI is failing (run #845); the current-state report records exact failures. The local Training Intelligence Lab Phase 0 commit `d1b1753` was not present on public `main` during review, so it must be synchronized before agents rely on its evaluator/diagnostics. See [docs/EVOLVE_CURRENT_STATE.md](docs/EVOLVE_CURRENT_STATE.md) for the code map, confirmed status, blockers and next steps. Historical checkpoints below are retained as history, not as the current status ledger.
 
 ---

@@ -5,9 +5,10 @@ Ten katalog zawiera dokumenty opisujące aktualną architekturę, wymagania dome
 ## Zacznij tutaj
 
 1. **[Aktualny stan repozytorium i handoff dla AI](EVOLVE_CURRENT_STATE.md)** — główny raport: co istnieje, jak działa, jakie są ograniczenia, co wymaga naprawy i gdzie kolejne AI powinno zacząć pracę.
-2. **[Kierunek systemu treningu siłowego](STRENGTH_TRAINING_SYSTEM_DIRECTION.md)** — wymagania produktowe dotyczące generatora, ćwiczeń, obciążeń, progresji, bezpieczeństwa i walidacji.
-3. **[Plan produktu EVOLVE](../EVOLVE_PRODUCT_PLAN.md)** — kierunek i kolejność rozwoju całej aplikacji.
-4. **[Instrukcje dla agentów](../AGENTS.md)** — zasady bezpiecznej pracy z repozytorium.
+2. **[Roadmap rozwoju inteligencji treningowej](TRAINING_INTELLIGENCE_ROADMAP.md)** — aktywny plan wykonawczy, kolejność prac i bramki jakości.
+3. **[Kierunek systemu treningu siłowego](STRENGTH_TRAINING_SYSTEM_DIRECTION.md)** — wymagania produktowe dotyczące generatora, ćwiczeń, obciążeń, progresji, bezpieczeństwa i walidacji.
+4. **[Plan produktu EVOLVE](../EVOLVE_PRODUCT_PLAN.md)** — kierunek i kolejność rozwoju całej aplikacji.
+5. **[Instrukcje dla agentów](../AGENTS.md)** — zasady bezpiecznej pracy z repozytorium.
 
 ## Dokumenty techniczne według obszaru
 
