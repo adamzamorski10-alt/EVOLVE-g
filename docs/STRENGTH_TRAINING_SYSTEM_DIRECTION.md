@@ -1,11 +1,11 @@
 # EVOLVE — Strength Training System Direction
 
 **Document status:** Active product and engineering direction  
-**Last updated:** 2026-11-22  
+**Last updated:** 2026-12-10  
 **Scope:** Strength-training plan creation and its supporting user data, exercise selection, load prescription, progression and validation.  
 **Repository:** adamzamorski10-alt/EVOLVE-g
 
-> This document defines the intended product behavior and development direction. It is not proof that the current implementation already satisfies these requirements. Verify every implementation claim against current code and tests.
+ > This document defines intended product behavior and development direction; it is not the live implementation ledger. For the current code map, known blockers and status of implementation, use [docs/EVOLVE_CURRENT_STATE.md](EVOLVE_CURRENT_STATE.md). Verify every implementation claim against current code and tests.
 
 ## 1. Purpose and product outcome
 
@@ -260,7 +260,7 @@ Tests should assert the quality constraints and behavior, not brittle exact exer
 
 Work in small, reviewable stages. Do not combine discovery, implementation, broad regression and hostile audit into one task.
 
-### Stage A — Focused discovery (currently in progress)
+### Stage A — Focused discovery (historical sequencing; current status is in EVOLVE_CURRENT_STATE.md)
 Read-only audit of the real generation path, profile/assessment data flow, equipment model, exercise catalog, load estimation, progression and existing tests.
 
 **Exit gate:** report actual code paths, confirmed findings, missing data, preserved functionality, and prioritized gaps with file/line references. No code changes during discovery.
@@ -303,22 +303,13 @@ Run the relevant focused regression first, then the appropriate final regression
 - Report exact files changed, tests run and results, unresolved risks, and the next smallest step.
 - Do not claim a feature is complete merely because fields exist: verify **STORED → READ → USED → CHANGES BEHAVIOR → TESTED**.
 
-## 13. Current status and known initial observations
+## 13. Status note — updated 2026-12-10
 
-**Current work item:** focused read-only generator audit has been requested from the coding agent. Its response has not yet been reviewed in this project document.
+This document's earlier Stage A status and sample-plan observations describe the discovery state at the time they were written. They are retained as historical context and must not be treated as a current audit result.
 
-Initial observations from a sample plan generated for the example profile:
-- The plan repeated several pressing movements across all three sessions and appeared heavily chest-dominant.
-- Direct biceps work was absent despite a high biceps priority.
-- The plan included cable face pulls although cable equipment was not declared.
-- It included a 70 kg RDL prescription although the user's home load capacity was not known and the user reported not owning that amount of weight.
-- It prescribed 22 kg dumbbells for pressing despite the user reporting a much lower familiar working load (approximately 12 kg per dumbbell, with the exact exercise/setup still to be confirmed).
-- The plan's day labels contained a duplicate Friday where the third session was expected to be Sunday; verify whether this was a transcription issue or a generator/scheduling defect.
-- The plan contained substantial repeated chest work and limited lower-body movement-pattern coverage.
+The public `main` branch now contains the v2 split-based generator, exercise-selection and weekly-volume logic, load/progression support, and a broader training execution/adaptation loop. The current implementation map, latest CI state, confirmed blockers and next priorities are maintained in [EVOLVE_CURRENT_STATE.md](EVOLVE_CURRENT_STATE.md).
 
-These are observed sample-output issues, not yet proven root causes in code. The read-only audit must establish which are caused by profile defaults, data flow, catalog metadata, selection rules, load estimation, schedule mapping or user-interface rendering.
-
-A previous repository rollback reverted Stage 9E. Do not assume the reverted implementation is correct or restore it without investigating the reason for rollback and validating the smallest safe replacement.
+The Training Intelligence Lab Phase 0 work discussed in the development conversation was committed locally as `d1b1753`, but was not present on the public `main` snapshot reviewed on 2026-12-10. Do not assume its trace/evaluator modules are available to an agent using only this public branch until that commit is synchronized and verified.
 
 ## 14. Definition of done
 
