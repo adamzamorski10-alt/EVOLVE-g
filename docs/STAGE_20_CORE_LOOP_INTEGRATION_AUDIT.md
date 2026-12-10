@@ -1,6 +1,11 @@
 # Stage 20 — Core Loop Integration Audit
 
-Status: continued hostile integration audit on the isolated Stage 20 branch. No merge to main. External browser verification remains open. Legacy regression remains informational and non-blocking.
+**Current disposition (2026-12-10): Stage 20 PR #50 is MERGED into main.** The branch `stage-20-core-loop-integration-audit` is an ancestor of the current public `main`; statements below that say the stage is isolated or unmerged are historical checkpoints, not current branch status. External browser verification EV-022 remains PENDING. The latest public-main CI run #845 is failing; see `docs/EVOLVE_CURRENT_STATE.md` for exact current results. The legacy job is not the only failure.
+
+> The detailed entries below are preserved as a chronological audit log. Their per-checkpoint statuses describe the branch and date at which each entry was written; use the current disposition above and `docs/EVOLVE_CURRENT_STATE.md` for today's status.
+
+
+**Current disposition (2026-12-10): Stage 20 PR #50 is MERGED into main.** The branch `stage-20-core-loop-integration-audit` is an ancestor of the current public `main`; statements below that say the stage is isolated or unmerged are historical checkpoints, not current branch status. External browser verification EV-022 remains PENDING. The latest public-main CI run #845 is failing; see `docs/EVOLVE_CURRENT_STATE.md` for exact current results. The legacy job is not the only failure.
 
 ## Objective
 
