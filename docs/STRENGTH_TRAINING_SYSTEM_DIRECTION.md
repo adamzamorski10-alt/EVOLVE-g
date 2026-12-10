@@ -5,7 +5,7 @@
 **Scope:** Strength-training plan creation and its supporting user data, exercise selection, load prescription, progression and validation.  
 **Repository:** adamzamorski10-alt/EVOLVE-g
 
- > This document defines intended product behavior and development direction; it is not the live implementation ledger. For the current code map, known blockers and status of implementation, use [docs/EVOLVE_CURRENT_STATE.md](EVOLVE_CURRENT_STATE.md). Verify every implementation claim against current code and tests.
+> This document defines intended product behavior and development direction; it is not the live implementation ledger. For the current code map, known blockers and status of implementation, use [docs/EVOLVE_CURRENT_STATE.md](EVOLVE_CURRENT_STATE.md). Verify every implementation claim against current code and tests.
 
 ## 1. Purpose and product outcome
 
