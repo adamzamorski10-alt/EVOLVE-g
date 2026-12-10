@@ -1,0 +1,322 @@
+# EVOLVE — aktualny stan repozytorium i przewodnik przekazania
+
+> **Stan analizy:** 10 grudnia 2026  
+> **Repozytorium:** [adamzamorski10-alt/EVOLVE-g](https://github.com/adamzamorski10-alt/EVOLVE-g)  
+> **Przeanalizowana gałąź:** `main`  
+> **Commit bazowy:** `e1288362a92aff896fed7dca0dcb0927b11cfd40`  
+> **Zakres:** statyczna analiza kodu, struktury, dokumentacji, historii GitHub i ostatnich wyników CI. Nie wykonywano lokalnego uruchomienia aplikacji ani testów z tego środowiska.
+
+## 1. Najważniejszy wniosek
+
+EVOLVE nie jest już prostym generatorem treningów. Repozytorium zawiera rozbudowany, deterministyczny system obejmujący generowanie planu, wykonanie sesji, zapisywanie wyników, progresję, adaptację planu, recovery, cele, TODAY, ćwiczenia i wybrane funkcje koszykarskie oraz żywieniowe.
+
+**Obecny poziom:** zaawansowany prototyp / rozbudowany MVP z dużą częścią docelowego core loop już zaimplementowaną. Nie ma jednak podstaw, by uznać go za ukończony, zweryfikowany produkt na poziomie bardzo dobrego trenera personalnego. Największe braki dotyczą wiarygodności jakości decyzji treningowych, spójności i utrzymywalności architektury oraz aktualnego stanu testów i walidacji użytkowej.
+
+Najważniejsza decyzja produktowa pozostaje właściwa: rozwijać istniejący system, nie przepisywać go od zera; priorytetem ma być jakość generowania i adaptacji, a nie dodawanie kolejnych warstw infrastruktury.
+
+## 2. Krytyczna różnica między lokalnym repozytorium a GitHubem
+
+Ta analiza dotyczy **publicznej gałęzi GitHub `main`**, a nie lokalnego katalogu na komputerze.
+
+W historii tej współpracy pojawił się commit:
+
+- `d1b1753` — `feat(evolve): complete training intelligence lab phase 0`.
+
+Nie ma go w historii publicznej gałęzi `main` sprawdzonej podczas tej analizy. Nie ma też na tej gałęzi plików `app/diagnostics/`, `app/evaluation/`, migracji `evolve34diagnostic_traces.py` ani dokumentu `docs/EVOLVE_PHASE_0_CLOSURE.md`.
+
+Oznacza to, że **Training Intelligence Lab Phase 0, o którym rozmawialiśmy, nie jest jeszcze częścią przeanalizowanego snapshotu GitHub**. Zgodnie z wcześniejszym raportem commit został wykonany lokalnie, ale nie został wypchnięty. Nie należy więc zakładać, że inne AI pracujące wyłącznie na publicznym repozytorium ma dostęp do diagnostyki, evaluatora v1 i benchmarku siedmiu planów.
+
+Przed uznaniem dokumentacji za kompletną dla wszystkich agentów trzeba zsynchronizować lokalny commit z GitHubem i ponownie sprawdzić bazę dokumentacji. Nie należy wykonywać force-push ani resetować lokalnych zmian.
+
+## 3. Wielkość i struktura projektu
+
+Snapshot `main` zawiera 384 wpisy w drzewie repozytorium, w tym w przybliżeniu:
+
+| Obszar | Liczba / charakter |
+|---|---:|
+| Pliki Python | 221 |
+| Pliki testowe Python | 93 |
+| Pliki Markdown | 46 |
+| Migracje Alembic | 35 |
+| Pliki pod `app/` | 69 |
+
+To duży, rozwijany przez wiele etapów projekt, a nie mała aplikacja jednoplikowa.
+
+### Główne warstwy
+
+- **Backend:** FastAPI + SQLModel/SQLAlchemy, uruchamiany przez `main.py` i moduł `app`.
+- **Baza danych:** modele w `app/models.py`, sesje i engine w `app/database.py`, migracje w `alembic/versions/`.
+- **Frontend:** główny interfejs jest serwowany z rootowego `index.html`; to bardzo duży plik (ok. 2,6 MB), a nie osobny, nowoczesny frontendowy pakiet budowany z typowego projektu React/Vite.
+- **Domena treningowa:** `app/plan/`, `app/training/`, `app/exercises/`, `app/recovery/`, `app/goals/`, `app/decision_engine.py`, `app/today.py`.
+- **Pozostałe domeny:** `app/fitness/`, `app/nutrition/`, `app/ai/`, `app/notifications/`, `app/assessment/`, `app/health/`.
+
+### Ważne pliki startowe i integracyjne
+
+| Plik | Rola |
+|---|---|
+| `main.py` | Produkcyjny entrypoint Uvicorn; importuje `app`. |
+| `app/__init__.py` | Konfiguracja FastAPI, middleware, rejestracja routerów, obsługa błędów i serwowanie SPA. |
+| `app/models.py` | Kanoniczne modele danych SQLModel. |
+| `app/schemas.py` | Kontrakty wejścia/wyjścia i walidacja API. |
+| `app/config.py` | Konfiguracja środowiska, bazy, JWT, CORS i integracji. |
+| `alembic/versions/` | Historia schematu bazy danych. |
+| `index.html` | Główny frontend aplikacji. |
+
+**Uwaga architektoniczna:** `app/__init__.py` rejestruje również `legacy_router`. Ponadto `app/plan/deterministic.py` nadal importuje wybrane katalogi i helpery z `app.legacy_routes`. W repozytorium pozostaje też duży rootowy `fitai_api.py`, będący starszym, równoległym wejściem API. Aktywnym entrypointem wskazanym przez `main.py` i `render.yaml` jest jednak `main:app`. Nie należy mylić obecności legacy kodu z dowodem, że każdy jego endpoint jest aktywnie używany.
+
+## 4. Jak działa generowanie planu
+
+Główny przepływ:
+
+```
+Authenticated user
+  → profile + latest assessment + completed training evidence
+  → POST /app/plan/generate
+  → app/plan/routes.py::app_generate_plan
+  → app/plan/deterministic.py::build_deterministic_plan
+  → app/plan/generator_v2.py::build_split_plan
+  → weekly plan + rolling horizon + provenance
+  → persist in UserDB.weekly_plan_json
+```
+
+### Co już istnieje
+
+1. **Generator v2 jest domyślny.** `build_deterministic_plan()` deleguje do `build_split_plan()`; starszy generator v1 można wybrać flagą `PLAN_GENERATOR=v1`.
+2. **Plan jest oparty na danych profilu i oceny.** Przepływ przekazuje m.in. cel, wiek, częstotliwość, sport, priorytety, dostępny sprzęt, ograniczenia, dostępność, lokalizacje, doświadczenie siłowe i dane assessmentu.
+3. **Uwzględniane są dane treningowe.** Trasa pobiera historię ukończonych sesji i buduje progress evidence, które trafia do generatora.
+4. **Generator v2 ma strukturę tygodniową.** Wykorzystuje wybór splitu, szablony sesji, sloty wzorców ruchowych, selekcję i ranking kandydatów, alokację objętości oraz reguły uzupełniania planu.
+5. **Dobór ćwiczeń ma filtry.** Kod obejmuje dopasowanie sprzętu, poziomu, wzorca ruchowego, celu, przeciwwskazań oraz powtarzania ćwiczeń; istnieje też katalog ćwiczeń i moduł opisów.
+6. **Preskrypcja trenerska istnieje.** `_build_coaching_prescription()` generuje m.in. `target_rir`, `target_rpe`, przerwy, tempo, regułę progresji i instrukcję `how_to`. To ważne: nie wolno twierdzić, że generator w ogóle nie tworzy RIR/RPE. Trzeba sprawdzić, czy pola są zachowane w API, serializacji i UI oraz czy evaluator oczekuje tych samych nazw.
+7. **Plan ma provenance.** `_evolve_core` zapisuje fingerprint profilu, assessmentu i danych progresu. Przy kolejnym żądaniu plan może zostać ponownie użyty, jeżeli wejścia się nie zmieniły i użytkownik nie wymusił regeneracji.
+8. **Istnieje rolling horizon.** Plan tygodniowy jest rozszerzany o horyzont datowany z uwzględnieniem historii sesji.
+
+### Główne moduły generatora
+
+- `app/plan/routes.py` — API planowania, readiness, generowanie, zapis, pobieranie i podmiana elementów.
+- `app/plan/deterministic.py` — stabilna granica wejścia generatora i starszy fallback v1.
+- `app/plan/generator_v2.py` — główna logika generatora v2; duży moduł zawierający selekcję, szablony, objętość, preskrypcję i reguły.
+- `app/plan/weekly_planner.py` — tygodniowy budżet objętości i alokacja serii.
+- `app/plan/performance_signals.py` — sygnały sportowe i priorytetyzacja zadań sportowych.
+- `app/plan/progression_engine.py` — zakresy powtórzeń, szacowanie ciężaru początkowego i decyzje progresji.
+- `app/exercises/data.py`, `app/exercises/loader.py`, `app/exercise_descriptions.py` — katalog i metadane ćwiczeń.
+
+### Ograniczenia, których nie należy maskować
+
+- Duża część logiki generowania znajduje się w jednym pliku `generator_v2.py` (ok. 175 KB). Zmiana reguły może wpływać na kilka etapów planowania.
+- Granica między nowym plannerem a legacy nie jest całkowicie czysta: `deterministic.py` nadal korzysta z danych/helperów `legacy_routes.py`.
+- Obecność pól w profilu nie dowodzi, że każde z nich rzeczywiście zmienia plan. Nadal trzeba stosować zasadę: **STORED → READ → USED → CHANGES BEHAVIOR → TESTED**.
+- Statyczny przegląd kodu nie dowodzi, że wygenerowane plany są dobre w realnym użyciu. Potrzebne są przykładowe plany, ocena trenerska i obserwacja rzeczywistych sesji.
+
+## 5. Jak działa wykonanie, progresja i adaptacja
+
+Główny przepływ:
+
+```
+effective plan
+  → start session (immutable planned snapshot)
+  → log completed sets
+  → complete session
+  → canonical history/results
+  → evaluate performance
+  → update exercise progression
+  → build adaptive plan proposal
+  → preview / apply adaptive revision
+  → resolve next effective plan
+```
+
+### Wykonanie i historia
+
+`app/training/routes.py` obsługuje m.in.:
+- wybór aktualnego planu efektywnego;
+- start i wznowienie sesji;
+- snapshot planu na moment rozpoczęcia;
+- zapisywanie serii z ciężarem, powtórzeniami i RPE;
+- zakończenie sesji i utworzenie kanonicznych wyników ćwiczeń;
+- historię, rekordy, trendy i progres ćwiczeń.
+
+Modele kluczowe:
+- `TrainingSessionDB` — sesja i snapshot planu;
+- `TrainingSetResultDB` — wyniki poszczególnych serii;
+- `ExerciseResultDB` — kanoniczny wynik ćwiczenia z sesji;
+- `ExerciseProgressionDB` — stan kalibracji/progresji ćwiczenia;
+- `AdaptivePlanRevisionDB` — wersje adaptowanego planu.
+
+Dane sesji i serii są filtrowane po użytkowniku. Kod i testy zawierają zabezpieczenia dotyczące własności danych, wznowień oraz współbieżności.
+
+### Progresja ćwiczeń
+
+- `app/plan/progression_engine.py` zawiera podwójną progresję, progi wysiłku, obsługę stagnacji, ograniczenia sprzętu i kroki obciążenia.
+- `app/training/evaluation.py` ocenia wykonanie ćwiczeń i sesji na podstawie ukończonych serii, powtórzeń i RPE.
+- `app/training/adaptation.py` udostępnia ograniczoną, deterministyczną propozycję zmiany pojedynczego ćwiczenia.
+- Po zakończeniu sesji `app/training/routes.py` aktualizuje rekordy progresji.
+
+### Adaptacja całego planu
+
+W `app/training/routes.py` znajduje się również większa logika whole-plan adaptation. Na podstawie ostatnich ukończonych sesji analizuje m.in.:
+- stagnację ćwiczeń;
+- opuszczane sesje;
+- powtarzające się wysokie RPE;
+- potrzebę deloadu/zmiany objętości;
+- możliwość rotacji ćwiczeń;
+- sygnały progresji i utrzymania.
+
+Propozycja może być podglądana i następnie zastosowana jako wersjonowana rewizja. `_effective_plan()` wybiera adaptację, jeśli jej fingerprint bazowego planu nadal pasuje; w przeciwnym razie wraca do planu bazowego.
+
+**Ważna uwaga:** logika adaptacji, endpointy i część decyzji są skupione w bardzo dużym `app/training/routes.py` (ok. 157 KB). W repozytorium występuje kilka warstw oceny/progresji/adaptacji. Przed zmianami należy ustalić, która z nich jest kanoniczna dla konkretnego przepływu. Nie wolno zakładać, że sama obecność osobnego modułu oznacza, że wszystkie ścieżki z niego korzystają.
+
+## 6. Recovery, Decision Engine, TODAY i cele
+
+### Recovery
+`app/recovery/routes.py` wylicza readiness z dostępnych sygnałów check-in. Przy niewystarczającej liczbie danych zwraca `insufficient_data`; w przeciwnym razie rozróżnia stany gotowości i ograniczenia objętości. Wykrywa również utrzymujące się niskie wyniki. Recovery jest nakładane na plan efektywny jako ograniczenie przejściowe, a nie jako cicha zmiana zapisanej bazowej rewizji.
+
+### Decision Engine
+- `app/decision_service.py` pobiera i materializuje dane celów, treningu, recovery i nutrition.
+- `app/decision_engine.py` jest czystą, deterministyczną warstwą decyzyjną bez I/O i bez mutowania planu.
+- Priorytet mają braki krytycznych danych, recovery i aktywne ograniczenia; dopiero potem decyzje o progresji/utrzymaniu.
+- `app/today.py` mapuje wynik silnika na semantykę prezentacji TODAY; sam nie powinien wymyślać nowej decyzji treningowej.
+
+### Cele i postępy
+`app/goals/service.py` oraz `app/goals/training_state.py` obsługują cele, metryki, baseline/target/current, trend i stan realizacji. Moduły progress/history dostarczają dane na podstawie ukończonych sesji.
+
+### Koszykówka i sport
+Istnieją m.in. profile sportowe, harmonogram treningów sportowych, katalog drilli, zapisy prób sportowych i wyniki sesji drilli. Wspierające moduły znajdują się w `app/fitness/`, `app/plan/performance_signals.py` i trasach sportowych. Zakres i jakość sportowej adaptacji należy oceniać oddzielnie od generatora siłowego.
+
+### Nutrition i AI
+W repozytorium istnieją strukturalne wpisy żywieniowe, agregacje/adherence/response oraz ograniczona ścieżka adaptacji. Są również trasy AI i integracje modelowe. Nie należy jednak pozwalać, by rozwój kuchni AI, Discorda, płatności czy innych dodatków wyprzedzał poprawę głównego loopu treningowego.
+
+## 7. Dane, bezpieczeństwo i infrastruktura
+
+- Uwierzytelnianie i autoryzacja opierają się na JWT oraz zależnościach użytkownika.
+- W produkcji konfiguracja wymaga jawnego `DATABASE_URL`, `JWT_SECRET_KEY`, `CRON_SECRET` i poprawnego `CORS_ORIGINS`; konfiguracja fail-closed blokuje m.in. brak wymaganych sekretów i SQLite jako bazę produkcyjną.
+- `render.yaml` wskazuje `main:app`, migracje Alembic w build command i `DATABASE_URL` jako zmienną ustawianą poza repozytorium. Sam plik nie ujawnia rzeczywistej wartości ani aktualnego backendu wdrożenia.
+- Migracje mają 35 plików w `alembic/versions/`; należy zachować jedną głowę migracji i zgodność metadata modeli z migracjami.
+- Testy obejmują planowanie, trening, adaptację, cele, recovery, izolację użytkowników, migracje i E2E.
+
+## 8. Stan CI i zweryfikowane blokery
+
+Ostatni sprawdzony workflow na publicznym `main`:
+
+- Commit: `e1288362a92aff896fed7dca0dcb0927b11cfd40`
+- GitHub Actions run: [#845](https://github.com/adamzamorski10-alt/EVOLVE-g/actions/runs/47700779254)
+- Wynik ogólny: **FAILURE**.
+
+### Bieżąca regresja
+
+- **437 passed**
+- **33 failed**
+- **5 skipped**
+- **13 errors**
+
+Wśród błędów znajdują się m.in.:
+- rozbieżności kontraktu planowania (availability, wymaganie assessmentu, sportowe okna czasowe, niska regeneracja i diagnostyka konfliktów);
+- rozbieżności w podglądzie/aplikowaniu adaptacji;
+- niespójności testów UI i kontraktu danych;
+- błędy testów przeglądarkowych Playwright: Sync API jest uruchamiane wewnątrz pętli asyncio.
+
+To nie jest wynik, który można opisać jako „legacy-only informational failure”. Główna regresja jest czerwona i wymaga naprawy przed uznaniem bieżącej gałęzi za stabilną.
+
+### Migracje / zgodność metadata
+
+W dwóch jobach migracyjnych `alembic upgrade head` oraz `alembic current --check-heads` przechodzą, ale `alembic check` wykrywa różnicę nullable dla `users.gender`:
+
+`modify_nullable: users.gender — model dopuszcza NULL, a migracyjny schemat nie odpowiada metadata`.
+
+W efekcie dalsze asercje w tych jobach są pomijane. To potwierdzony problem zgodności modelu z migracją, a nie tylko ostrzeżenie.
+
+**Wniosek:** pierwszym zadaniem technicznym przed szerokimi zmianami funkcjonalnymi powinno być przywrócenie wiarygodnego zielonego CI i zgodności migracji. Nie oznacza to rozpoczęcia dużego refaktoru — najpierw należy rozdzielić i naprawić konkretne regresje.
+
+## 9. Status ważnych etapów i dokumentacji
+
+### Stage 20 — Core Loop Integration
+PR [#50](https://github.com/adamzamorski10-alt/EVOLVE-g/pull/50) ma status **merged**. Gałąź `stage-20-core-loop-integration-audit` jest przodkiem obecnego `main`. Dlatego stwierdzenia w starszych częściach `docs/STAGE_20_CORE_LOOP_INTEGRATION_AUDIT.md`, że Stage 20 pozostaje niezmiennie odizolowany i nie został scalony, są historyczne i nie opisują już stanu main.
+
+Nie oznacza to, że wszystkie zewnętrzne bramki zostały zaliczone. `docs/EXTERNAL_VERIFICATION.md` nadal oznacza EV-022 jako PENDING — chodzi o realne sprawdzenie przeglądarkowe, m.in. współbieżnych startów, zapisu serii podczas kończenia sesji, wznowienia i izolacji kont. CI nie zastępuje testu w prawdziwej przeglądarce.
+
+### Dokumenty, które były nieaktualne
+- Rootowy `README.md` opisywał dawną architekturę FitAI/Discord/JSON i zawierał nieaktualne instrukcje uruchomienia.
+- `EVOLVE_TODO.md` wskazywał ostatni audyt z 28 października.
+- `EVOLVE_PRODUCT_PLAN.md` zawierał wiele historycznych checkpointów z października bez jednego aktualnego podsumowania.
+- `docs/STAGE_20_CORE_LOOP_INTEGRATION_AUDIT.md` nie odzwierciedlał późniejszego merge PR #50.
+- `docs/STRENGTH_TRAINING_SYSTEM_DIRECTION.md` jest dokumentem wymagań i kierunku, a nie aktualnym rejestrem implementacji.
+
+## 10. Najważniejsze mocne strony
+
+1. Istnieje produkcyjny, deterministyczny przepływ generowania planu v2.
+2. Planowanie korzysta z profilu, assessmentu i historii treningowej oraz zapisuje provenance.
+3. Istnieje realny przepływ wykonania treningu z snapshotem, seriami i historią.
+4. Są osobne warstwy oceny wykonania, progresji i adaptacji, a także adaptacja całego planu.
+5. Recovery, Decision Engine i TODAY mają określone granice i semantykę.
+6. Katalog ćwiczeń, metadane, filtry sprzętu i testy są już znaczącym zasobem.
+7. Dane użytkownika są modelowane i filtrowane w wielu krytycznych przepływach; istnieje szeroka baza testów regresyjnych.
+
+## 11. Najważniejsze problemy i ryzyka — kolejność
+
+| Priorytet | Problem | Dlaczego ma znaczenie |
+|---|---|---|
+| P0 | Czerwony CI na aktualnym `main` | Nie mamy wiarygodnej bazy do oceny kolejnych zmian; część błędów dotyczy kluczowego planowania i adaptacji. |
+| P0 | Rozjazd metadata Alembic dla `users.gender` | Schemat i modele nie są w pełni zsynchronizowane; blokuje integrity gate. |
+| P1 | Zbyt duże, wielozadaniowe moduły | Generator, trening routes i app bootstrap są trudne do zmiany bez ryzyka regresji. |
+| P1 | Legacy coupling | Nowy planner korzysta z helperów legacy; legacy router jest nadal rejestrowany. |
+| P1 | Brak aktualnej, zsynchronizowanej dokumentacji i artefaktów Phase 0 na GitHub | Inne AI może pracować na niepełnym obrazie systemu. |
+| P1 | Brak zakończonego EV-022 browser verification | CI nie dowodzi poprawności rzeczywistego flow w UI i dwóch kartach. |
+| P2 | Brak dowodu jakości trenerskiej w długim horyzoncie | Testy reguł i benchmarki syntetyczne nie zastępują realnej oceny planów i odpowiedzi użytkownika. |
+
+## 12. Co może wykorzystać kolejne AI — mapa wejścia
+
+Zanim agent zmieni kod, powinien zacząć od tych plików:
+
+| Zadanie | Zacznij od |
+|---|---|
+| Generowanie planu | `app/plan/routes.py`, `app/plan/deterministic.py`, `app/plan/generator_v2.py` |
+| Split, objętość i alokacja tygodnia | `app/plan/generator_v2.py`, `app/plan/weekly_planner.py` |
+| Katalog i dobór ćwiczeń | `app/exercises/data.py`, `app/exercises/loader.py`, `app/plan/equipment_validator.py` |
+| Ciężar początkowy i progresja | `app/plan/progression_engine.py`, `app/training/routes.py` |
+| Rejestracja treningu | `app/training/routes.py`, `app/models.py`, `app/schemas.py` |
+| Ocena wykonania | `app/training/evaluation.py` |
+| Adaptacja ćwiczenia i planu | `app/training/adaptation.py`, `app/training/routes.py` |
+| Historia i progres | `app/training/history.py`, `app/training/progress.py`, `app/training/progress_routes.py` |
+| Recovery | `app/recovery/routes.py` |
+| Decision Engine / TODAY | `app/decision_service.py`, `app/decision_engine.py`, `app/today.py`, routery TODAY |
+| Cele | `app/goals/service.py`, `app/goals/training_state.py`, `app/goals/routes.py` |
+| Profil / kontrakty API | `app/models.py`, `app/schemas.py`, `app/fitness/routes.py` |
+| Baza / migracje | `app/database.py`, `app/config.py`, `alembic/versions/` |
+| Integracja API i frontend | `app/__init__.py`, `index.html`, `app/*/routes.py` |
+| Testy generatora | `tests/test_generator_v2_splits.py`, `tests/test_goal_aware_selection.py`, `tests/test_weekly_planner.py` |
+| Testy progresji/adaptacji | `tests/test_progression_engine.py`, `tests/test_training_whole_plan_adaptation.py`, `test_training_adaptation.py`, `test_training_next_effective_plan.py` |
+
+### Zasady pracy dla agentów
+
+1. Przeczytaj `docs/README.md`, ten raport i właściwy dokument domenowy przed zmianą.
+2. Nie traktuj historycznego audytu jako prawdy o aktualnym stanie — najpierw potwierdź kod na bieżącym `main`.
+3. Nie przepisuj generatora ani dużych modułów tylko dla estetyki.
+4. Zmieniaj jedną istotną rzecz naraz i dodawaj test regresyjny na zachowanie.
+5. Weryfikuj pełny przepływ: **STORED → READ → USED → CHANGES BEHAVIOR → TESTED**.
+6. Rozróżniaj: potwierdzony błąd, ryzyko, ograniczenie, hipotezę i brak danych.
+7. Nie zmieniaj migracji, schematu ani legacy przepływów bez konkretnej potrzeby i planu regresji.
+8. Nie twierdź, że funkcja działa produkcyjnie tylko dlatego, że istnieje endpoint lub model.
+9. Bezpieczeństwo i ograniczenia użytkownika mają pierwszeństwo przed optymalizacją wyniku.
+10. AI Coach/AI Manager pozostaje warstwą późniejszą; rdzeń ma działać deterministycznie i być wyjaśnialny.
+
+## 13. Rekomendowana kolejność dalszych prac
+
+1. **Zsynchronizować lokalny commit Phase 0 z publicznym repozytorium** i potwierdzić, że raport, evaluator, diagnostyka oraz benchmark rzeczywiście znajdują się na wspólnej gałęzi.
+2. **Naprawić aktualne bramki CI i Alembic metadata** na dokładnym headzie. Najpierw grupować błędy według przyczyny, a nie naprawiać 33 testów pojedynczo bez diagnozy.
+3. **Zamknąć EV-022** w kontrolowanym środowisku przeglądarkowym i potwierdzić rzeczywisty backend wdrożenia bez ujawniania sekretów.
+4. **Wrócić do jakości generatora i adaptacji.** Wykorzystać istniejące narzędzia diagnostyczne po ich synchronizacji; oceniać decyzje trenerskie, a nie tylko score.
+5. Naprawiać największe potwierdzone problemy po kolei: najpierw jakość preskrypcji i doboru ćwiczeń, następnie wpływ regeneracji/sportu na obciążenie oraz spójność długoterminowej adaptacji — kolejność może się zmienić, jeśli analiza rzeczywistych planów pokaże inny priorytet.
+
+**Nie rekomenduję teraz:** nowej platformy benchmarkowej, kolejnego evaluatora, przepisywania frontendu, generalnego refaktoru ani integracji AI Manager. Najpierw trzeba ustabilizować istniejący rdzeń i poprawiać jego realne decyzje treningowe.
+
+---
+
+## 14. Granice tej analizy
+
+To raport statyczny dla publicznego snapshotu GitHub. Nie potwierdza:
+- aktualnej zawartości lokalnego working tree;
+- rzeczywistej konfiguracji sekretów i bazy w Render;
+- aktualnego stanu danych użytkowników w produkcji;
+- poprawności wszystkich widoków w prawdziwej przeglądarce;
+- jakości każdego możliwego wygenerowanego planu;
+- zawartości lokalnego, niewypchniętego commita `d1b1753`.
+
+Przed wdrożeniem istotnych zmian trzeba ponownie sprawdzić aktualny SHA `main` i lokalny stan projektu.
