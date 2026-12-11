@@ -291,8 +291,16 @@ def _apply_recovery_constraint(
     constrained = json.loads(json.dumps(plan, ensure_ascii=False))
     days = constrained.get("days")
     if isinstance(days, list):
-        for day in days:
-            if target_day is not None and (not isinstance(day, dict) or day.get("day") != target_day):
+        # Jeśli target_day podany, ogranicz tylko ten dzień; jeśli żaden dzień
+        # nie pasuje (np. niepasujące nazwy dni), ogranicz wszystkie —
+        # bezpieczeństwo przed pominięciem ograniczenia regeneracyjnego.
+        if target_day is not None:
+            matching_days = [d for d in days if isinstance(d, dict) and d.get("day") == target_day]
+            days_to_constrain = matching_days if matching_days else days
+        else:
+            days_to_constrain = days
+        for day in days_to_constrain:
+            if not isinstance(day, dict):
                 continue
             workout = day.get("workout") if isinstance(day, dict) else None
             exercises = workout.get("exercises") if isinstance(workout, dict) else None
@@ -1986,7 +1994,9 @@ def _whole_plan_adaptation_decision(
             volume_adjust = -_VOLUME_ADJUST_STEP
             frequency_note = "zmniejsz objętość dla stagnujących ćwiczeń"
     # 3. Wysokie zmęczenie w wielu sesjach → obniż intensywność (priorytet nad częstotliwością)
-    elif high_rpe_pct >= _HIGH_RPE_SESSIONS_PCT:
+    # Wymagaj co najmniej 3 zakończonych sesji, aby nie redukować objętości na podstawie
+    # pojedynczego nieprzypadkowego treningu.
+    elif high_rpe_pct >= _HIGH_RPE_SESSIONS_PCT and len(completed_sessions) >= 3:
         reason_codes.append("HIGH_RPE_PATTERN")
         decision = "reduce_volume"
         volume_adjust = -_VOLUME_ADJUST_STEP
