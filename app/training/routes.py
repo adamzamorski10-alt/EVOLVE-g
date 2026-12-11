@@ -1423,10 +1423,43 @@ def preview_next_training_plan(
             by_exercise.setdefault(item.exercise_key, []).append(item)
 
     exercises = []
+    # Progresja per ćwiczenie — jedna spójna polityka decyzyjna.
+    prog_rows: dict[str, ExerciseProgressionDB] = {
+        row.exercise_key: row
+        for row in session.exec(
+            select(ExerciseProgressionDB)
+            .where(ExerciseProgressionDB.user_id == user.id)
+        ).all()
+    }
     for planned in planned_items:
         key = str(planned.get("exercise_key") or "")
-        decision = _progression_decision(planned, by_exercise.get(key, []))
-        exercises.append(_next_plan_exercise(planned, decision))
+        prog = prog_rows.get(key)
+        result = _unified_exercise_decision(
+            planned,
+            by_exercise.get(key, []),
+            prog,
+            user,
+            final_rpe=row.final_rpe,
+        )
+        exercises.append({
+            "exercise_key": key,
+            "exercise_name": str(planned.get("exercise_name") or "Ćwiczenie"),
+            "decision": result["decision"],
+            "action": result["action"],
+            "current": {
+                "sets": int(planned.get("sets") or 0),
+                "reps": int(planned.get("reps") or 0),
+                "weight_kg": float(planned.get("weight_kg") or 0),
+            },
+            "proposed": {
+                "sets": int(planned.get("sets") or 0),
+                "reps": result["next_reps"],
+                "weight_kg": result["next_weight_kg"],
+            },
+            "reason_codes": result.get("reason_codes", []),
+            "reason": result["reason"],
+            "calibration_required": result.get("calibration_required", False),
+        })
 
     return {
         "session_id": row.id,
@@ -1488,14 +1521,30 @@ def get_adaptive_training_preview(
         item for item in latest.planned_snapshot().get("exercises", [])
         if isinstance(item, dict)
     ]
+
+    # Progresja per ćwiczenie — jedna spójna polityka decyzyjna (używana też przez _build_adaptive_plan).
+    prog_rows: dict[str, ExerciseProgressionDB] = {
+        row.exercise_key: row
+        for row in session.exec(
+            select(ExerciseProgressionDB)
+            .where(ExerciseProgressionDB.user_id == user.id)
+        ).all()
+    }
+
     preview = []
     for planned in latest_items:
         key = str(planned.get("exercise_key") or "")
         if not key:
             continue
         latest_completed = [item for item in session_sets[latest.id] if item.exercise_key == key]
-        decision = _progression_decision(planned, latest_completed)
-        proposed = _next_plan_exercise(planned, decision)
+        prog = prog_rows.get(key)
+        result = _unified_exercise_decision(
+            planned,
+            latest_completed,
+            prog,
+            user,
+            final_rpe=latest.final_rpe,
+        )
 
         history = by_exercise.get(key, [])
         grouped: list[dict[str, Any]] = []
@@ -1525,30 +1574,49 @@ def get_adaptive_training_preview(
         elif len(recent) == 1:
             trend = "new_baseline"
 
-        if len(recent) >= 3:
-            rpe_values = [x["average_rpe"] for x in recent if x["average_rpe"] is not None]
-            if len(rpe_values) >= 3 and sum(rpe_values) / len(rpe_values) >= 8:
-                decision = dict(decision)
-                decision["decision"] = "maintain"
-                decision["reason_codes"] = list(dict.fromkeys(decision["reason_codes"] + ["SUSTAINED_HIGH_RPE"]))
-                proposed = _next_plan_exercise(planned, decision)
-
+        # Data sufficiency based on historical session count (not just calibration state).
         data_sufficiency = (
             "high" if len(recent) >= 3 else
             "medium" if len(recent) == 2 else
             "low"
         )
+        # Bezpieczeństwo: utrzymujące się wysokie RPE w ostatnich sesjach
+        # wymusza maintain nawet gdy pojedyncze ćwiczenie kwalifikuje się do progresji.
+        if len(recent) >= 3:
+            rpe_values = [x["average_rpe"] for x in recent if x["average_rpe"] is not None]
+            if len(rpe_values) >= 3 and sum(rpe_values) / len(rpe_values) >= 8:
+                result = dict(result)
+                result["decision"] = "maintain"
+                result["action"] = "maintain"
+                rc = list(result.get("reason_codes", []))
+                if "SUSTAINED_HIGH_RPE" not in rc:
+                    rc.append("SUSTAINED_HIGH_RPE")
+                result["reason_codes"] = rc
+                result["reason"] = (
+                    f"Utrzymujące się wysokie RPE (ostatnie {len(rpe_values)} sesji) — "
+                    f"blokuję progresję, utrzymuję obecne obciążenie."
+                )
+
         preview.append({
             "exercise_key": key,
             "exercise_name": str(planned.get("exercise_name") or "Ćwiczenie"),
-            "decision": decision["decision"],
-            "reason_codes": decision["reason_codes"],
+            "decision": result["decision"],
+            "reason_codes": result.get("reason_codes", []),
             "data_sufficiency": data_sufficiency,
             "trend": trend,
             "trend_delta": trend_delta,
-            "current": proposed["current"],
-            "proposed": proposed["proposed"],
-            "action": proposed["action"],
+            "current": {
+                "sets": int(planned.get("sets") or 0),
+                "reps": int(planned.get("reps") or 0),
+                "weight_kg": float(planned.get("weight_kg") or 0),
+            },
+            "proposed": {
+                "sets": int(planned.get("sets") or 0),
+                "reps": result["next_reps"],
+                "weight_kg": result["next_weight_kg"],
+            },
+            "action": result["action"],
+            "reason": result["reason"],
             "recent_sessions": recent,
         })
 
@@ -2110,6 +2178,218 @@ def _apply_volume_adjustment(
     return plan, changed
 
 
+def _unified_exercise_decision(
+    planned: dict[str, Any],
+    completed_sets: list,
+    prog: "ExerciseProgressionDB | None",
+    user: "UserDB",
+    *,
+    final_rpe: int | None = None,
+) -> dict[str, Any]:
+    """
+    Single coherent per-exercise decision policy.
+
+    Uses ``decide_next_step`` from ``app.plan.progression_engine`` as the core
+    double-progression engine. Handles calibration (first meaningful session),
+    bodyweight / unilateral / explosive exercise types, and data-sufficiency
+    reporting. Pure function: no DB writes, no plan mutation.
+
+    Returns dict with:
+      decision: "progress" | "maintain" | "reduce" | "insufficient_data"
+      action:   "calibrate" | "progress_load" | "progress_reps" | "maintain" |
+                "reduce_load" | "reduce_reps" | "insufficient_data"
+      next_weight_kg, next_reps, reason, reason_codes, calibrated,
+      calibration_required
+    """
+    key = str(planned.get("exercise_key") or planned.get("exercise_id") or "")
+    name = str(planned.get("exercise_name") or planned.get("name") or key)
+
+    ex_obj = _resolve_exercise_obj(planned)
+    equipment = list(ex_obj.equipment or []) if ex_obj else []
+    movement = getattr(ex_obj, "movement_pattern", "") or "" if ex_obj else ""
+    eq_set = {str(e).lower().strip() for e in equipment}
+    is_weight_free = movement == "core" or (bool(eq_set) and eq_set <= _WEIGHT_FREE_EQUIPMENT)
+
+    sets_for_key = [s for s in (completed_sets or []) if getattr(s, "completed", False)]
+
+    # ── Brak danych — nie zgadujemy, nie kalibrujemy na pustych danych ──
+    if not sets_for_key:
+        return {
+            "decision": "insufficient_data",
+            "action": "insufficient_data",
+            "next_weight_kg": float(planned.get("weight_kg") or 0),
+            "next_reps": int(planned.get("reps") or 0),
+            "reason": "Brak zakończonych serii dla tego ćwiczenia — brak danych do progresji.",
+            "reason_codes": ["NO_COMPLETED_SETS"],
+            "calibrated": bool(prog and prog.calibrated),
+            "calibration_required": not (prog and prog.calibrated),
+            "exercise_key": key,
+            "exercise_name": name,
+        }
+
+    if not _has_meaningful_performance(sets_for_key, ex_obj, equipment):
+        return {
+            "decision": "insufficient_data",
+            "action": "insufficient_data",
+            "next_weight_kg": float(planned.get("weight_kg") or 0),
+            "next_reps": int(planned.get("reps") or 0),
+            "reason": "Niewystarczające dane wydajnościowe do kalibracji lub progresji.",
+            "reason_codes": ["INSUFFICIENT_PERFORMANCE_DATA"],
+            "calibrated": bool(prog and prog.calibrated),
+            "calibration_required": not (prog and prog.calibrated),
+            "exercise_key": key,
+            "exercise_name": name,
+        }
+
+    # Statystyki z wykonanych serii
+    weights = [float(s.actual_weight_kg or 0) for s in sets_for_key]
+    reps_list = [int(s.actual_reps or 0) for s in sets_for_key]
+    rpes = [float(s.actual_rpe) for s in sets_for_key if s.actual_rpe is not None]
+    avg_weight = round(sum(weights) / len(weights), 2) if weights else 0.0
+    avg_reps = round(sum(reps_list) / len(reps_list)) if reps_list else 0
+    avg_rpe = round(sum(rpes) / len(rpes), 1) if rpes else None
+
+    # ── Pierwsza sensowna sesja: kalibracja na rzeczywistym wykonaniu ──
+    # Nigdy nie szacujemy siły z masy ciała, płci ani wzorca ruchowego.
+    # Pierwszeństwo mają rzeczywiste wyniki; brak pojemności sprzętu → brak wagi.
+    if prog is None or not prog.calibrated:
+        calibrated_weight = 0.0 if is_weight_free else round(avg_weight, 2)
+        if (
+            not is_weight_free
+            and any("hant" in str(e).lower() or "dumbbell" in str(e).lower() for e in equipment)
+            and getattr(user, "dumbbell_max_kg_per_dumbbell", None) is not None
+        ):
+            calibrated_weight = min(calibrated_weight, float(user.dumbbell_max_kg_per_dumbbell))
+
+        # Brak jakiegokolwiek rekordu progresji (np. preview przed ukończeniem
+        # sesji): przewiduj kolejny krok przez decide_next_step, aby podgląd
+        # pokazał użytkownikowi co go czeka po zapisaniu sesji.
+        if prog is None:
+            from app.plan.progression_engine import decide_next_step
+
+            planned_sets = int(planned.get("sets") or len(sets_for_key))
+            completion_pct = (len(sets_for_key) / planned_sets * 100) if planned_sets else 0
+
+            engine = decide_next_step(
+                current_weight=calibrated_weight if calibrated_weight > 0 else float(planned.get("weight_kg") or 0),
+                current_reps=max(1, avg_reps),
+                reps_min=6,
+                reps_max=12,
+                average_rpe=avg_rpe,
+                completion_pct=completion_pct,
+                equipment=equipment,
+                sessions_without_progress=0,
+                target_rir=_target_rir_for_user(user) or 2,
+                goal=getattr(user, "goal", None),
+                exercise_key=key,
+                reps_at_current_weight=0,
+                dumbbell_max_kg_per_dumbbell=getattr(user, "dumbbell_max_kg_per_dumbbell", None),
+                dumbbell_increment_kg=getattr(user, "dumbbell_increment_kg", None),
+            )
+            action = engine["action"]
+            if action in ("progress_load", "progress_reps"):
+                session_decision = "progress"
+            elif action in ("reduce_load", "reduce_reps"):
+                session_decision = "reduce"
+            else:
+                session_decision = "maintain"
+            return {
+                "decision": session_decision,
+                "action": action,
+                "next_weight_kg": float(engine["next_weight"]),
+                "next_reps": int(engine["next_reps"]),
+                "reason": engine["reason"],
+                "reason_codes": [engine.get("action", ""), "PREVIEW_PREDICTION"],
+                "calibrated": True,
+                "calibration_required": False,
+                "exercise_key": key,
+                "exercise_name": name,
+            }
+
+        # Rekord istnieje ale niezs kalibrowany (pierwsze _update_exercise_progressions):
+        # tylko kalibrujemy z rzeczywistego wykonania, bez progresji obciążenia.
+        return {
+            "decision": "progress",
+            "action": "calibrate",
+            "next_weight_kg": calibrated_weight,
+            "next_reps": max(1, avg_reps),
+            "reason": "Pierwsza sesja kalibracyjna — obciążenie i powtórzenia ustalone na podstawie rzeczywistego wykonania.",
+            "reason_codes": ["CALIBRATED_FROM_FIRST_SESSION"],
+            "calibrated": True,
+            "calibration_required": False,
+            "exercise_key": key,
+            "exercise_name": name,
+        }
+    from app.plan.progression_engine import decide_next_step
+
+    planned_sets = int(planned.get("sets") or len(sets_for_key))
+    completion_pct = (len(sets_for_key) / planned_sets * 100) if planned_sets else 0
+
+    min_reps_in_sets = min(reps_list) if reps_list else 0
+    effective_reps_for_load = (
+        min_reps_in_sets
+        if avg_reps >= prog.target_reps_max and min_reps_in_sets < prog.target_reps_max
+        else avg_reps
+    )
+
+    engine = decide_next_step(
+        current_weight=max(avg_weight, float(prog.working_weight_kg or 0)),
+        current_reps=effective_reps_for_load if effective_reps_for_load > 0 else int(prog.current_reps or 0),
+        reps_min=int(prog.target_reps_min or 8),
+        reps_max=int(prog.target_reps_max or 12),
+        average_rpe=avg_rpe,
+        completion_pct=completion_pct,
+        equipment=equipment,
+        sessions_without_progress=int(prog.sessions_without_progress or 0),
+        target_rir=int(prog.target_rir or 2),
+        goal=getattr(user, "goal", None),
+        exercise_key=key,
+        reps_at_current_weight=int(prog.reps_at_current_weight or 0),
+        dumbbell_max_kg_per_dumbbell=getattr(user, "dumbbell_max_kg_per_dumbbell", None),
+        dumbbell_increment_kg=getattr(user, "dumbbell_increment_kg", None),
+    )
+
+    action = engine["action"]
+    if action in ("progress_load", "progress_reps"):
+        session_decision = "progress"
+    elif action in ("reduce_load", "reduce_reps"):
+        session_decision = "reduce"
+    else:
+        session_decision = "maintain"
+
+    # Zmęczenie na poziomie sesji blokuje progresję obciążenia (bezpieczeństwo).
+    if (
+        final_rpe is not None
+        and final_rpe >= 9
+        and action == "progress_load"
+    ):
+        action = "maintain"
+        session_decision = "maintain"
+        engine["next_weight"] = float(prog.working_weight_kg or 0)
+        engine["next_reps"] = int(prog.current_reps or 0)
+        engine["reason"] = (
+            f"Sesja o wysokim zmęczeniu (RPE {final_rpe}) — blokuję podwyższenie obciążenia, "
+            f"utrzymuję {prog.working_weight_kg} kg"
+        )
+
+    reason_codes = [engine.get("action", "")]
+    if engine.get("reason"):
+        reason_codes.append(engine["reason"][:40].replace(" ", "_").upper())
+
+    return {
+        "decision": session_decision,
+        "action": action,
+        "next_weight_kg": float(engine["next_weight"]),
+        "next_reps": int(engine["next_reps"]),
+        "reason": engine["reason"],
+        "reason_codes": reason_codes,
+        "calibrated": True,
+        "calibration_required": False,
+        "exercise_key": key,
+        "exercise_name": name,
+    }
+
+
 def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str], dict]:
     """Build the canonical Stage 8D next-effective plan proposal.
 
@@ -2164,29 +2444,44 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
     summary = {"progress": 0, "maintain": 0, "reduce": 0, "insufficient_data": 0}
     for planned in exercises:
         key = str(planned.get("exercise_key") or "")
-        decision = _progression_decision(planned, by_key.get(key, []))
-        proposed = _next_plan_exercise(planned, decision)
-        next_item = dict(proposed["proposed"])
-        next_item["exercise_key"] = key
-        next_item["exercise_name"] = planned.get("exercise_name") or "Ćwiczenie"
-        # Dla ćwiczeń z katalogu użyj autorytatywnej progresji z ExerciseProgressionDB (double progression + limity sprzętu).
         prog = prog_rows.get(key)
-        ex_obj = _resolve_exercise_obj(planned)
-        if prog is not None and prog.calibrated and ex_obj is not None:
-            eq_set = {str(e).lower().strip() for e in (ex_obj.equipment or [])}
-            is_wf = (getattr(ex_obj, "movement_pattern", "") or "") == "core" or (bool(eq_set) and eq_set <= _WEIGHT_FREE_EQUIPMENT)
-            if is_wf:
-                next_item["weight_kg"] = 0.0
-            elif prog.working_weight_kg > 0:
-                next_item["weight_kg"] = prog.working_weight_kg
-            if prog.current_reps > 0:
-                next_item["reps"] = prog.current_reps
-            next_item["calibration_required"] = False
+        result = _unified_exercise_decision(
+            planned,
+            by_key.get(key, []),
+            prog,
+            user_row,
+            final_rpe=latest.final_rpe,
+        )
+        # --- Zastosuj wartości decyzyjne do kolejnego elementu planu ---
+        planned_sets = max(0, int(planned.get("sets") or 3))
+        next_item = {
+            "exercise_key": key,
+            "exercise_name": planned.get("exercise_name") or "Ćwiczenie",
+            "sets": planned_sets,
+            "reps": result["next_reps"],
+            "weight_kg": result["next_weight_kg"],
+            "calibration_required": result.get("calibration_required", False),
+            "action": result["action"],
+            "decision": result["decision"],
+            "reason": result["reason"],
+            "reason_codes": result.get("reason_codes", []),
+            "data_sufficiency": result.get("data_sufficiency", "low"),
+        }
+        if result.get("calibration_required"):
+            next_item["weight_instruction"] = _calibration_instruction(
+                _resolve_exercise_obj(planned)
+            )
         next_exercises.append(next_item)
-        per_exercise_decisions.append(decision)
-        summary[decision["decision"]] = summary.get(decision["decision"], 0) + 1
+        per_exercise_decisions.append({
+            "decision": result["decision"],
+            "reason_codes": result.get("reason_codes", []),
+            "action": result["action"],
+        })
+        summary[result["decision"]] = summary.get(result["decision"], 0) + 1
 
     # ── Whole-plan adaptation (B3.30): analiza trendów wielosesyjnych ───────
+    # Decyzje całego planu (deload, reduce_volume) mają pierwszeństwo przed
+    # sprzeczną progresją pojedynczego ćwiczenia.
     exercise_keys = [str(e.get("exercise_key") or "") for e in exercises if e.get("exercise_key")]
     stagnation = _analyze_exercise_stagnation(user_id, session, exercise_keys)
 
@@ -2202,6 +2497,23 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
         training_weekdays,
         mesocycle_deload_due=mesocycle_due,
     )
+
+    # Nadpisz progresję pojedynczych ćwiczeń gdy whole-plan każe redukcję.
+    wp_decision = whole_plan.get("decision", "maintain")
+    if wp_decision in ("deload", "reduce_volume"):
+        for item in next_exercises:
+            if item.get("decision") == "progress":
+                item["decision"] = "maintain"
+                item["action"] = "maintain"
+                item["next_weight_kg"] = item.get("weight_kg")
+                item["next_reps"] = item.get("reps")
+                item["reason"] = (
+                    f"{whole_plan.get('frequency_note', 'decyzja całego planu')} — "
+                    f"blokuję progresję {item['exercise_key']} na rzecz {wp_decision}."
+                )
+                item["reason_codes"] = [f"{wp_decision.upper()}_OVERRIDES_PROGRESS"]
+                summary["progress"] -= 1
+                summary["maintain"] += 1
 
     adapted = json.loads(json.dumps(plan, ensure_ascii=False))
     target_day = latest.session_date
@@ -2481,6 +2793,7 @@ def apply_adaptive_plan(
             "version": current.version,
             "plan": previous,
             "source_session_ids": current.source_session_ids(),
+            "decision_summary": json.loads(current.decision_summary_json or "{}"),
             "message": "Nowa adaptacja nie różni się od ostatniej zapisanej wersji.",
         }
 
@@ -2567,17 +2880,41 @@ def get_adaptive_plan_preview(
         by_key.setdefault(item.exercise_key, []).append(item)
 
     week_exercises = []
+    # Progresja per ćwiczenie — jedna spójna polityka decyzyjna.
+    prog_rows: dict[str, ExerciseProgressionDB] = {
+        row.exercise_key: row
+        for row in session.exec(
+            select(ExerciseProgressionDB)
+            .where(ExerciseProgressionDB.user_id == user.id)
+        ).all()
+    }
     for planned in latest_exercises:
         key = str(planned.get("exercise_key") or "")
-        decision = _progression_decision(planned, by_key.get(key, []))
-        proposed = _next_plan_exercise(planned, decision)
+        prog = prog_rows.get(key)
+        result = _unified_exercise_decision(
+            planned,
+            by_key.get(key, []),
+            prog,
+            user,
+            final_rpe=latest.final_rpe,
+        )
         week_exercises.append({
             "exercise_key": key,
             "exercise_name": str(planned.get("exercise_name") or "Ćwiczenie"),
-            "week_1": proposed["proposed"],
-            "week_2": proposed["proposed"],
-            "decision": decision["decision"],
-            "reason_codes": decision["reason_codes"],
+            "week_1": {
+                "sets": int(planned.get("sets") or 0),
+                "reps": result["next_reps"],
+                "weight_kg": result["next_weight_kg"],
+            },
+            "week_2": {
+                "sets": int(planned.get("sets") or 0),
+                "reps": result["next_reps"],
+                "weight_kg": result["next_weight_kg"],
+            },
+            "decision": result["decision"],
+            "reason_codes": result.get("reason_codes", []),
+            "action": result["action"],
+            "reason": result["reason"],
         })
 
     return {
@@ -3159,8 +3496,6 @@ def _update_exercise_progressions(
             )
         else:
             # Rekord istniejący: dopasuj target_rir do bieżącego wieku, jeśli wiek znany.
-            # Gdy wiek brakuje lub jest nieprawidłowy, nie obniżaj istniejącej wartości
-            # (np. niecofsaj niepełnoletniego z target_rir=3 na dorosły 2).
             expected_rir = _target_rir_for_user(user)
             if expected_rir is not None and prog.target_rir != expected_rir:
                 prog.target_rir = expected_rir
@@ -3178,8 +3513,7 @@ def _update_exercise_progressions(
 
         equipment2 = list(ex_obj.equipment or []) if ex_obj else []
         if not _has_meaningful_performance(sets_for_key, ex_obj, equipment2):
-            # Niepełne lub zerowe dane (np. 0 powt. albo 0 kg dla ciężkiego ćwiczenia):
-            # nigdy nie kalibruj ani nie nadpisuj zweryfikowanego obciążenia.
+            # Niepełne lub zerowe dane: nigdy nie kalibruj ani nie nadpisuj zweryfikowanego obciążenia.
             prog.sessions_without_progress = (prog.sessions_without_progress or 0) + 1
             prog.last_session_date = today
             prog.updated_at = datetime.now()
@@ -3187,33 +3521,23 @@ def _update_exercise_progressions(
             results.append({"exercise_key": key, "action": "no_data", "reason": "Niewystarczające dane wydajnościowe do aktualizacji progresji"})
             continue
 
-        # Wyciągnij rzeczywiste serie robocze (odfiltruj serie z zerowym obciążeniem przy ćwiczeniu obciążonym)
-        effective_sets = [
-            s for s in sets_for_key
-            if int(s.actual_reps or 0) > 0 and (is_weight_free or float(s.actual_weight_kg or 0) > 0)
-        ] or sets_for_key
+        # Jedna spójna decyzja decyzyjna (używana też przez _build_adaptive_plan).
+        result = _unified_exercise_decision(
+            planned,
+            sets_for_key,
+            prog,
+            user,
+            final_rpe=training_session.final_rpe,
+        )
 
-        weights = [float(s.actual_weight_kg or 0) for s in effective_sets]
-        reps_list = [int(s.actual_reps or 0) for s in effective_sets]
-        rpes = [float(s.actual_rpe) for s in effective_sets if s.actual_rpe is not None]
+        old_weight = prog.working_weight_kg
+        action = result["action"]
 
-        avg_weight = sum(weights) / len(weights) if weights else 0.0
-        avg_reps = round(sum(reps_list) / len(reps_list)) if reps_list else 0
-        avg_rpe = round(sum(rpes) / len(rpes), 1) if rpes else None
-
-        # Pierwsza sesja z sensownym wykonaniem wyłącznie KALIBRUJE punkt odniesienia (bez ślepej progresji)
-        if not prog.calibrated:
-            calibrated_weight = 0.0 if is_weight_free else round(avg_weight, 2)
-            if (
-                not is_weight_free
-                and any("hant" in str(e).lower() or "dumbbell" in str(e).lower() for e in equipment2)
-                and user.dumbbell_max_kg_per_dumbbell is not None
-            ):
-                calibrated_weight = min(calibrated_weight, float(user.dumbbell_max_kg_per_dumbbell))
-            old_weight = prog.working_weight_kg
-            prog.working_weight_kg = calibrated_weight
-            prog.current_reps = max(1, avg_reps)
-            prog.reps_at_current_weight = max(1, avg_reps)
+        if action == "calibrate":
+            # Pierwsza sesja: kalibracja na rzeczywistym wykonaniu, bez progresji.
+            prog.working_weight_kg = result["next_weight_kg"]
+            prog.current_reps = result["next_reps"]
+            prog.reps_at_current_weight = result["next_reps"]
             prog.calibrated = True
             prog.sessions_without_progress = 0
             prog.last_session_date = today
@@ -3225,68 +3549,37 @@ def _update_exercise_progressions(
                 "old_weight": old_weight,
                 "new_weight": prog.working_weight_kg,
                 "new_reps": prog.current_reps,
-                "reason": "Skalibrowano obciążenie i powtórzenia na podstawie pierwszego wykonania.",
+                "reason": result["reason"],
             })
             continue
 
+        # Podwójna progresja (decide_next_step) dla już skalibrowanego ćwiczenia.
         planned_sets = int(planned.get("sets") or len(sets_for_key))
-        completion_pct = (len(effective_sets) / planned_sets * 100) if planned_sets else 0
+        completion_pct = (len(sets_for_key) / planned_sets * 100) if planned_sets else 0
 
-        # Spójność wykonania we wszystkich seriach roboczych: nie skacz ciężarem, jeśli któraś seria spadła poniżej target_reps_max
+        weights = [float(s.actual_weight_kg or 0) for s in sets_for_key]
+        reps_list = [int(s.actual_reps or 0) for s in sets_for_key]
         min_reps_in_sets = min(reps_list) if reps_list else 0
-        effective_reps_for_load = (
-            min_reps_in_sets
-            if avg_reps >= prog.target_reps_max and min_reps_in_sets < prog.target_reps_max
-            else avg_reps
+
+        prog.working_weight_kg = result["next_weight_kg"] if result["next_weight_kg"] > 0 else (
+            sum(weights) / len(weights) if weights else 0.0
         )
-
-        decision = decide_next_step(
-            current_weight=max(avg_weight, prog.working_weight_kg),
-            current_reps=effective_reps_for_load if effective_reps_for_load > 0 else prog.current_reps,
-            reps_min=prog.target_reps_min,
-            reps_max=prog.target_reps_max,
-            average_rpe=avg_rpe,
-            completion_pct=completion_pct,
-            equipment=equipment2,
-            sessions_without_progress=prog.sessions_without_progress,
-            target_rir=prog.target_rir,
-            goal=getattr(user, "goal", None),
-            exercise_key=key,
-            reps_at_current_weight=prog.reps_at_current_weight,
-            dumbbell_max_kg_per_dumbbell=user.dumbbell_max_kg_per_dumbbell,
-            dumbbell_increment_kg=user.dumbbell_increment_kg,
-        )
-
-        # Regulacja zmęczenia na poziomie sesji: bardzo trudna sesja
-        # (final_rpe >= 9) blokuje podwyższenie obciążenia, nawet gdy pojedyncze
-        # ćwiczenie formalmente kwalifikuje się do progresji obciążenia.
-        final_rpe = training_session.final_rpe
-        if final_rpe is not None and final_rpe >= 9 and decision["action"] == "progress_load":
-            decision = {
-                "action": "maintain",
-                "next_weight": prog.working_weight_kg,
-                "next_reps": prog.current_reps,
-                "reason": f"Sesja o wysokim zmęczeniu (RPE {final_rpe}) — blokuję podwyższenie obciążenia, utrzymuję {prog.working_weight_kg} kg",
-            }
-
-        # Zaktualizuj stan progresji
-        old_weight = prog.working_weight_kg
-        prog.working_weight_kg = decision["next_weight"] if decision["next_weight"] > 0 else avg_weight
         if is_weight_free:
-            # Klasa własnej ciała nie ma progresji obciążenia kg — waga zawsze 0.0.
             prog.working_weight_kg = 0.0
-        prog.current_reps = decision["next_reps"]
+        prog.current_reps = result["next_reps"]
+        avg_weight = sum(weights) / len(weights) if weights else 0.0
+        avg_reps = round(sum(reps_list) / len(reps_list)) if reps_list else 0
         if avg_reps > 0 and avg_weight >= prog.working_weight_kg:
             prog.reps_at_current_weight = max(prog.reps_at_current_weight or 0, min_reps_in_sets or avg_reps)
         prog.last_session_date = today
         prog.calibrated = True
 
-        if decision["action"] in ("progress_load", "reduce_load"):
-            if decision["action"] == "reduce_load" and (prog.sessions_without_progress or 0) >= 5:
+        if action in ("progress_load", "reduce_load"):
+            if action == "reduce_load" and (prog.sessions_without_progress or 0) >= 5:
                 prog.deload_count = (prog.deload_count or 0) + 1
             prog.reps_at_current_weight = 0
             prog.sessions_without_progress = 0
-        elif decision["action"] == "progress_reps":
+        elif action == "progress_reps":
             prog.sessions_without_progress = 0
         else:
             prog.sessions_without_progress = (prog.sessions_without_progress or 0) + 1
@@ -3296,11 +3589,11 @@ def _update_exercise_progressions(
 
         results.append({
             "exercise_key": key,
-            "action": decision["action"],
+            "action": action,
             "old_weight": old_weight,
             "new_weight": prog.working_weight_kg,
             "new_reps": prog.current_reps,
-            "reason": decision["reason"],
+            "reason": result["reason"],
         })
 
     return results

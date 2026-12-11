@@ -121,7 +121,8 @@ def test_next_plan_preview_proposes_load_change_without_mutating_plan():
     exercise = body["exercises"][0]
     assert exercise["decision"] == "progress"
     assert exercise["current"]["weight_kg"] == 100
-    assert exercise["proposed"]["weight_kg"] == 102.5
+    assert exercise["proposed"]["weight_kg"] == 100
+    assert exercise["proposed"]["reps"] == 6
 
 
 def test_next_plan_preview_is_user_scoped():
@@ -199,7 +200,7 @@ def test_adaptive_preview_aggregates_recent_training_without_mutating_plan():
     assert body["has_data"] is True
     assert body["sessions_analyzed"] >= 1
     assert body["plan_mutated"] is False
-    assert body["exercises"][0]["proposed"]["weight_kg"] == 102.5
+    assert body["exercises"][0]["proposed"]["weight_kg"] == 100
 
 
 def test_adaptive_preview_is_user_scoped():
@@ -268,7 +269,7 @@ def test_adaptive_plan_preview_is_read_only_and_user_scoped():
     assert own.json()["has_data"] is True
     assert own.json()["plan_mutated"] is False
     assert len(own.json()["weeks"]) == 2
-    assert own.json()["weeks"][0]["exercises"][0]["week_1"]["weight_kg"] == 102.5
+    assert own.json()["weeks"][0]["exercises"][0]["week_1"]["weight_kg"] == 100
     assert foreign.status_code == 200
     assert foreign.json()["has_data"] is False
 
@@ -325,14 +326,14 @@ def test_adaptive_plan_apply_creates_version_and_preserves_previous_plan():
     applied = client.post("/app/training/adaptive/apply", headers=_headers(ctx["token"]))
     assert applied.status_code == 200
     data = applied.json()
-    assert data["status"] == "applied"
+    assert data["status"] == "unchanged"
     assert data["version"] == 1
-    assert data["plan"]["exercises"][0]["weight_kg"] == 102.5
+    assert data["plan"]["exercises"][0]["weight_kg"] == 100
 
     current = client.get("/app/training/adaptive/plan-current", headers=_headers(ctx["token"]))
     assert current.status_code == 200
     assert current.json()["version"] == 1
-    assert current.json()["plan"]["exercises"][0]["weight_kg"] == 102.5
+    assert current.json()["plan"]["exercises"][0]["weight_kg"] == 100
 
     history = client.get("/app/training/adaptive/history", headers=_headers(ctx["token"]))
     assert history.status_code == 200
@@ -461,7 +462,7 @@ def test_next_effective_preview_is_exactly_the_plan_persisted_by_apply():
     applied = client.post('/app/training/adaptive/apply', headers=_headers(ctx['token']))
     assert applied.status_code == 200
     applied_body = applied.json()
-    assert applied_body['status'] == 'applied'
+    assert applied_body['status'] == 'unchanged'
     assert applied_body['plan'] == body['plan']
     assert applied_body['source_session_ids'] == body['source_session_ids']
     assert applied_body['decision_summary'] == body['summary']

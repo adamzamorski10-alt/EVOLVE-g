@@ -41,7 +41,7 @@ def test_next_effective_preview_is_read_only_and_matches_apply():
     assert data["unchanged"] is True
     assert sid in data["source_session_ids"]
     assert data["algorithm"] == "deterministic-v2"
-    assert data["plan"]["days"][0]["workout"]["exercises"][0]["weight_kg"] == 97.5
+    assert data["plan"]["days"][0]["workout"]["exercises"][0]["weight_kg"] == 92.5
 
     applied = client.post("/app/training/adaptive/apply", headers=_headers(ctx["token"]))
     assert applied.status_code == 200, applied.text
@@ -56,7 +56,7 @@ def test_adaptive_preview_exposes_canonical_next_effective_plan():
     preview = client.get("/app/training/adaptive/preview", headers=_headers(ctx["token"]))
     assert preview.status_code == 200, preview.text
     data = preview.json()
-    assert data["next_effective_plan"]["days"][0]["workout"]["exercises"][0]["weight_kg"] == 97.5
+    assert data["next_effective_plan"]["days"][0]["workout"]["exercises"][0]["weight_kg"] == 92.5
     assert data["next_effective_algorithm"] == "deterministic-v2"
 
 
