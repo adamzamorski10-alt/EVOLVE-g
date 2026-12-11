@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from app.exercises.data import CONTRAINDICATIONS, MUSCLE_TO_GROUP, get_exercise
+from app.exercises.data import CONTRAINDICATIONS, EXERCISES, MUSCLE_TO_GROUP, get_exercise
 
 __all__ = [
     "ConfidenceLevel",
@@ -605,6 +605,95 @@ def _parse_user_priorities(ctx: EvaluationContext) -> dict[str, int]:
 # ---------------------------------------------------------------------------
 
 
+def _reps_numbers(reps_str: str | None) -> list[int]:
+    """Wyciągnij liczby powtórzeń z napisu (obsługuje '6-12', '8/strona', '45-60 s')."""
+    if not reps_str:
+        return []
+    nums: list[int] = []
+    for part in str(reps_str).replace("/", "-").replace("–", "-").split("-"):
+        part = part.strip()
+        if part.isdigit():
+            nums.append(int(part))
+    return nums
+
+
+def _is_timed_or_isometric(ex: dict[str, Any]) -> bool:
+    tempo = str(ex.get("tempo") or "").strip().casefold()
+    if tempo == "izometria":
+        return True
+    reps = str(ex.get("reps") or "")
+    return reps.lower().endswith((" s", " sek", " min"))
+
+
+def _is_isometric(ex: dict[str, Any]) -> bool:
+    """Ćwiczenie izometryczne/czasowe — trwanie pozycji, nie liczba powtórzeń.
+
+    Ćwiczenia cardio z czasem trwania (np. wioślarz 20 min) nie są izometrią.
+    """
+    eo = _exercise_obj(ex)
+    if eo is not None and eo.type == "cardio":
+        return False
+    return _is_timed_or_isometric(ex)
+
+
+def _is_explosive(ex: dict[str, Any]) -> bool:
+    """Ćwiczenie eksplozywne/balistyczne na podstawie tagów i tempa z planu."""
+    eo = _exercise_obj(ex)
+    tags = getattr(eo, "tags", None) or [] if eo is not None else []
+    if any(t in ("plyometric", "ballistic") for t in tags):
+        return True
+    tempo = str(ex.get("tempo") or "").strip().casefold()
+    return tempo.startswith("x-") or tempo.startswith("x ")
+
+
+def _exercise_intent(ex: dict[str, Any], ctx: EvaluationContext) -> str:
+    """Interpretacyjna intencja ćwiczenia: isometric / explosive / strength / hypertrophy / cardio.
+
+    Opis intencji na podstawie metadanych z planu i celu użytkownika — nie
+    uniwersalny próg fizjologiczny. Używany do kontekstowej oceny (np. wysokie
+    range reps przy pracy eksplozywnej to wada, przy hipertrofii nie).
+    """
+    if _is_isometric(ex):
+        return "isometric"
+    if _is_explosive(ex):
+        return "explosive"
+    eo = _exercise_obj(ex)
+    if eo is not None and eo.type == "cardio":
+        return "cardio"
+    nums = _reps_numbers(ex.get("reps"))
+    rest = 0
+    try:
+        rest = int(ex.get("rest_seconds") or 0)
+    except (TypeError, ValueError):
+        rest = 0
+    max_reps = max(nums) if nums else None
+    goal_cat = _goal_category(ctx.goal)
+    if max_reps is not None and max_reps <= 6 and rest >= 120:
+        return "strength"
+    if goal_cat == "strength" and max_reps is not None and max_reps <= 6:
+        return "strength"
+    return "hypertrophy"
+
+
+def _pattern_feasible_with_equipment(pattern: str, equipment: set[str], equipment_known: bool) -> bool:
+    """Czy dany wzorzec ruchu jest wykonalny jakimkolwiek ćwiczeniem z katalogu na dostępnym sprzęcie.
+
+    Nieznany sprzęt → uznaje się za wykonalny (brak danych ≠ dowód braku).
+    """
+    if not equipment_known:
+        return True
+    available = set(equipment or set())
+    for eo in EXERCISES.values():
+        if eo.movement_pattern != pattern:
+            continue
+        eo_equipment = set(getattr(eo, "equipment", []) or [])
+        if not eo_equipment or eo_equipment <= {"bodyweight"}:
+            return True
+        if eo_equipment <= available:
+            return True
+    return False
+
+
 def _evaluate_a1(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
     """A1: Dobór ćwiczeń i dopasowanie do celu (waga 20 %)."""
     score = 100
@@ -626,17 +715,25 @@ def _evaluate_a1(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
         flaws.append(deficiency_desc)
         codes.append("A1-SERIOUS_DEFICIENCY")
 
+    not_feasible_patterns: list[str] = []
     if missing:
-        # Jedna sesja nie może obejmować wszystkich wzorców — ogranicz karę i
-        # obniż poziom pewności (brak kontekstu tygodniowego).
-        if training_days <= 1:
-            deduct = min(10, len(missing) * 2)
-            confidence = ConfidenceLevel.MEDIUM
-        else:
-            deduct = min(20, len(missing) * 4)
-        score -= deduct
-        flaws.append(f"Brak kluczowych wzorców ruchu: {', '.join(sorted(missing))}.")
-        codes.append("A1-MISSING_PATTERNS")
+        # Wzorzec, którego nie da się wykonać na dostępnym sprzęcie, nie jest
+        # błędem doboru ćwiczeń — nie karzemy za brak ćwiczenia niemożliwego do
+        # wykonania (np. vertical_pull bez drążka lub wyciągu). Sprzęt nieznany
+        # → brak danych, nie przyjmujemy ani wykonalności, ani braku.
+        actionable = [p for p in sorted(missing) if _pattern_feasible_with_equipment(p, ctx.equipment, ctx.equipment_known)]
+        not_feasible_patterns = [p for p in sorted(missing) if p not in set(actionable)]
+        if actionable:
+            # Jedna sesja nie może obejmować wszystkich wzorców — ogranicz karę i
+            # obniż poziom pewności (brak kontekstu tygodniowego).
+            if training_days <= 1:
+                deduct = min(10, len(actionable) * 2)
+                confidence = ConfidenceLevel.MEDIUM
+            else:
+                deduct = min(20, len(actionable) * 4)
+            score -= deduct
+            flaws.append(f"Brak kluczowych wzorców ruchu: {', '.join(actionable)}.")
+            codes.append("A1-MISSING_PATTERNS")
 
     compound, isolation = _compound_isolation_counts(plan)
     total = compound + isolation
@@ -719,10 +816,13 @@ def _evaluate_a1(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
                 codes.append("A1-PRIORITY_MINIMAL_VOLUME")
 
     score = max(0, score)
+    missing_key = ", ".join(sorted(missing)) or "brak"
+    if not_feasible_patterns:
+        missing_key += f" (niewykonalne na dostępnym sprzęcie: {', '.join(not_feasible_patterns)})"
     justification = (
         f"Obejrzał {total} ćwiczeń ({compound} złożonych, {isolation} izolacyjnych). "
         f"Wzorce ruchu obecne: {', '.join(sorted(patterns)) or 'brak'}. "
-        f"Brakujące kluczowe: {', '.join(sorted(missing)) or 'brak'}."
+        f"Brakujące kluczowe: {missing_key}."
     )
     return AreaResult(
         area="A1",
@@ -938,9 +1038,10 @@ def _evaluate_a3(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
     is_beginner = ctx.strength_level in {"początkujący", "beginner"}
 
     total_exercises = 0
-    exercises_without_rir = 0
+    exercises_without_prescription = 0
     exercises_without_rest = 0
     extreme_sets = 0
+    explosive_high_reps = 0
 
     for item in _plan_exercises(plan):
         ex = item["exercise"]
@@ -967,16 +1068,23 @@ def _evaluate_a3(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
             flaws.append(f"{ex.get('name', '?')}: {sets_val} serii — liczba serii powyżej rozsądnego zakresu dla jednego ćwiczenia.")
             codes.append("A3-EXCESSIVE_SETS")
 
-        # RIR / RPE — brak wyznaczonego wysiłku to miękka uwaga.
-        if effort is None and "submaximal" not in str(effort):
-            exercises_without_rir += 1
+        # Preskrypcja intensywności — interpretujemy pola faktycznie zwracane
+        # przez generator: target_rir i target_rpe (każde ćwiczenie) oraz
+        # effort (ćwiczenia pomocnicze/submaksymalne). Brak danych ≠ poprawność.
+        has_prescription = bool(ex.get("target_rir") or ex.get("target_rpe") or ex.get("effort"))
+        if not has_prescription:
+            exercises_without_prescription += 1
 
         if not ex.get("rest_seconds"):
             exercises_without_rest += 1
 
-        # Zakres powtórzeń — kontekstowo, nie sztywnie. Tylko skrajne przypadki.
-        if reps_str:
-            nums = [int(x) for x in reps_str.split("-") if x.strip().isdigit()]
+        # Zakres powtórzeń — kontekstowo, nie sztywnie. Ćwiczenia izometryczne
+        # (tempo "izometria" lub czas trwania w sekundach) nie mają zakresu
+        # powtórzeń w klasycznym sensie — nie karzemy ich za "wysokie reps"
+        # (np. plank 45-60 s to norma, nie odchylenie).
+        isometric = _is_isometric(ex)
+        if reps_str and not isometric:
+            nums = _reps_numbers(reps_str)
             if nums:
                 max_reps = max(nums)
                 if max_reps > 25:
@@ -984,24 +1092,32 @@ def _evaluate_a3(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
                     flaws.append(f"{ex.get('name', '?')}: zakres powtórzeń {reps_str} — powyżej typowego zakresu treningowego.")
                     codes.append("A3-EXTREME_REPS")
 
+        # Praca eksplozywna w wysokich zakresach powtórzeń obniża jakość mocy;
+        # niskie range reps przy eksplozywności są poprawne (nie są błędem).
+        if _is_explosive(ex):
+            nums = _reps_numbers(reps_str)
+            if nums and max(nums) > 12:
+                explosive_high_reps += 1
+
     if total_exercises > 0:
-        if exercises_without_rir == total_exercises:
+        if exercises_without_prescription == total_exercises:
             score -= 10
-            flaws.append("Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie.")
+            flaws.append("Brak wyznaczonego RIR/RPE/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie.")
             codes.append("A3-MISSING_RISR_ALL")
-        elif exercises_without_rir > total_exercises // 2:
+        elif exercises_without_prescription > total_exercises // 2:
             score -= 5
-            flaws.append(f"Brak RIR/wysiłku dla {exercises_without_rir}/{total_exercises} ćwiczeń.")
+            flaws.append(f"Brak RIR/RPE/wysiłku dla {exercises_without_prescription}/{total_exercises} ćwiczeń.")
             codes.append("A3-MISSING_RISR_PARTIAL")
 
-    # Początkujący powinni być submaksymalni — ogólna uwaga.
-    if is_beginner:
-        pass
+    if explosive_high_reps:
+        score -= min(10, explosive_high_reps * 5)
+        flaws.append(f"{explosive_high_reps} ćwiczeń eksplozywnych w wysokich zakresach powtórzeń — praca mocy wymaga niskiej liczby powtórzeń.")
+        codes.append("A3-EXPLOSIVE_HIGH_REPS")
 
     score = max(0, score)
     justification = (
         f"{total_exercises} ćwiczeń w planie. "
-        f"{exercises_without_rir} bez wyznaczonego RIR/wysiłku. "
+        f"{exercises_without_prescription} bez wyznaczonego RIR/RPE/wysiłku. "
         f"{extreme_sets} ćwiczeń z liczbą serii powyżej {_MAX_SETS_PER_EXERCISE}."
     )
     return AreaResult(
@@ -1045,6 +1161,11 @@ def _evaluate_a4(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
         score -= 10
         flaws.append("Dni sportowe nakładają się na treningi przy niskim wyniku regeneracji — brak widocznej redukcji obciążenia.")
         codes.append("A4-SPORT_LOAD_WITH_LOW_RECOVERY")
+    elif sport_overlap and ctx.recovery_score is None:
+        score -= 5
+        flaws.append("Dni sportowe nakładają się na treningi, a wynik regeneracji jest nieznany — brak widocznej redukcji obciążenia.")
+        codes.append("A4-SPORT_LOAD_UNKNOWN_RECOVERY")
+        confidence = ConfidenceLevel.MEDIUM
 
     if ctx.recovery_score is not None and ctx.recovery_score <= 3:
         score -= 5

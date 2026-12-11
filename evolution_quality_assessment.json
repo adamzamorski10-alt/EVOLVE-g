@@ -184,7 +184,7 @@
       "reduced_days": [],
       "notes": []
     },
-    "quality_score": 98,
+    "quality_score": 100,
     "quality_band": "A",
     "confidence": "wysoki",
     "safety_level": "brak",
@@ -200,11 +200,9 @@
         "reason_codes": []
       },
       "A3": {
-        "score": 90,
-        "justification": "18 ćwiczeń w planie. 18 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
-        "reason_codes": [
-          "A3-MISSING_RISR_ALL"
-        ]
+        "score": 100,
+        "justification": "18 ćwiczeń w planie. 0 bez wyznaczonego RIR/RPE/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": []
       },
       "A4": {
         "score": 100,
@@ -229,15 +227,10 @@
     },
     "safety_threats": [],
     "contract_issues": [],
-    "soft_findings": [
-      [
-        "A3-MISSING_RISR_ALL",
-        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
-      ]
-    ],
-    "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
+    "soft_findings": [],
+    "summary": "Plan oceniony na 100/100 (band A) — brak bezpieczeństwa.",
     "recommendations": [
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+      "Plan nie wymaga poprawek na podstawie dostępnych danych."
     ],
     "missing_data": [],
     "exercises": [
@@ -393,9 +386,9 @@
     "plan_summary": {
       "training_days": 4,
       "total_exercises": 27,
-      "total_sets": 88,
-      "total_minutes": 242,
-      "avg_minutes_per_session": 60.5,
+      "total_sets": 89,
+      "total_minutes": 245,
+      "avg_minutes_per_session": 61.2,
       "split_key": "upper_lower_4",
       "weekly_goal": "masa mięśniowa",
       "exercises": [
@@ -499,7 +492,7 @@
           "day": "Wtorek",
           "name": "Wspięcia na palce stojąc",
           "exercise_id": "standing_calf_raise",
-          "sets": 3,
+          "sets": 4,
           "reps": "10-20",
           "focus": "lower_a"
         },
@@ -638,7 +631,7 @@
         "excluded_days": [],
         "split": "upper_lower_4",
         "notes": [
-          "Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa barki boczne: 9 serii (główne 8 + pomocnicze 1), przydzielono 10 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 8 (brakuje 2). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 7 (brakuje 1). Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), przydzielono 13 (brakuje 1). Grupa glutes: 9 serii (główne 3 + pomocnicze 6), przydzielono 10 (brakuje 1). Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3).",
+          "Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa barki boczne: 9 serii (główne 8 + pomocnicze 1), przydzielono 10 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 8 (brakuje 2). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 7 (brakuje 1). Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), przydzielono 13 (brakuje 1). Grupa glutes: 9 serii (główne 3 + pomocnicze 6), przydzielono 10 (brakuje 1). Grupa łydki: 7 serii (główne 7 + pomocnicze 0), przydzielono 9 (brakuje 2).",
           "Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 16, w suficie 20. Grupa triceps: 9 serii (główne 6 + pomocnicze 3), powyżej przydziału 6, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 7, w suficie 10."
         ]
       },
@@ -656,16 +649,16 @@
         "reason_codes": []
       },
       "A2": {
-        "score": 100,
-        "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 6, 'calves': 6, 'chest': 12, 'front_delts': 3, 'glutes': 3, 'hamstrings': 11, 'lats': 3, 'quads': 11, 'rear_delts': 6, 'side_delts': 8, 'triceps': 6}. Maksymalna objętość w jednym dniu: 26 serii.",
-        "reason_codes": []
+        "score": 88,
+        "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 6, 'calves': 7, 'chest': 12, 'front_delts': 3, 'glutes': 3, 'hamstrings': 11, 'lats': 3, 'quads': 11, 'rear_delts': 6, 'side_delts': 8, 'triceps': 6}. Maksymalna objętość w jednym dniu: 26 serii.",
+        "reason_codes": [
+          "A2-EXCESSIVE_GROUP_VOLUME"
+        ]
       },
       "A3": {
-        "score": 90,
-        "justification": "27 ćwiczeń w planie. 27 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
-        "reason_codes": [
-          "A3-MISSING_RISR_ALL"
-        ]
+        "score": 100,
+        "justification": "27 ćwiczeń w planie. 0 bez wyznaczonego RIR/RPE/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": []
       },
       "A4": {
         "score": 100,
@@ -674,7 +667,7 @@
       },
       "A5": {
         "score": 100,
-        "justification": "27 ćwiczeń, 27 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 24. Historia adaptacji: nie.",
+        "justification": "27 ćwiczeń, 27 z wskazówkami progresji. Plan statyczny: nie. Unikalnych sygnatur ćwiczeń: 25. Historia adaptacji: nie.",
         "reason_codes": []
       },
       "A6": {
@@ -692,13 +685,13 @@
     "contract_issues": [],
     "soft_findings": [
       [
-        "A3-MISSING_RISR_ALL",
-        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+        "A2-EXCESSIVE_GROUP_VOLUME",
+        "Maksymalna objętość 32 serii na grupę 'nogi' w tygodniu — ryzyko przeciążenia grupy nadrzędnej."
       ]
     ],
     "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
     "recommendations": [
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+      "[A2] Zobacz uzasadnienie oceny dla szczegółów."
     ],
     "missing_data": [],
     "exercises": [
@@ -802,7 +795,7 @@
         "day": "Wtorek",
         "name": "Wspięcia na palce stojąc",
         "exercise_id": "standing_calf_raise",
-        "sets": 3,
+        "sets": 4,
         "reps": "10-20",
         "focus": "lower_a"
       },
@@ -926,9 +919,9 @@
     "plan_summary": {
       "training_days": 4,
       "total_exercises": 27,
-      "total_sets": 82,
-      "total_minutes": 282,
-      "avg_minutes_per_session": 70.5,
+      "total_sets": 84,
+      "total_minutes": 288,
+      "avg_minutes_per_session": 72.0,
       "split_key": "upper_lower_4",
       "weekly_goal": "siła",
       "exercises": [
@@ -1032,7 +1025,7 @@
           "day": "Wtorek",
           "name": "Wspięcia na palce stojąc",
           "exercise_id": "standing_calf_raise",
-          "sets": 3,
+          "sets": 4,
           "reps": "8-12",
           "focus": "lower_a"
         },
@@ -1136,7 +1129,7 @@
           "day": "Piątek",
           "name": "Wspięcia na palce stojąc",
           "exercise_id": "standing_calf_raise",
-          "sets": 3,
+          "sets": 4,
           "reps": "8-12",
           "focus": "lower_b"
         },
@@ -1171,7 +1164,6 @@
         "excluded_days": [],
         "split": "upper_lower_4",
         "notes": [
-          "Objętość poniżej celu: Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 8 (brakuje 2).",
           "Uwaga objętości: Grupa plecy: 17 serii (główne 10 + pomocnicze 7), powyżej przydziału 13, w suficie 20. Grupa barki boczne: 9 serii (główne 8 + pomocnicze 1), powyżej przydziału 8, w suficie 15. Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), powyżej przydziału 4, w suficie 15. Grupa triceps: 8 serii (główne 5 + pomocnicze 3), powyżej przydziału 6, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 4, w suficie 10. Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), powyżej przydziału 11, w suficie 17. Grupa glutes: 9 serii (główne 3 + pomocnicze 6), powyżej przydziału 8, w suficie 15.",
           "Poniedziałek: 81 min (ponad 80 min)."
         ]
@@ -1192,16 +1184,16 @@
         ]
       },
       "A2": {
-        "score": 100,
-        "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 6, 'calves': 6, 'chest': 10, 'front_delts': 3, 'glutes': 3, 'hamstrings': 10, 'lats': 3, 'quads': 11, 'rear_delts': 4, 'side_delts': 8, 'triceps': 5}. Maksymalna objętość w jednym dniu: 24 serii.",
-        "reason_codes": []
+        "score": 88,
+        "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 6, 'calves': 8, 'chest': 10, 'front_delts': 3, 'glutes': 3, 'hamstrings': 10, 'lats': 3, 'quads': 11, 'rear_delts': 4, 'side_delts': 8, 'triceps': 5}. Maksymalna objętość w jednym dniu: 24 serii.",
+        "reason_codes": [
+          "A2-EXCESSIVE_GROUP_VOLUME"
+        ]
       },
       "A3": {
-        "score": 90,
-        "justification": "27 ćwiczeń w planie. 27 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
-        "reason_codes": [
-          "A3-MISSING_RISR_ALL"
-        ]
+        "score": 100,
+        "justification": "27 ćwiczeń w planie. 0 bez wyznaczonego RIR/RPE/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": []
       },
       "A4": {
         "score": 100,
@@ -1235,14 +1227,14 @@
         "Cel siła, ale ćwiczenia złożone stanowią mniejszość planu."
       ],
       [
-        "A3-MISSING_RISR_ALL",
-        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+        "A2-EXCESSIVE_GROUP_VOLUME",
+        "Maksymalna objętość 32 serii na grupę 'nogi' w tygodniu — ryzyko przeciążenia grupy nadrzędnej."
       ]
     ],
     "summary": "Plan oceniony na 96/100 (band A) — brak bezpieczeństwa.",
     "recommendations": [
       "[A1] Zobacz uzasadnienie oceny dla szczegółów.",
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+      "[A2] Zobacz uzasadnienie oceny dla szczegółów."
     ],
     "missing_data": [],
     "exercises": [
@@ -1346,7 +1338,7 @@
         "day": "Wtorek",
         "name": "Wspięcia na palce stojąc",
         "exercise_id": "standing_calf_raise",
-        "sets": 3,
+        "sets": 4,
         "reps": "8-12",
         "focus": "lower_a"
       },
@@ -1450,7 +1442,7 @@
         "day": "Piątek",
         "name": "Wspięcia na palce stojąc",
         "exercise_id": "standing_calf_raise",
-        "sets": 3,
+        "sets": 4,
         "reps": "8-12",
         "focus": "lower_b"
       },
@@ -1733,16 +1725,16 @@
         "reason_codes": []
       },
       "A2": {
-        "score": 100,
+        "score": 88,
         "justification": "4 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 7, 'biceps': 8, 'calves': 6, 'chest': 11, 'front_delts': 3, 'glutes': 3, 'hamstrings': 10, 'lats': 3, 'quads': 11, 'rear_delts': 6, 'side_delts': 8, 'triceps': 7}. Maksymalna objętość w jednym dniu: 27 serii.",
-        "reason_codes": []
+        "reason_codes": [
+          "A2-EXCESSIVE_GROUP_VOLUME"
+        ]
       },
       "A3": {
-        "score": 90,
-        "justification": "27 ćwiczeń w planie. 27 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
-        "reason_codes": [
-          "A3-MISSING_RISR_ALL"
-        ]
+        "score": 100,
+        "justification": "27 ćwiczeń w planie. 0 bez wyznaczonego RIR/RPE/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": []
       },
       "A4": {
         "score": 100,
@@ -1769,13 +1761,13 @@
     "contract_issues": [],
     "soft_findings": [
       [
-        "A3-MISSING_RISR_ALL",
-        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+        "A2-EXCESSIVE_GROUP_VOLUME",
+        "Maksymalna objętość 30 serii na grupę 'nogi' w tygodniu — ryzyko przeciążenia grupy nadrzędnej."
       ]
     ],
     "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
     "recommendations": [
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+      "[A2] Zobacz uzasadnienie oceny dla szczegółów."
     ],
     "missing_data": [],
     "exercises": [
@@ -2003,9 +1995,9 @@
     "plan_summary": {
       "training_days": 3,
       "total_exercises": 19,
-      "total_sets": 63,
-      "total_minutes": 173,
-      "avg_minutes_per_session": 57.7,
+      "total_sets": 65,
+      "total_minutes": 179,
+      "avg_minutes_per_session": 59.7,
       "split_key": "full_body_3",
       "weekly_goal": "masa mięśniowa",
       "exercises": [
@@ -2061,7 +2053,7 @@
           "day": "Wtorek",
           "name": "Wspięcia na palce stojąc",
           "exercise_id": "standing_calf_raise",
-          "sets": 3,
+          "sets": 4,
           "reps": "10-20",
           "focus": "full_body_a"
         },
@@ -2157,7 +2149,7 @@
           "day": "Sobota",
           "name": "Wspięcia na palce stojąc",
           "exercise_id": "standing_calf_raise",
-          "sets": 3,
+          "sets": 4,
           "reps": "10-20",
           "focus": "full_body_a"
         }
@@ -2192,7 +2184,7 @@
         "split": "full_body_3",
         "notes": [
           "Uwzględniono specjalizację sportową: motoryka.",
-          "Objętość poniżej celu: Grupa barki boczne: 5 serii (główne 4 + pomocnicze 1), przydzielono 11 (brakuje 6). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 9 (brakuje 9). Grupa biceps: 3 serii (główne 3 + pomocnicze 0), przydzielono 6 (brakuje 3). Grupa triceps: 3 serii (główne 0 + pomocnicze 3), przydzielono 6 (brakuje 3). Grupa czworogłowe: 7 serii (główne 7 + pomocnicze 0), przydzielono 13 (brakuje 6). Grupa dwugłowe: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa glutes: 8 serii (główne 3 + pomocnicze 5), przydzielono 8 (brakuje 0). Grupa łydki: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3).",
+          "Objętość poniżej celu: Grupa barki boczne: 5 serii (główne 4 + pomocnicze 1), przydzielono 11 (brakuje 6). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 9 (brakuje 9). Grupa biceps: 3 serii (główne 3 + pomocnicze 0), przydzielono 6 (brakuje 3). Grupa triceps: 3 serii (główne 0 + pomocnicze 3), przydzielono 6 (brakuje 3). Grupa czworogłowe: 7 serii (główne 7 + pomocnicze 0), przydzielono 13 (brakuje 6). Grupa dwugłowe: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa glutes: 8 serii (główne 3 + pomocnicze 5), przydzielono 8 (brakuje 0). Grupa łydki: 8 serii (główne 8 + pomocnicze 0), przydzielono 9 (brakuje 1).",
           "Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 17. Grupa plecy: 17 serii (główne 11 + pomocnicze 6), powyżej przydziału 12, w suficie 20. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 4, w suficie 10."
         ]
       },
@@ -2210,16 +2202,16 @@
         "reason_codes": []
       },
       "A2": {
-        "score": 100,
-        "justification": "3 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 8, 'biceps': 3, 'calves': 6, 'chest': 11, 'front_delts': 3, 'glutes': 3, 'hamstrings': 9, 'lats': 3, 'quads': 7, 'side_delts': 4}. Maksymalna objętość w jednym dniu: 25 serii.",
-        "reason_codes": []
+        "score": 88,
+        "justification": "3 dni treningowych w tygodniu. Objętość per partia: {'abs': 6, 'back': 8, 'biceps': 3, 'calves': 8, 'chest': 11, 'front_delts': 3, 'glutes': 3, 'hamstrings': 9, 'lats': 3, 'quads': 7, 'side_delts': 4}. Maksymalna objętość w jednym dniu: 26 serii.",
+        "reason_codes": [
+          "A2-EXCESSIVE_GROUP_VOLUME"
+        ]
       },
       "A3": {
-        "score": 90,
-        "justification": "19 ćwiczeń w planie. 19 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
-        "reason_codes": [
-          "A3-MISSING_RISR_ALL"
-        ]
+        "score": 100,
+        "justification": "19 ćwiczeń w planie. 0 bez wyznaczonego RIR/RPE/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": []
       },
       "A4": {
         "score": 100,
@@ -2246,13 +2238,13 @@
     "contract_issues": [],
     "soft_findings": [
       [
-        "A3-MISSING_RISR_ALL",
-        "Brak wyznaczonego RIR/wysiłku dla żadnego ćwiczenia — nie wiadomo, jak blisko upadku wykonywać serie."
+        "A2-EXCESSIVE_GROUP_VOLUME",
+        "Maksymalna objętość 27 serii na grupę 'nogi' w tygodniu — ryzyko przeciążenia grupy nadrzędnej."
       ]
     ],
     "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
     "recommendations": [
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+      "[A2] Zobacz uzasadnienie oceny dla szczegółów."
     ],
     "missing_data": [],
     "exercises": [
@@ -2308,7 +2300,7 @@
         "day": "Wtorek",
         "name": "Wspięcia na palce stojąc",
         "exercise_id": "standing_calf_raise",
-        "sets": 3,
+        "sets": 4,
         "reps": "10-20",
         "focus": "full_body_a"
       },
@@ -2404,7 +2396,7 @@
         "day": "Sobota",
         "name": "Wspięcia na palce stojąc",
         "exercise_id": "standing_calf_raise",
-        "sets": 3,
+        "sets": 4,
         "reps": "10-20",
         "focus": "full_body_a"
       }
@@ -2546,17 +2538,15 @@
       "reduced_days": [],
       "notes": []
     },
-    "quality_score": 98,
+    "quality_score": 100,
     "quality_band": "A",
     "confidence": "wysoki",
     "safety_level": "brak",
     "area_scores": {
       "A1": {
-        "score": 96,
-        "justification": "Obejrzał 12 ćwiczeń (7 złożonych, 5 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, squat, vertical_push. Brakujące kluczowe: vertical_pull.",
-        "reason_codes": [
-          "A1-MISSING_PATTERNS"
-        ]
+        "score": 100,
+        "justification": "Obejrzał 12 ćwiczeń (7 złożonych, 5 izolacyjnych). Wzorce ruchu obecne: core, hinge, horizontal_pull, horizontal_push, isolation, squat, vertical_push. Brakujące kluczowe: vertical_pull (niewykonalne na dostępnym sprzęcie: vertical_pull).",
+        "reason_codes": []
       },
       "A2": {
         "score": 100,
@@ -2564,12 +2554,9 @@
         "reason_codes": []
       },
       "A3": {
-        "score": 90,
-        "justification": "12 ćwiczeń w planie. 11 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
-        "reason_codes": [
-          "A3-EXTREME_REPS",
-          "A3-MISSING_RISR_PARTIAL"
-        ]
+        "score": 100,
+        "justification": "12 ćwiczeń w planie. 0 bez wyznaczonego RIR/RPE/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": []
       },
       "A4": {
         "score": 100,
@@ -2594,25 +2581,10 @@
     },
     "safety_threats": [],
     "contract_issues": [],
-    "soft_findings": [
-      [
-        "A1-MISSING_PATTERNS",
-        "Brak kluczowych wzorców ruchu: vertical_pull."
-      ],
-      [
-        "A3-EXTREME_REPS",
-        "Plank przedni: zakres powtórzeń 45-60 s — powyżej typowego zakresu treningowego."
-      ],
-      [
-        "A3-MISSING_RISR_PARTIAL",
-        "Brak RIR/wysiłku dla 11/12 ćwiczeń."
-      ]
-    ],
-    "summary": "Plan oceniony na 98/100 (band A) — brak bezpieczeństwa.",
+    "soft_findings": [],
+    "summary": "Plan oceniony na 100/100 (band A) — brak bezpieczeństwa.",
     "recommendations": [
-      "[A1] Zobacz uzasadnienie oceny dla szczegółów.",
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów.",
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów."
+      "Plan nie wymaga poprawek na podstawie dostępnych danych."
     ],
     "missing_data": [],
     "exercises": [
@@ -2864,16 +2836,16 @@
         ]
       },
       "A2": {
-        "score": 100,
+        "score": 95,
         "justification": "3 dni treningowych w tygodniu. Objętość per partia: {'chest': 10, 'front_delts': 3, 'glutes': 3, 'hamstrings': 3, 'lats': 3, 'lower_back': 5, 'quads': 6, 'triceps': 3}. Maksymalna objętość w jednym dniu: 13 serii.",
-        "reason_codes": []
+        "reason_codes": [
+          "A2-ZERO_GROUP_VOLUME"
+        ]
       },
       "A3": {
-        "score": 95,
-        "justification": "12 ćwiczeń w planie. 9 bez wyznaczonego RIR/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
-        "reason_codes": [
-          "A3-MISSING_RISR_PARTIAL"
-        ]
+        "score": 100,
+        "justification": "12 ćwiczeń w planie. 0 bez wyznaczonego RIR/RPE/wysiłku. 0 ćwiczeń z liczbą serii powyżej 6.",
+        "reason_codes": []
       },
       "A4": {
         "score": 95,
@@ -2906,8 +2878,8 @@
         "Brak kluczowych wzorców ruchu: core, horizontal_pull."
       ],
       [
-        "A3-MISSING_RISR_PARTIAL",
-        "Brak RIR/wysiłku dla 9/12 ćwiczeń."
+        "A2-ZERO_GROUP_VOLUME",
+        "Fundamentalne partie bez objętości bezpośredniej: core."
       ],
       [
         "A4-LOW_RECOVERY_NO_ADJUSTMENT",
@@ -2917,7 +2889,7 @@
     "summary": "Plan oceniony na 97/100 (band A) — brak bezpieczeństwa.",
     "recommendations": [
       "[A1] Zobacz uzasadnienie oceny dla szczegółów.",
-      "[A3] Zobacz uzasadnienie oceny dla szczegółów.",
+      "[A2] Zobacz uzasadnienie oceny dla szczegółów.",
       "[A4] Zobacz uzasadnienie oceny dla szczegółów."
     ],
     "missing_data": [],

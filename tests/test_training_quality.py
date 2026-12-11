@@ -31,8 +31,9 @@ def _exercise(
     how_to: str = "",
     effort: str | None = None,
     alternatives: list[dict] | None = None,
+    **extra,
 ) -> dict:
-    return {
+    result = {
         "exercise_id": exercise_id or name,
         "name": name,
         "sets": sets,
@@ -43,6 +44,8 @@ def _exercise(
         "effort": effort,
         "alternatives": alternatives or [],
     }
+    result.update(extra)
+    return result
 
 
 def _day(
@@ -1426,3 +1429,173 @@ def test_serious_deficiency_general_program_missing_parts():
     assert "A1-SERIOUS_DEFICIENCY" in r.area_scores["A1"].reason_codes
     assert r.quality_score <= 55, \
         f"Program ogólny z brakiem nóg/pleców nie powinien być powyżej 55: {r.quality_score}"
+
+
+# ---------------------------------------------------------------------------
+# Nowe testy — kalibracja evaluatora (dokładna interpretacja pól generatora)
+# ---------------------------------------------------------------------------
+
+
+def test_a3_recognizes_prescription_fields_from_generator():
+    """target_rir/target_rpe zwrócone przez generator liczą się jako preskrypcja intensywności.
+
+    Evaluator nie może traktować ćwiczeń z target_rir/target_rpe jako pozbawionych RIR
+    tylko dlatego, że nie ma pola 'effort' (generator ustawia effort tylko dla ćwiczeń pomocniczych).
+    """
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Przysiad ze sztangą", "back_squat", 4, "3-6", 100.0,
+                      target_rir="1-2", target_rpe="8.0-8.5", rest_seconds=180, tempo="2-1-X-0"),
+            _exercise("Wyciskanie sztangi leżąc", "barbell_bench_press", 4, "3-6", 90.0,
+                      target_rir="1-2", target_rpe="8.0-8.5", rest_seconds=180),
+            _exercise("Plank przedni", "plank", 3, "45-60 s", 0.0,
+                      target_rir="2-3", target_rpe="7.0-8.0", rest_seconds=60, tempo="izometria"),
+        ]),
+    ], "siła")
+    ctx = _context(goal="siła", strength_level="advanced")
+    report = evaluate_plan(plan, ctx)
+    a3 = report.area_scores["A3"]
+    assert a3.score is not None
+    assert "A3-MISSING_RISR_ALL" not in a3.reason_codes, a3.reason_codes
+    assert "A3-MISSING_RISR_PARTIAL" not in a3.reason_codes, a3.reason_codes
+    # Plank izometryczny 45-60 s nie może być flagowany jako extreme reps
+    assert "A3-EXTREME_REPS" not in a3.reason_codes, a3.reason_codes
+
+
+def test_a3_flags_missing_intensity_prescription():
+    """Brak target_rir/target_rpe/effort na wszystkich ćwiczeniach → A3-MISSING_RISR_ALL."""
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Wyciskanie sztangi leżąc", "barbell_bench_press", 4, "6-12", 80.0),
+            _exercise("Wiosłowanie sztangą", "barbell_row", 4, "6-12", 70.0),
+        ]),
+    ], "masa mięśniowa")
+    ctx = _context(goal="masa mięśniowa", strength_level="intermediate")
+    report = evaluate_plan(plan, ctx)
+    a3 = report.area_scores["A3"]
+    assert a3.score is not None
+    assert "A3-MISSING_RISR_ALL" in a3.reason_codes, a3.reason_codes
+    assert a3.score < 100
+
+
+def test_a3_partial_prescription_is_flagged():
+    """Brak preskrypcji na połowie ćwiczeń → A3-MISSING_RISR_PARTIAL."""
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Przysiad ze sztangą", "back_squat", 4, "3-6", 100.0, target_rir="1-2", target_rpe="8.0-8.5"),
+            _exercise("Wyciskanie sztangi leżąc", "barbell_bench_press", 4, "6-12", 80.0),
+            _exercise("Wiosłowanie sztangą", "barbell_row", 4, "6-12", 70.0),
+        ]),
+    ], "siła")
+    ctx = _context(goal="siła", strength_level="intermediate")
+    report = evaluate_plan(plan, ctx)
+    a3 = report.area_scores["A3"]
+    assert "A3-MISSING_RISR_PARTIAL" in a3.reason_codes, a3.reason_codes
+
+
+def test_a1_not_penalized_for_pattern_impossible_on_equipment():
+    """vertical_pull bez drążka/wyciągu — nie karzemy za brak ćwiczenia niemożliwego na sprzęcie."""
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Przysiad goblet z hantlem", "goblet_squat", 3, "8-12", 20.0),
+            _exercise("Wyciskanie hantli na ławce płaskiej", "dumbbell_bench_press", 3, "8-12", 20.0),
+            _exercise("Wiosłowanie hantlem jednostronnie", "one_arm_dumbbell_row", 3, "8-12", 15.0),
+            _exercise("Plank przedni", "plank", 3, "45-60 s"),
+        ]),
+        _day("Czwartek", "full_body_b", [
+            _exercise("Rumuński martwy ciąg z hantlami", "romanian_deadlift_dumbbell", 3, "8-12", 25.0),
+            _exercise("Wyciskanie hantli nad głowę siedząc", "seated_dumbbell_press", 3, "8-12", 10.0),
+            _exercise("Wykroki bułgarskie", "bulgarian_split_squat", 3, "8/strona", 20.0),
+        ]),
+    ], "rekompozycja")
+    ctx = _context(
+        goal="rekompozycja", strength_level="beginner",
+        equipment={"dumbbell", "bench", "bodyweight", "mat"},
+    )
+    report = evaluate_plan(plan, ctx)
+    a1 = report.area_scores["A1"]
+    assert a1.score is not None
+    assert "A1-MISSING_PATTERNS" not in a1.reason_codes, a1.reason_codes
+    assert a1.score == 100, a1.score
+
+
+def test_a1_penalized_for_missing_feasible_pattern():
+    """Full gym i brak vertical_pull — karane, bo ćwiczenie wykonalne na dostępnym sprzęcie."""
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Przysiad goblet z hantlem", "goblet_squat", 3, "8-12", 20.0),
+            _exercise("Wyciskanie hantli na ławce płaskiej", "dumbbell_bench_press", 3, "8-12", 20.0),
+            _exercise("Wiosłowanie hantlem jednostronnie", "one_arm_dumbbell_row", 3, "8-12", 15.0),
+            _exercise("Plank przedni", "plank", 3, "45-60 s"),
+        ]),
+        _day("Czwartek", "full_body_b", [
+            _exercise("Rumuński martwy ciąg z hantlami", "romanian_deadlift_dumbbell", 3, "8-12", 25.0),
+            _exercise("Wyciskanie hantli nad głowę siedząc", "seated_dumbbell_press", 3, "8-12", 10.0),
+            _exercise("Wykroki bułgarskie", "bulgarian_split_squat", 3, "8/strona", 20.0),
+        ]),
+    ], "rekompozycja")
+    ctx = _context(goal="rekompozycja", strength_level="beginner")  # domyślnie pełna siłownia
+    report = evaluate_plan(plan, ctx)
+    a1 = report.area_scores["A1"]
+    assert a1.score is not None
+    assert "A1-MISSING_PATTERNS" in a1.reason_codes, a1.reason_codes
+    assert any("vertical_pull" in f for f in a1.flaws), a1.flaws
+
+
+def test_a3_explosive_high_reps_flawed():
+    """Ćwiczenie eksplozywne w wysokim zakresie powtórzeń — wada (praca mocy wymaga niskich range reps)."""
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Box jumps", "box_jumps", 4, "15-20", 0.0, tempo="X-0-X-0"),
+        ]),
+    ], "eksplozywność")
+    ctx = _context(goal="eksplozywność", strength_level="intermediate",
+                   equipment={"barbell", "dumbbell", "box", "bodyweight"})
+    report = evaluate_plan(plan, ctx)
+    a3 = report.area_scores["A3"]
+    assert "A3-EXPLOSIVE_HIGH_REPS" in a3.reason_codes, a3.reason_codes
+    assert a3.score < 100
+
+
+def test_a3_explosive_low_reps_not_flawed():
+    """Niskie range reps przy ćwiczeniu eksplozywnym to poprawna preskrypcja, nie błąd."""
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Box jumps", "box_jumps", 3, "5-8", 0.0, tempo="X-0-X-0"),
+        ]),
+    ], "eksplozywność")
+    ctx = _context(goal="eksplozywność", strength_level="intermediate",
+                   equipment={"barbell", "dumbbell", "box", "bodyweight"})
+    report = evaluate_plan(plan, ctx)
+    a3 = report.area_scores["A3"]
+    assert a3.score is not None
+    assert "A3-EXPLOSIVE_HIGH_REPS" not in a3.reason_codes, a3.reason_codes
+
+
+def test_a4_sport_overlap_unknown_recovery_flagged():
+    """Nakładanie dni sportowych na treningi przy nieznanej regeneracji → uwaga, nie sukces."""
+    plan = _plan([
+        _day("Poniedziałek", "full_body_a", [
+            _exercise("Przysiad goblet z hantlem", "goblet_squat", 3, "6-12", 20.0),
+            _exercise("Wyciskanie sztangi leżąc", "barbell_bench_press", 3, "6-12", 60.0),
+        ]),
+    ], "masa mięśniowa")
+    ctx = _context(
+        goal="masa mięśniowa", strength_level="intermediate",
+        sport_load={"days": ["Poniedziałek"], "intensities": {"Poniedziałek": "demanding"}},
+    )
+    report = evaluate_plan(plan, ctx)
+    a4 = report.area_scores["A4"]
+    assert a4.score is not None
+    assert "A4-SPORT_LOAD_UNKNOWN_RECOVERY" in a4.reason_codes, a4.reason_codes
+    assert a4.score < 100
+
+
+def test_exercise_intent_classification():
+    from app.evaluation.training_quality import _exercise_intent
+    ctx_sila = _context(goal="siła", strength_level="advanced")
+    ctx_masa = _context(goal="masa mięśniowa", strength_level="intermediate")
+    assert _exercise_intent(_exercise("Plank", "plank", 3, "45-60 s", tempo="izometria"), ctx_sila) == "isometric"
+    assert _exercise_intent(_exercise("Box jump", "box_jumps", 3, "8", 0.0, tempo="X-0-X-0"), ctx_sila) == "explosive"
+    assert _exercise_intent(_exercise("Przysiad", "back_squat", 4, "3-6", 100.0, rest_seconds=180), ctx_sila) == "strength"
+    assert _exercise_intent(_exercise("Wyciskanie", "barbell_bench_press", 4, "6-12", 80.0, rest_seconds=90), ctx_masa) == "hypertrophy"
