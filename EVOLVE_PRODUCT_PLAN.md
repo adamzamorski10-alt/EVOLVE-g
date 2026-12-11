@@ -1,9 +1,13 @@
 # EVOLVE — Product Plan
 
-**Status:** Active  
+**Status:** Active — reliability and training-system quality focus  
 **Baseline:** EVOLVE-g / Training-coach  
 **Default branch:** main  
-**Product phase:** EVOLVE v0 → first genuinely useful personal performance coach
+**Product phase:** Stabilize the existing core loop → improve generator and whole-plan adaptation
+**Last reviewed:** 2026-12-10
+**Current repository snapshot:** public `main` at `e1288362a92aff896fed7dca0dcb0927b11cfd40`
+
+> **Current checkpoint (2026-12-10):** The repository already contains generator v2, real training execution/history, progression, adaptive-plan revisions, recovery constraints, goals, Decision Engine and TODAY integration. The current public `main` CI is failing (run #845); the current-state report records exact failures. The local Training Intelligence Lab Phase 0 commit `d1b1753` was not present on public `main` during review, so it must be synchronized before agents rely on its evaluator/diagnostics. See [docs/EVOLVE_CURRENT_STATE.md](docs/EVOLVE_CURRENT_STATE.md) for the code map, confirmed status, blockers and next steps. Historical checkpoints below are retained as history, not as the current status ledger.
 
 ---
 
@@ -678,3 +682,27 @@ Recovery now has a usable loop:
 - Automated regression contracts: extended for Recovery API, history aggregation, user isolation, transient training constraints, and safety boundaries.
 - External browser/runtime verification remains PENDING and is intentionally the next activity.
 - Stage 7 is intentionally ON HOLD until the outstanding external verification passes and the Stage 0–6 release gate is reviewed.
+
+
+## Current delivery checkpoint — 2026-12-10
+
+### Confirmed in public main
+- Generator v2 is the default deterministic planning path.
+- Profile, assessment and completed-training evidence are passed into plan generation and recorded in plan provenance.
+- Training execution stores planned snapshots and completed-set results; history and progression are implemented.
+- Exercise-level progression and whole-plan adaptation are present, including stagnation, missed-session, high-effort and deload signals.
+- Recovery constraints, Decision Engine, goals and TODAY have deterministic integration boundaries.
+- Stage 20 PR #50 is merged into main; its older audit document contains historical status statements that must not be read as current.
+
+### Current blockers
+- Latest observed main CI run #845 failed: 437 passed, 33 failed, 5 skipped and 13 errors.
+- Alembic metadata check detects a nullable mismatch on `users.gender`.
+- EV-022 real-browser verification remains pending in `docs/EXTERNAL_VERIFICATION.md`.
+- Training Intelligence Lab Phase 0 commit `d1b1753` was not found on public main at review time; sync and verify before treating those tools as available to other agents.
+
+### Next implementation order
+1. Synchronize the local Phase 0 commit and update the public documentation baseline.
+2. Restore green required CI and Alembic metadata consistency.
+3. Complete EV-022 in a controlled browser/runtime environment.
+4. Return to the quality of generated training and long-term adaptation, using existing diagnostic and benchmark assets once synchronized.
+5. Keep AI Coach/AI Manager and unrelated feature expansion deferred until the core training system is reliable.
