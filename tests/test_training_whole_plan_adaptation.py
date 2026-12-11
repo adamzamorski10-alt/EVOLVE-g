@@ -369,6 +369,126 @@ def test_whole_plan_decision_stable_maintain():
     assert result["volume_adjust"] == 0
 
 
+# ── Testy nowych reguł: regeneracja, sport, histereza ───────────────────────
+
+
+def test_whole_plan_decision_low_recovery_blocks_increase():
+    """Niska regeneracja (readiness < 55) blokuje increase_volume → maintain."""
+    decisions = [
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+    ]
+    stagnation = {"ex-1": {"stagnant": False}, "ex-2": {"stagnant": False}, "ex-3": {"stagnant": False}}
+    sessions = []
+
+    # readiness 40 (<55) → niska regeneracja, blokada zwiększania objętości.
+    result = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa", recovery_score=40
+    )
+    assert result["decision"] == "maintain", result
+    assert "LOW_RECOVERY_BLOCKS_INCREASE" in result["reason_codes"], result["reason_codes"]
+
+    # readiness 75 (gotowe) → increase_volume dozwolone.
+    result_ok = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa", recovery_score=75
+    )
+    assert result_ok["decision"] == "increase_volume", result_ok
+
+
+def test_whole_plan_decision_chronic_fatigue_force_reduce():
+    """Utrzymujące się zmęczenie (chronic_fatigue) może wymusić redukcję objętości."""
+    decisions = [
+        {"decision": "maintain", "reason_codes": []},
+        {"decision": "maintain", "reason_codes": []},
+    ]
+    stagnation = {"ex-1": {"stagnant": False}, "ex-2": {"stagnant": False}}
+    sessions = []
+
+    # chronic_fatigue + maintain → reduce_volume.
+    result = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "siła", chronic_fatigue=True
+    )
+    assert result["decision"] == "reduce_volume", result
+    assert result["volume_adjust"] == -1
+    assert "CHRONIC_FATIGUE" in result["reason_codes"]
+
+    # chronic_fatigue + increase_volume → zablokowane do maintain.
+    decisions_inc = [
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+    ]
+    result_inc = _whole_plan_adaptation_decision(
+        decisions_inc, stagnation, sessions, "siła", recovery_score=90, chronic_fatigue=True
+    )
+    assert result_inc["decision"] == "maintain", result_inc
+    assert "CHRONIC_FATIGUE" in result_inc["reason_codes"]
+
+
+def test_whole_plan_decision_sport_overlap_blocks_increase():
+    """Dodatkowy sport w dniach treningowych + umiarkowana regeneracja (<75) blokuje increase_volume."""
+    decisions = [
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+    ]
+    stagnation = {"ex-1": {"stagnant": False}, "ex-2": {"stagnant": False}, "ex-3": {"stagnant": False}}
+    sessions = []
+
+    # readiness 60 (caution) + sport overlap → blokada zwiększania.
+    result = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa",
+        recovery_score=60, sport_overlap_training=True,
+    )
+    assert result["decision"] == "maintain", result
+    assert "SPORT_LOAD_BLOCKS_INCREASE" in result["reason_codes"], result["reason_codes"]
+
+    # readiness 60 bez sportu → increase_volume dozwolone.
+    result_no_sport = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa", recovery_score=60
+    )
+    assert result_no_sport["decision"] == "increase_volume", result_no_sport
+
+    # readiness 80 (gotowe) + sport overlap → increase_volume dozwolone.
+    result_ready = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa",
+        recovery_score=80, sport_overlap_training=True,
+    )
+    assert result_ready["decision"] == "increase_volume", result_ready
+
+
+def test_whole_plan_decision_hysteresis_after_reduce():
+    """Poprzednia redukcja objętości nie pozwala natychmiast zwiększyć (histereza)."""
+    decisions = [
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+        {"decision": "progress", "reason_codes": ["TARGET_COMPLETED"]},
+    ]
+    stagnation = {"ex-1": {"stagnant": False}, "ex-2": {"stagnant": False}, "ex-3": {"stagnant": False}}
+    sessions = []
+
+    # Bez poprzedniej redukcji → increase_volume.
+    result = _whole_plan_adaptation_decision(decisions, stagnation, sessions, "masa mięśniowa")
+    assert result["decision"] == "increase_volume", result
+
+    # Poprzednia redukcja → increase zablokowane, maintain.
+    result_hist = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa",
+        previous_whole_decision="reduce_volume",
+    )
+    assert result_hist["decision"] == "maintain", result_hist
+    assert "ADAPTATION_HYSTERESIS" in result_hist["reason_codes"]
+
+    # Poprzedni deload → increase zablokowane, maintain.
+    result_hist2 = _whole_plan_adaptation_decision(
+        decisions, stagnation, sessions, "masa mięśniowa",
+        previous_whole_decision="deload",
+    )
+    assert result_hist2["decision"] == "maintain", result_hist2
+    assert "ADAPTATION_HYSTERESIS" in result_hist2["reason_codes"]
+
+
 # ── Testy _apply_volume_adjustment ────────────────────────────────────────
 
 

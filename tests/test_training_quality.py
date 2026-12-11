@@ -230,10 +230,11 @@ def test_s3_intermediate_sila_low_recovery():
     )
     report = evaluate_plan(_s3_plan(), ctx)
     assert report.quality_score is not None
-    # Niska regeneracja powinna wpłynąć na A4
+    # Niska regeneracja jest odnotowana jako znalezienie, ale nie obniża
+    # jakości struktury planu (decyzja adaptacyjna, nie ocena konstrukcji).
     a4 = report.area_scores["A4"]
     assert a4.score is not None
-    assert a4.score < 100  # redukcja za niską regenerację bez dostosowania
+    assert "A4-LOW_RECOVERY_NO_ADJUSTMENT" in a4.reason_codes, a4.reason_codes
     # Brak CONFIRMED_THREAT (przysiad ze sztangą nie ma przeciwwskazania u tego użytkownika)
     assert report.safety_assessment.level != SafetyLevel.CONFIRMED_THREAT
 
@@ -1573,7 +1574,7 @@ def test_a3_explosive_low_reps_not_flawed():
 
 
 def test_a4_sport_overlap_unknown_recovery_flagged():
-    """Nakładanie dni sportowych na treningi przy nieznanej regeneracji → uwaga, nie sukces."""
+    """Nakładanie dni sportowych na treningi przy nieznanej regeneracji — znalezienie odnotowane, ale nie obniża jakości struktury planu."""
     plan = _plan([
         _day("Poniedziałek", "full_body_a", [
             _exercise("Przysiad goblet z hantlem", "goblet_squat", 3, "6-12", 20.0),
@@ -1588,7 +1589,8 @@ def test_a4_sport_overlap_unknown_recovery_flagged():
     a4 = report.area_scores["A4"]
     assert a4.score is not None
     assert "A4-SPORT_LOAD_UNKNOWN_RECOVERY" in a4.reason_codes, a4.reason_codes
-    assert a4.score < 100
+    # Jakość struktury planu nie jest obniżana za przejściowy brak danych regeneracji.
+    assert a4.score == 100, a4.score
 
 
 def test_exercise_intent_classification():

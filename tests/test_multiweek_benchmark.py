@@ -380,6 +380,10 @@ def adapt_plan(
     session_rpes: list[int | None],
     training_weekdays: set[int],
     source_day: date,
+    recovery_score: int | None = None,
+    chronic_fatigue: bool = False,
+    sport_overlap_training: bool = False,
+    previous_whole_decision: str | None = None,
 ) -> tuple[dict, dict]:
     """Zwraca (adapted_plan, whole_plan_decision)."""
     total = len(per_exercise_decisions)
@@ -444,6 +448,39 @@ def adapt_plan(
     else:
         decision = "maintain"
         reason_codes.append("MIXED_SIGNALS")
+
+    # ── Recovery-aware guard (odbicie logiki z routes.py) ──
+    recovery_blocks_increase = False
+    if chronic_fatigue:
+        recovery_blocks_increase = True
+        reason_codes.append("CHRONIC_FATIGUE")
+    elif recovery_score is not None and recovery_score < 55:
+        recovery_blocks_increase = True
+        reason_codes.append("LOW_RECOVERY_BLOCKS_INCREASE")
+    elif sport_overlap_training and recovery_score is not None and recovery_score < 75:
+        recovery_blocks_increase = True
+        reason_codes.append("SPORT_LOAD_BLOCKS_INCREASE")
+
+    if recovery_blocks_increase:
+        if decision == "increase_volume":
+            decision = "maintain"
+            volume_adjust = 0
+            intensity_adjust = 0.0
+            frequency_note = "regeneracja/obciążenie sportowe – blokada zwiększania objętości"
+        elif decision == "maintain" and chronic_fatigue:
+            decision = "reduce_volume"
+            volume_adjust = -1
+            intensity_adjust = -0.05
+            frequency_note = "utrzymujące się zmęczenie – redukcja objętości"
+
+    # ── Histereza (odbicie logiki z routes.py) ──
+    if previous_whole_decision in {"reduce_volume", "deload"} and decision == "increase_volume":
+        decision = "maintain"
+        volume_adjust = 0
+        intensity_adjust = 0.0
+        if "ADAPTATION_HYSTERESIS" not in reason_codes:
+            reason_codes.append("ADAPTATION_HYSTERESIS")
+        frequency_note = "wymagana dłuższa obserwacja po redukcji objętości przed kolejnym zwiększeniem"
 
     whole = {
         "decision": decision,
@@ -561,6 +598,15 @@ def run_scenario(
     prog_states: dict[str, ProgState] = {}
     records: list[WeekRecord] = []
 
+    previous_whole_decision: str | None = None
+    # recovery_score i sport_load są stałe w obrębie scenariusza (deklaracja użytkownika).
+    scenario_recovery = assessment.recovery_score
+    # readiness z recovery_for_date jest w skali 0-100; assessment.recovery_score w 1-10.
+    scenario_readiness = (
+        scenario_recovery * 10 if scenario_recovery is not None and scenario_recovery <= 10 else scenario_recovery
+    )
+    scenario_sport_days = list(getattr(user, "get_list", lambda _: [])("sport_training_days_json") or [])
+
     start = START_DATE
     for week_idx in range(WEEKS):
         source_day = start + timedelta(weeks=week_idx)
@@ -662,6 +708,15 @@ def run_scenario(
                 latest_sets_by_key = day_sets_by_key
 
         # Adaptacja całego planu na koniec tygodnia.
+        _day_name_to_idx = {
+            "poniedziałek": 0, "wtorek": 1, "środa": 2, "czwartek": 3,
+            "piątek": 4, "sobota": 5, "niedziela": 6,
+        }
+        sport_idx = {
+            _day_name_to_idx[d.strip().lower()] for d in scenario_sport_days
+            if d.strip().lower() in _day_name_to_idx
+        }
+        sport_overlap_training = bool(sport_idx & training_weekdays)
         adapted, whole = adapt_plan(
             current_plan,
             prog_states,
@@ -672,8 +727,13 @@ def run_scenario(
             session_rpes,
             training_weekdays,
             latest_date,
+            recovery_score=scenario_readiness,
+            chronic_fatigue=False,  # symulacja nie śledzi dziennych check-inów recovery
+            sport_overlap_training=sport_overlap_training,
+            previous_whole_decision=previous_whole_decision,
         )
         current_plan = adapted
+        previous_whole_decision = whole["decision"]
 
         notes: list[str] = []
         if whole["decision"] != "maintain":
@@ -734,9 +794,10 @@ SCENARIOS: list[tuple[str, Scenario, dict]] = [
     ("S3 utrzymujące się zmęczenie", "fatigue", dict(goal="masa mięśniowa", level="intermediate")),
     ("S4 stagnacja", "stagnation", dict(goal="siła", level="advanced")),
     ("S5 niska regeneracja", "stable", dict(goal="masa mięśniowa", level="intermediate", recovery_score=3)),
-    ("S6 dodatkowy sport (koszykówka)", "stable", dict(goal="masa mięśniowa", level="intermediate", sport_days=["Niedziela"])),
+    ("S6 dodatkowy sport (koszykówka, dzień treningowy)", "stable", dict(goal="masa mięśniowa", level="intermediate", sport_days=["Poniedziałek"], recovery_score=6)),
     ("S7 brak danych", "no_data", dict(goal="masa mięśniowa", level="beginner")),
-    ("S8 ograniczenia sprzętowe", "stable", dict(goal="masa mięśniowa", level="beginner", equipment_list=["hantle", "ławka", "mat", "poręcze"])),
+    ("S8 ograniczenia sprzętowe (tylko hantle/ławka)", "stable", dict(goal="masa mięśniowa", level="beginner", equipment_list=["hantle", "ławka", "mat", "poręcze"])),
+    ("S9 mieszane nazwy sprzętu (PL + EN)", "stable", dict(goal="masa mięśniowa", level="beginner", equipment_list=["sztanga", "hantle", "dumbbell", "ławka", "bench", "mat"])),
 ]
 
 
@@ -843,10 +904,12 @@ def test_equipment_limits_rotation_stays_within_equipment():
     assert available <= {"hantle", "ławka", "mat", "poręcze", "bodyweight"}
 
 
-def test_low_recovery_reflected_in_score_not_volume():
-    """Niska regeneracja obniża ocenę jakości planu, ale (obecnie) nie czyni
-    adaptacji bardziej konserwatywnej — 증가_volume nadal może wystąpić.
-    To jest zidentyfikowana luka, nie błąd testu."""
+def test_low_recovery_blocks_volume_increase():
+    """Niska regeneracja blokuje increase_volume (adaptacja zachowawcza).
+
+    Przy recovery_score=3 (readiness 30 < 55) adaptacja nie zwiększa objętości,
+    mimo spójnego postępu ćwiczeń — obciążenie jest utrzymywane, nie zwiększane.
+    """
     user = make_user(goal="masa mięśniowa", level="intermediate", recovery_score=3)
     assessment = make_assessment(recovery_score=3)
     res = run_scenario("low_recovery", "stable", user, assessment)
@@ -854,10 +917,11 @@ def test_low_recovery_reflected_in_score_not_volume():
     low_scores = [w.quality_score for w in res.weeks if w.quality_score is not None]
     stable_scores = [w.quality_score for w in stable.weeks if w.quality_score is not None]
     assert low_scores and stable_scores
-    # Niska regeneracja powinna obniżać (lub co najmniej nie podwyższać) ocenę jakości.
+    # Niska regeneracja nie podwyższa oceny jakości (struktura planu niezmieniona).
     assert max(low_scores) <= max(stable_scores), (low_scores, stable_scores)
-    # LUKA (udokumentowana): adaptacja nie redukuje objętości przy niskiej
-    # regeneracji — increase_volume nadal występuje mimo recovery_score=3.
+    # increase_volume jest blokowane przy niskiej regeneracji.
+    assert "increase_volume" not in [w.whole_decision for w in res.weeks], [w.whole_decision for w in res.weeks]
+    assert any("LOW_RECOVERY_BLOCKS_INCREASE" in w.whole_reason_codes for w in res.weeks)
 
 
 def test_regression_training_quality():
@@ -892,30 +956,33 @@ def print_report(results: list[ScenarioResult]) -> None:
     print("=" * 92 + "\n")
 
 
-# ── ZNALEZIONE PROBLEMY (obserwacje z benchmarku) ────────────────────────────
+# ── ZNALEZIONE PROBLEMY I WPROWADZONE POPRAWKI ───────────────────────────────
 # 1. A6-UNAVAILABLE_EQUIPMENT nie tłumaczy nazw sprzętu (polski "sztanga"/"hantle"
 #    vs angielskie "barbell"/"dumbbell" z katalogu). W efekcie każdy plan
-#    użytkownika deklarującego sprzęt po polsku otrzymuje potwierdzone
-#    zagrożenie i jest ograniczany do wyniku 39/F. W benchmarku sprzęt jest
-#    normalizowane przez _equipment_aliases (tak jak robi generator), aby ocena
-#    odzwierciedlała prawdziwą dostępność, a nie błąd językowy.
-#    Wpływ na produkt: w produkcji plany wszystkich użytkowników dichiarujących
-#    sprzęt po polsku zostałyby nieuzasadnienie obcięte do bandy F.
+#    użytkownika deklarującego sprzęt po polsku otrzymywał potwierdzone
+#    zagrożenie i był ograniczany do wyniku 39/F. Naprawione przez normalizację
+#    sprzętu przez wspólną funkcję _equipment_aliases (tak jak generator) wewnątrz
+#    evaluatora — brak danych nie oznacza niedostępności sprzętu.
 #
-# 2. Decyzja adaptacji całego planu nie bierze pod uwagę recovery_score ani
-#    sport_load (są brane pod uwagę jedynie przy ocenie jakości planu i przy
-#    generowaniu). Przy niskiej regeneracji (S5) i dodatkowym sporcie (S6)
-#    ocena jakości jest nieco niższa (97-95 vs 98), ale adaptacja nadal może
-#    décider increase_volume. To luka w core loop: zmęczenie/regeneracja nie
-#    hamują progresji objętościowej.
+# 2. Decyzja adaptacji całego planu teraz uwzględnia recovery_score (readiness
+#    0-100), chronic_fatigue i sport_overlap_training:
+#    - niska regeneracja (<55) lub sport w dniu treningowym przy umiarkowanej
+#      regeneracji (<75) blokuje increase_volume,
+#    - utrzymujące się zmęczenie (chronic_fatigue) może wymusić reduce_volume.
+#    Dodano histerezę: po reduce_volume/deload increase_volume jest blokowane
+#    do maintain (wymagana dłuższa obserwacja), co eliminuje wahania typowe dla
+#    S2 (reduce_volume w tygodniu 3 → increase_volume w 4).
 #
-# 3. Ocena jakości (quality_score) ocenia strukturę planu, a nie wykonanie.
-#    Przy utrzymującym się zmęczeniu (S3) wynik pozostaje 98/A, mimo że
-#    adaptacja właściwie redukuje objętość i blokuje progresję. quality_score
-#    nie może być jedynym źródłem prawdy — trzeba czytać decyzje adaptacji.
+# 3. Ocena jakości (quality_score) ocenia strukturę planu, a nie wykonanie ani
+#    przejściowy stan regeneracji użytkownika. A4 nie obniża już score za
+#    recovery_score/sport_load (te należą do decyzji adaptacji, nie konstrukcji
+#    planu). Przy utrzymującym się zmęczeniu (S3) quality_score pozostaje wysoki,
+#    mimo że adaptacja redukuje objętość — quality_score nie jest jedynym
+#    źródłem prawdy, trzeba czytać decyzje adaptacji.
 
 
 if __name__ == "__main__":
     results = generate_report()
     print_report(results)
+
 

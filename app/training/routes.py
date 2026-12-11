@@ -1936,6 +1936,10 @@ def _whole_plan_adaptation_decision(
     user_goal: str | None,
     training_weekdays: set[int] | None = None,
     mesocycle_deload_due: bool = False,
+    recovery_score: int | None = None,
+    chronic_fatigue: bool = False,
+    sport_overlap_training: bool = False,
+    previous_whole_decision: str | None = None,
 ) -> dict:
     """Podejmuje decyzję na poziomie całego planu, nie tylko pojedynczych ćwiczeń.
 
@@ -2028,6 +2032,47 @@ def _whole_plan_adaptation_decision(
     else:
         decision = "maintain"
         reason_codes.append("MIXED_SIGNALS")
+
+    # ── Recovery-aware guard: nie zwiększaj objętości przy słabej regeneracji ──
+    # Rozróżniaj pojedyncze pogorszenie (niski wynik dzisiaj) od utrzymującego się
+    # problemu (chronic_fatigue: 3+ dni z niską gotowością). Pojedynczy słaby dzień
+    # blokuje zwiększenie objętości, ale nie wymusza redukcji. Utrzymujące się
+    # zmęczenie może wymusić redukcję, gdy plan byłby sonst maintain/increase.
+    recovery_blocks_increase = False
+    if chronic_fatigue:
+        recovery_blocks_increase = True
+        reason_codes.append("CHRONIC_FATIGUE")
+    elif recovery_score is not None and recovery_score < 55:
+        recovery_blocks_increase = True
+        reason_codes.append("LOW_RECOVERY_BLOCKS_INCREASE")
+    elif sport_overlap_training and recovery_score is not None and recovery_score < 75:
+        # Dodatkowy sport w dniach treningowych zwiększa całkowite obciążenie;
+        # przy umiarkowanej lub słabszej regeneracji nie zwiększaj objętości.
+        recovery_blocks_increase = True
+        reason_codes.append("SPORT_LOAD_BLOCKS_INCREASE")
+
+    if recovery_blocks_increase:
+        if decision == "increase_volume":
+            decision = "maintain"
+            volume_adjust = 0
+            intensity_adjust = 0.0
+            frequency_note = "regeneracja/obciążenie sportowe – blokada zwiększania objętości"
+        elif decision == "maintain" and chronic_fatigue:
+            decision = "reduce_volume"
+            volume_adjust = -_VOLUME_ADJUST_STEP
+            intensity_adjust = -0.05
+            frequency_note = "utrzymujące się zmęczenie – redukcja objętości"
+
+    # ── Histereza: nie skacz natychmiast z redukcji z powrotem do zwiększenia ──
+    # Pojedynczy słabszy tydzień (reduce_volume/deload) nie powinien być natychmiast
+    # odwrócony przez increase_volume – wymagaj dłuższej obserwacji postępu.
+    if previous_whole_decision in {"reduce_volume", "deload"} and decision == "increase_volume":
+        decision = "maintain"
+        volume_adjust = 0
+        intensity_adjust = 0.0
+        if "ADAPTATION_HYSTERESIS" not in reason_codes:
+            reason_codes.append("ADAPTATION_HYSTERESIS")
+        frequency_note = "wymagana dłuższa obserwacja po redukcji objętości przed kolejnym zwiększeniem"
 
     # ─── H-ADAPT-WHOLE: decyzja na poziomie całego planu ───
     _event(
@@ -2499,6 +2544,34 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
     training_weekdays = _planned_training_weekdays(plan)
     mesocycle_due = _mesocycle_fatigue_deload_needed(user_id, session, stagnation)
 
+    # Sygnały regeneracyjne i obciążenia sportowego dla decyzji całego planu.
+    # readiness_score jest w skali 0-100 (z recovery_for_date / evaluate_recovery).
+    recovery = recovery_for_date(session, user_id, _today_warsaw())
+    readiness_score = recovery.get("readiness_score")
+    chronic_fatigue = bool(recovery.get("chronic_fatigue_detected"))
+
+    sport_days_raw = list(getattr(user_row, "get_list", lambda _: [])("sport_training_days_json") or []) if user_row else []
+    _day_name_to_idx = {v: k for k, v in _DAY_FULL.items()}
+    sport_idx = {_day_name_to_idx[d] for d in sport_days_raw if d in _day_name_to_idx}
+    sport_overlap_training = bool(sport_idx & (training_weekdays or set()))
+
+    # Poprzednia decyzja całego planu (z najnowszej rewizji adaptacji) — używana
+    # do histerezy, aby nie wahać się między redukcją a zwiększeniem objętości.
+    previous_whole_decision = None
+    try:
+        latest_rev = session.exec(
+            select(AdaptivePlanRevisionDB)
+            .where(AdaptivePlanRevisionDB.user_id == user_id)
+            .order_by(AdaptivePlanRevisionDB.version.desc(), AdaptivePlanRevisionDB.created_at.desc())
+        ).first()
+        if latest_rev is not None:
+            rev_plan = json.loads(latest_rev.applied_plan_json or "{}")
+            rev_meta = rev_plan.get("_evolve_adaptation") if isinstance(rev_plan, dict) else None
+            if isinstance(rev_meta, dict):
+                previous_whole_decision = rev_meta.get("whole_plan_decision")
+    except Exception:
+        previous_whole_decision = None
+
     whole_plan = _whole_plan_adaptation_decision(
         per_exercise_decisions,
         stagnation,
@@ -2506,6 +2579,10 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
         user_goal,
         training_weekdays,
         mesocycle_deload_due=mesocycle_due,
+        recovery_score=readiness_score,
+        chronic_fatigue=chronic_fatigue,
+        sport_overlap_training=sport_overlap_training,
+        previous_whole_decision=previous_whole_decision,
     )
 
     # Nadpisz progresję pojedynczych ćwiczeń gdy whole-plan każe redukcję.

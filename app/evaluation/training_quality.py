@@ -17,6 +17,7 @@ from enum import Enum
 from typing import Any
 
 from app.exercises.data import CONTRAINDICATIONS, EXERCISES, MUSCLE_TO_GROUP, get_exercise
+from app.plan.deterministic import _equipment_aliases
 
 __all__ = [
     "ConfidenceLevel",
@@ -675,6 +676,20 @@ def _exercise_intent(ex: dict[str, Any], ctx: EvaluationContext) -> str:
     return "hypertrophy"
 
 
+def _equipment_canonical(ctx: EvaluationContext) -> set[str]:
+    """Zwraca sprzęt użytkownika w kanonicznych nazwach katalogu ćwiczeń (angielskie).
+
+    Działa identycznie jak normalizacja w generatorze (_equipment_aliases), aby
+    ocena nie zależała od języka, w jakim użytkownik zadeklarował sprzęt
+    (np. polskie "sztanga"/"hantle" vs angielskie "barbell"/"dumbbell").
+    Jeśli sprzęt jest nieznany (equipment_known=False), zwraca zbiór pusty —
+    brak danych nie może być podstawą do stwierdzenia niedostępności sprzętu.
+    """
+    if not ctx.equipment_known:
+        return set()
+    return _equipment_aliases(list(ctx.equipment or set()))
+
+
 def _pattern_feasible_with_equipment(pattern: str, equipment: set[str], equipment_known: bool) -> bool:
     """Czy dany wzorzec ruchu jest wykonalny jakimkolwiek ćwiczeniem z katalogu na dostępnym sprzęcie.
 
@@ -721,7 +736,7 @@ def _evaluate_a1(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
         # błędem doboru ćwiczeń — nie karzemy za brak ćwiczenia niemożliwego do
         # wykonania (np. vertical_pull bez drążka lub wyciągu). Sprzęt nieznany
         # → brak danych, nie przyjmujemy ani wykonalności, ani braku.
-        actionable = [p for p in sorted(missing) if _pattern_feasible_with_equipment(p, ctx.equipment, ctx.equipment_known)]
+        actionable = [p for p in sorted(missing) if _pattern_feasible_with_equipment(p, _equipment_canonical(ctx), ctx.equipment_known)]
         not_feasible_patterns = [p for p in sorted(missing) if p not in set(actionable)]
         if actionable:
             # Jedna sesja nie może obejmować wszystkich wzorców — ogranicz karę i
@@ -1158,17 +1173,17 @@ def _evaluate_a4(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
         sport_days = set(ctx.sport_load.get("days", [])) if isinstance(ctx.sport_load.get("days"), list) else set()
     sport_overlap = sport_days & set(training_days)
     if sport_overlap and ctx.recovery_score is not None and ctx.recovery_score <= 4:
-        score -= 10
+        # Znalezienie informacyjne — nie obniżamy jakości struktury planu za
+        # przejściowy stan regeneracji użytkownika (to należy do decyzji
+        # adaptacji, nie oceny konstrukcji planu).
         flaws.append("Dni sportowe nakładają się na treningi przy niskim wyniku regeneracji — brak widocznej redukcji obciążenia.")
         codes.append("A4-SPORT_LOAD_WITH_LOW_RECOVERY")
     elif sport_overlap and ctx.recovery_score is None:
-        score -= 5
         flaws.append("Dni sportowe nakładają się na treningi, a wynik regeneracji jest nieznany — brak widocznej redukcji obciążenia.")
         codes.append("A4-SPORT_LOAD_UNKNOWN_RECOVERY")
         confidence = ConfidenceLevel.MEDIUM
 
     if ctx.recovery_score is not None and ctx.recovery_score <= 3:
-        score -= 5
         flaws.append(f"Niski wynik regeneracji ({ctx.recovery_score}/10) — plan nie zawiera widocznej redukcji objętości/intensywności.")
         codes.append("A4-LOW_RECOVERY_NO_ADJUSTMENT")
 
@@ -1278,7 +1293,7 @@ def _evaluate_a6(plan: dict[str, Any], ctx: EvaluationContext) -> tuple[AreaResu
     notes: list[SafetyNote] = []
 
     avoid_norm = {a.strip().casefold() for a in ctx.avoid_exercises if a.strip()}
-    equipment = ctx.equipment or set()
+    equipment = _equipment_canonical(ctx)
     contraindications = ctx.contraindications or set()
 
     for item in _plan_exercises(plan):
