@@ -37,7 +37,7 @@ from app.legacy_routes import (
     calc_daily_macros,
 )
 
-# ─── EVOLVE Training Intelligence Lab — pasywna instrumentacja generowania ───
+# --- EVOLVE Training Intelligence Lab  -  pasywna instrumentacja generowania ---
 # Hooki wywołują _event(), który jest no-op gdy kontekst diagnostyczny nie jest
 # aktywny. Nie modyfikują logiki produkcyjnej ani nie rzucają wyjątków.
 from app.diagnostics.capture import _event, timed_capture, record_slot_selection, record_day_skip, record_contraindication_block, record_constraint  # noqa: E402
@@ -46,7 +46,7 @@ PLAN_GENERATOR = os.environ.get("PLAN_GENERATOR", "v2").strip().lower()
 
 # ---------------------------------------------------------------------------
 # Dni treningowe z przerwami (rozkład w tygodniu; Niedziela może być dniem
-# treningowym jeśli użytkownik ją déclara w dostępności).
+# treningowym jeśli użytkownik ją d-clara w dostępności).
 # ---------------------------------------------------------------------------
 _SPLIT_DAYS: dict[int, list[str]] = {
     1: ["Poniedziałek"],
@@ -117,7 +117,7 @@ def _day_has_high_lower_body_sport_load(
 
 
 def _previous_weekday(day_name: str) -> str | None:
-    """Zwraca poprzedni dzień tygodnia w kalendarzu (z owinięciem: poniedziałek → niedziela)."""
+    """Zwraca poprzedni dzień tygodnia w kalendarzu (z owinięciem: poniedziałek - niedziela)."""
     try:
         idx = _WEEKDAY_ORDER.index(day_name)
     except ValueError:
@@ -140,7 +140,7 @@ def _cross_day_sport_fatigue_region(
 
     Świadomość przerwy czasowej: gdy dostępne są potwierdzone okna sportowe
     (sport_windows z godziną końcową), oblicza minimalną przerwę do następnego
-    dnia (koniec sportu → północ, gdyż trening siłowy jest następnego dnia).
+    dnia (koniec sportu - północ, gdyż trening siłowy jest następnego dnia).
     Jeśli nawet minimalna przerwa jest wystarczająca (>= 8h, nocny odpoczynek),
     nie stosuje zmęczenia krzyżowego. Gdy nie można ustalić rzeczywistej przerwy,
     zachowuje konserwatywną regułę sąsiednich dni (zmęczenie stosowane).
@@ -164,9 +164,9 @@ def _cross_day_sport_fatigue_region(
                     min_gap_hours = (24 * 60 - end_min) / 60.0
                     if min_gap_hours >= _MIN_GAP_HOURS:
                         # Nawet najwcześniejszy możliwy trening siłowy następnego
-                        # dnia daje wystarczający nocny odpoczynek — bez zmęczenia.
+                        # dnia daje wystarczający nocny odpoczynek  -  bez zmęczenia.
                         return None
-        # Przerwa nieuznana lub zbyt krótka — reguła konserwatywna sąsiednich dni.
+        # Przerwa nieuznana lub zbyt krótka  -  reguła konserwatywna sąsiednich dni.
         return "nogi"
     return None
 
@@ -192,7 +192,7 @@ _MIN_GAP_HOURS = 8.0  # minimalna przerwa (nocny odpoczynek) unikająca zmęczen
 
 # Ćwiczenia eksplozywne z ISTNIEJĄCEJ puli, nadające się do programowania mocy
 # i eksplozywności (charakter szybki/balistyczny). Nie dodajemy nowych ćwiczeń
-# — korzystamy wyłącznie z tego, co już jest w bazie (respektuje sprzęt i poziom).
+#  -  korzystamy wyłącznie z tego, co już jest w bazie (respektuje sprzęt i poziom).
 # box_jumps (plyometric, przysiad), kettlebell_swing (wycisk biodrowy),
 # clean_and_press (podrzut+wycisk, tylko poziom advanced).
 EXPLOSIVE_EXERCISE_IDS: frozenset[str] = frozenset(
@@ -220,7 +220,7 @@ VOLUME_TARGETS_INTERMEDIATE: dict[str, tuple[int, int]] = {
 }
 
 # Ranga przypisana ćwiczeniom nieobecnym w SELECTION_RANK. Neutralna (środkowa),
-# nie najgorsza — brak rangi nie może wykluczyć ćwiczenia z doboru, gdy jest
+# nie najgorsza  -  brak rangi nie może wykluczyć ćwiczenia z doboru, gdy jest
 # jedynym pasującym do wzorca, sprzętu i poziomu.
 _UNRANKED_RANK = 50
 
@@ -538,7 +538,7 @@ def _goal_suitability(ex_obj: Any, goal_category: str) -> int:
     """Zwraca bonus za przydatność ćwiczenia dla danego celu (0-10).
 
     Większa wartość = lepiej dopasowane do celu. Wpływa na ranking slotu
-    zaraz po selection_rank — może przesunąć dobrze dopasowane ćwiczenie
+    zaraz po selection_rank  -  może przesunąć dobrze dopasowane ćwiczenie
     nad ligeramente gorzej rangowane, ale nie może wyprzedzić wyraźnie
     lepszego ćwiczenia (selection_rank nadal dominuje).
     """
@@ -555,7 +555,7 @@ def _goal_suitability(ex_obj: Any, goal_category: str) -> int:
             return 2
         return 0
     if goal_category == "hypertrophy":
-        # Hipertrofia: złożone jako baza, izolacje jako uzupełnienie — zbalansowane,
+        # Hipertrofia: złożone jako baza, izolacje jako uzupełnienie  -  zbalansowane,
         # żeby nie faworyzować jednego typu kosztem drugiego.
         return 2
     if goal_category == "reduction":
@@ -576,7 +576,7 @@ def _selection_rank_key(
     """Klucz sortowania slotu: selection_rank, ocena priorytetu (wyższa = lepiej),
     bonus za kompletny opis, dopasowanie do celu, potem stabilnie po id.
 
-    Priorytet jest drugim kluczem sortowania — zwiększa szansę wyboru
+    Priorytet jest drugim kluczem sortowania  -  zwiększa szansę wyboru
     ćwiczenia na mięśnie o wyższym priorytecie, ale nie przewyższa
     wyraźnie lepiej rangowanego ćwiczenia (selection_rank jest pierwszym
     kluczem), więc jeden priorytet nie dominuje całego planu.
@@ -679,22 +679,22 @@ def _volume_need_penalty(
     allocated = allocated_by_muscle[sg]
     ceiling = ceiling_by_muscle.get(sg, allocated)
     if effective >= ceiling:
-        return 5  # przy sufitu — unikaj
+        return 5  # przy sufitu  -  unikaj
     if effective < allocated:
-        base = -2  # poniżej przydziału — preferuj
+        base = -2  # poniżej przydziału  -  preferuj
     else:
-        base = 0  # w zakresie — neutralnie
+        base = 0  # w zakresie  -  neutralnie
     # Korekta ze względu na pozostały tygodniowy budżet podgrupy.
     if weekly_remaining:
         wr = int(weekly_remaining.get(sg, 0))
         if allocated > 0:
             frac = wr / allocated
             if wr <= 0:
-                weekly_bonus = 3  # tygodniowy budżet wyczerpany — unikaj
+                weekly_bonus = 3  # tygodniowy budżet wyczerpany  -  unikaj
             elif frac > 0.6:
-                weekly_bonus = -3  # nadal potrzebuje większości objętości — silnie preferuj
+                weekly_bonus = -3  # nadal potrzebuje większości objętości  -  silnie preferuj
             elif frac > 0.2:
-                weekly_bonus = -1  # umiarkowane pozostałe zapotrzebowanie — delikatnie preferuj
+                weekly_bonus = -1  # umiarkowane pozostałe zapotrzebowanie  -  delikatnie preferuj
             else:
                 weekly_bonus = 0
         else:
@@ -998,7 +998,7 @@ def _goal_category(goal: str | None) -> str:
 def _should_include_plyometrics(goal_category: str) -> bool:
     """Czy uwzględniać ćwiczenia plyometryczne (tags: plyometric) w doborze.
 
-    Tylko dla celu eksplozywności — dla pozostałych celów są pomijane,
+    Tylko dla celu eksplozywności  -  dla pozostałych celów są pomijane,
     aby nie wprowadzać nieodpowiednich ćwiczeń balistycznych.
     """
     return goal_category == "explosiveness"
@@ -1154,7 +1154,7 @@ def _compute_allocated_volumes(
     Zasady:
       - allocated = floor + waga * (target - floor), zaokrąglone.
       - nigdy nie poniżej podłogi (utrzymanie dla niewymienionych mięśni).
-      - nigdy powyżej sufitu (target_high * CEILING_FACTOR) — priorytet nie omija limitu.
+      - nigdy powyżej sufitu (target_high * CEILING_FACTOR)  -  priorytet nie omija limitu.
       - mnożnik celu skaluje w obrębie [podłoga, sufit].
     """
     result: dict[str, dict] = {}
@@ -1163,7 +1163,7 @@ def _compute_allocated_volumes(
         allocated = low + int(round(weight * (high - low)))
         ceiling = max(low, int(high * CEILING_FACTOR))
         allocated = max(low, min(ceiling, allocated))
-        # Mnożnik celu — skaluje w obrębie dozwolonego zakresu.
+        # Mnożnik celu  -  skaluje w obrębie dozwolonego zakresu.
         goal_adjusted = max(low, min(ceiling, int(round(allocated * goal_factor))))
         result[muscle] = {
             "floor": low,
@@ -1186,10 +1186,10 @@ def _is_explosive_exercise(ex_obj: Any) -> bool:
     """True gdy ćwiczenie z istniejącej puli nadaje się do pracy eksplozywnej.
 
     Klasyfikacja opiera się na metadanych (tag "plyometric" lub "ballistic"),
-    a nie na ręcznie prowadzonej liście ID — baza ćwiczeń jest źródłem prawdy.
+    a nie na ręcznie prowadzonej liście ID  -  baza ćwiczeń jest źródłem prawdy.
     "plyometric" = ćwiczenia z fazą amortyzacji i odbicia (skoki, pompki z odbiciem).
     "ballistic" = ćwiczenia balistyczne z szybkim podnoszeniem obciążenia (push press, snatch, clean).
-    Żadne ćwiczenie balistyczne nie jest automatycznie klasyfikowane jako plyometryczne —
+    Żadne ćwiczenie balistyczne nie jest automatycznie klasyfikowane jako plyometryczne  - 
     oba tagi są osobne i oba kwalifikują ćwiczenie jako eksplozywne dla celu explosiveness.
     """
     tags = getattr(ex_obj, "tags", None) or []
@@ -1370,7 +1370,7 @@ def _find_alternative_for_group(
     pomijając ćwiczenia już użyte w tej sesji i w used_names_global.
 
     Używane jako fallback gdy _fill_slot zwraca None na powtarzanym
-    szablonie (full_body_3) — szuka innego ćwiczenia dla tej samej partii
+    szablonie (full_body_3)  -  szuka innego ćwiczenia dla tej samej partii
     zamiast po prostu pominąć slot.
     """
     exclude_names = exclude_names or set()
@@ -1380,7 +1380,7 @@ def _find_alternative_for_group(
             continue
         if ex["name"] in used_names_session or ex["name"] in exclude_names:
             continue
-        # Dla powtarzanych szablonów nie blokuj po used_names_global —
+        # Dla powtarzanych szablonów nie blokuj po used_names_global  - 
         # szukamy innego ćwiczenia dla tej samej partii, nie powtórzenia
         # tego samego.
         if used_names_global and ex["name"] in used_names_global:
@@ -1631,7 +1631,7 @@ def _fill_slot(
                                 return ex
 
     if not candidates:
-        # ─── Diagnostyka: slot niewypełniony ───
+        # --- Diagnostyka: slot niewypełniony ---
         _ranking = [
             {
                 "exercise_id": ex.get("exercise_id"),
@@ -1669,7 +1669,7 @@ def _fill_slot(
                     ):
                         # Powtórzony szablon (full_body_3): nie podstawiaj innego
                         # ćwiczenia w miejsce powtórzonego staple'a (zaburzyłoby to
-                        # bilans pchnięcia/ciągnięcia) — upuść_slot.
+                        # bilans pchnięcia/ciągnięcia)  -  upuść_slot.
                         _ranking = [
                             {
                                 "exercise_id": e.get("exercise_id"),
@@ -1806,7 +1806,7 @@ def _fill_slot(
             [ex for ex in candidates if ex["name"] in compound_names]
             + [ex for ex in candidates if ex["name"] not in compound_names]
         )
-    # ─── Diagnostyka: wybór ćwiczenia na slocie ───
+    # --- Diagnostyka: wybór ćwiczenia na slocie ---
     _chosen = candidates[0] if candidates else None
     _ranking = [
         {
@@ -2240,7 +2240,7 @@ def _ensure_beginner_full_body_rules(
                     week_has_vertical_pull = True
 
     # Ocenić ciągnięcie niezależnie od objętości popychania.
-    # Jeśli w tygodniu nie ma żadnego ćwiczenia ciągającego, uzupełnij je —
+    # Jeśli w tygodniu nie ma żadnego ćwiczenia ciągającego, uzupełnij je  - 
     # bez względu na liczbę wyciskanić.
     if week_pull_count == 0:
         for day in days:
@@ -2401,7 +2401,7 @@ def _ensure_high_priority_coverage(
     gdy w sesji jest czas i miejsce. Nie narusza sufitu objętości, limitu
     ćwiczeń na sesję ani limitu czasu.
 
-    Rozróżnia pracę bezpośrednią (primary) od pomocniczej (secondary) — samo
+    Rozróżnia pracę bezpośrednią (primary) od pomocniczej (secondary)  -  samo
     poboczne zaangażowanie mięśnia w ćwiczeniu złożonym nie liczy się jako
     bezpośrednia praca dla tej partii.
 
@@ -2436,16 +2436,16 @@ def _ensure_high_priority_coverage(
         allocated = allocated_by_muscle.get(volume_key, 0)
         current_direct = volume_sets.get(volume_key, 0)
         # Nie zwiększaj objętości powyżej przydziału (chroni przed automatycznym
-        # podbijaniem wszystkich partii). Dla wysokich priorytetów (≥7) zawsze
+        # podbijaniem wszystkich partii). Dla wysokich priorytetów (-7) zawsze
         # pozwól uzupełnić bezpośrednią pracę do co najmniej Minimum (2 serie),
-        # nawet jeśli przydział wynosi 0 — użytkownik wyraźnie zażądał tej partii.
+        # nawet jeśli przydział wynosi 0  -  użytkownik wyraźnie zażądał tej partii.
         if allocated > 0 and current_direct >= allocated:
             continue
         if score < 7 and current_direct > 0:
-            # Niski priorytet i już jest jakaś praca — nie dokładamy izolacji.
+            # Niski priorytet i już jest jakaś praca  -  nie dokładamy izolacji.
             continue
         if score >= 7 and current_direct > 0:
-            # Wysoki priorytet ale już jest jakaś praca — uzupełnij tylko do
+            # Wysoki priorytet ale już jest jakaś praca  -  uzupełnij tylko do
             # allocated (jeśli allocated > 0), nie więcej.
             if allocated > 0 and current_direct >= allocated:
                 continue
@@ -2653,7 +2653,7 @@ def _recompute_plan_volumes(
 
     Zwraca (volume_sets, secondary_volume, weekly_sets, weekly_sessions).
     weekly_sets to objętość EFEKTYWNA (główne 1.0 + pomocnicze 0.35)
-    przeliczona na polskie grupy podsumowania — taka sama jak w diagnostyce,
+    przeliczona na polskie grupy podsumowania  -  taka sama jak w diagnostyce,
     aby różne sekcje raportu nie pokazywały rozbieżnych totals.
     """
     volume_sets = {m: 0 for m in volume_targets}
@@ -2703,7 +2703,7 @@ def build_split_plan(
     jako primary_muscles któregokolwiek ćwiczenia) oraz sets_per_week (suma serii
     roboczych tej grupy w tygodniu).
     """
-    # ─── H-GEN-START: rejestracja danych wejściowych do generowania ───
+    # --- H-GEN-START: rejestracja danych wejściowych do generowania ---
     _gen_start = timed_capture()
     _gen_start.__enter__()
     try:
@@ -2744,7 +2744,7 @@ def build_split_plan(
     pool = build_exercise_pool()
     training_locations = user.get_list("training_locations_json")
 
-    # ── Wiek użytkownika: wymagany do bezpiecznego programowania ──
+    # -- Wiek użytkownika: wymagany do bezpiecznego programowania --
     age = getattr(user, "age", None)
     if age is None:
         raise ValueError(
@@ -2759,7 +2759,7 @@ def build_split_plan(
         )
     if age < 13 or age > 100:
         raise ValueError(
-            "Wiek użytkownika jest poza dopuszczalnym zakresem (13–100 lat)."
+            "Wiek użytkownika jest poza dopuszczalnym zakresem (13-100 lat)."
         )
     is_minor = age < 18
 
@@ -2795,7 +2795,7 @@ def build_split_plan(
 
     strength_level = _resolve_strength_level(user, assessment)
     split_key = _split_key(len(selected_days), strength_level)
-    # ─── H-GEN-SPLIT: wybór splitu ───
+    # --- H-GEN-SPLIT: wybór splitu ---
     _event(
         "split_selection",
         decision=split_key,
@@ -2972,8 +2972,8 @@ def build_split_plan(
     weekly_sets: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
     weekly_sessions: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
 
-    # ── Śledzenie objętości na poziomie grup nadrzędnych (np. "barki" =
-    # side_delts + front_delts + rear_delts) — zapobiega przeciążeniu grupy
+    # -- Śledzenie objętości na poziomie grup nadrzędnych (np. "barki" =
+    # side_delts + front_delts + rear_delts)  -  zapobiega przeciążeniu grupy
     # przez sumę podgrup, gdy każda podgrupa osobno mieści się w suficie.
     group_volume_sets: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
     _ceiling_by_group: dict[str, int] = {}
@@ -2982,7 +2982,7 @@ def build_split_plan(
         "klatka": "chest", "plecy": "back", "barki": "side_delts",
         "biceps": "biceps", "triceps": "triceps", "nogi": "quads", "brzuch": "abs",
     }
-    # Pełne mapowanie klucza objętości (podgrupa) na grupę nadrzędną — używane
+    # Pełne mapowanie klucza objętości (podgrupa) na grupę nadrzędną  -  używane
     # do obliczania sufitów grupowych i śledzenia objętości per grupa.
     _VOLUME_KEY_TO_GROUP: dict[str, str] = {
         "chest": "klatka",
@@ -3003,7 +3003,7 @@ def build_split_plan(
     goal_factor = _goal_volume_factor(getattr(user, "goal", None))
     goal_category = _goal_category(getattr(user, "goal", None))
     allocated_volumes = _compute_allocated_volumes(volume_targets, priority_scores, goal_factor)
-    # ─── H-GEN-VOLUME: alokacja objętości per partia ───
+    # --- H-GEN-VOLUME: alokacja objętości per partia ---
     _event(
         "volume_allocation",
         inputs={
@@ -3177,7 +3177,7 @@ def build_split_plan(
             + ", ".join(sorted(blocked_contraindications))
             + "."
         )
-        # ─── Diagnostyka: mapuj contre-indykacje na konkretne ćwiczenia ───
+        # --- Diagnostyka: mapuj contre-indykacje na konkretne ćwiczenia ---
         _blocked_by_tag: dict[str, list[str]] = {}
         for tag in blocked_contraindications:
             _blocked_by_tag[tag] = []
@@ -3238,7 +3238,7 @@ def build_split_plan(
         if fatigued_region == "nogi":
             diagnostics.append(
                 f"Dzień {day_name}: zmęczenie krzyżowe po sportowym treningu nóg "
-                f"({sport_focus}) z poprzedniego dnia — zmniejszono objętość dolnej części ciała."
+                f"({sport_focus}) z poprzedniego dnia  -  zmniejszono objętość dolnej części ciała."
             )
         template_idx = day_index % len(template_names)
         template_name = SPLIT_TEMPLATES[split_key][template_idx] if False else template_names[template_idx]
@@ -3250,7 +3250,7 @@ def build_split_plan(
         # W splicie full_body_3 trzeci dzień używa tego samego szablonu co pierwszy
         # (full_body_a). Gdy szablon się powtarza w tym tygodniu, nie auto-wybieraj
         # ponownie ćwiczeń z prefer_ids (np. unoszenie bokiem, łyżki), gdy już się
-        # pojawiły — upuść_slot zamiast podstawiać ćwiczenie, które zaburzyłoby bilans
+        # pojawiły  -  upuść_slot zamiast podstawiać ćwiczenie, które zaburzyłoby bilans
         # pchnięcia/ciągnięcia. Pozostałe splitach powtórzenia stapeli są wymagane
         # do objętości i częstotliwości (R5, R29).
         is_repeat_template = (
@@ -3318,7 +3318,7 @@ def build_split_plan(
             # demanding koszykówka) oraz w dniu po takim treningu sportowym
             # (zmęczenie krzyżowe) pomijaj izolacje nóg, aby nie nakładać
             # dodatkowego zmęczenia dolnej części ciała. Ćwiczenia złożone
-            # nóg zostają — nie usuwamy całego treningu nóg.
+            # nóg zostają  -  nie usuwamy całego treningu nóg.
             leg_fatigue = _day_has_high_lower_body_sport_load(
                 day_name, sport_focus, sport_days, sport_intensities
             ) or fatigued_region == "nogi"
@@ -3373,7 +3373,7 @@ def build_split_plan(
                             1 for t in template_names[day_index:] if t == template_name
                         )
                         if remaining_of_type <= 1:
-                            # Ostatnia sesja tego typu w tygodniu — zezwól na
+                            # Ostatnia sesja tego typu w tygodniu  -  zezwól na
                             # przekroczenie sufitu o jeden slot, aby zachować >=2 sesje.
                             allow_ceiling_breach = True
                     if not allow_ceiling_breach and effective_before + est_sets > effective_ceiling:
@@ -3426,7 +3426,7 @@ def build_split_plan(
                 # Na powtórzonym szablonie (full_body_3) spróbuj innego ćwiczenia dla
                 # tej samej partii, gdy _fill_slot zwróci None (np. gdy ćwiczenie
                 # było już użyte wcześniej w tygodniu). Dotyczy zarówno ćwiczeń
-                # złożonych jak i izolacji — izolacje nie są już pomijane bez
+                # złożonych jak i izolacji  -  izolacje nie są już pomijane bez
                 # próby znalezienia sensownej alternatywy.
                 if ex is None and is_repeat_template:
                     ex = _find_alternative_for_group(
@@ -3440,7 +3440,7 @@ def build_split_plan(
                     )
                 if ex is None:
                     continue
-            # ─── H-GEN-SLOT: wynik doboru ćwiczenia na slocie ───
+            # --- H-GEN-SLOT: wynik doboru ćwiczenia na slocie ---
             _event(
                 "slot_selection",
                 decision="filled" if ex is not None else "skipped",
@@ -3467,7 +3467,7 @@ def build_split_plan(
             is_first_compound = (not first_compound_done) and is_compound
             sets_val = slot.get("sets") or _parse_sets(ex.get("sets"), is_first_compound)
 
-            # ── Sufit objętości na poziomie grupy nadrzędnej ──
+            # -- Sufit objętości na poziomie grupy nadrzędnej --
             # Jeśli ćwiczenie popchnie sumę objętości całej grupy (np. "barki"
             # = side_delts + front_delts + rear_delts) powyżej sufitu grupowego,
             # ogranicz serie lub pomiń ćwiczenie. Zapobiega to przeciążeniu grupy
@@ -3482,7 +3482,7 @@ def build_split_plan(
                         # Spróbuj obniżyć serie do miejsca w suficie grupowym.
                         _room = _group_ceiling - _group_current
                         if _room <= 0:
-                            # Grupa wyczerpana — pomiń slot.
+                            # Grupa wyczerpana  -  pomiń slot.
                             continue
                         sets_val = min(sets_val, _room)
                         if sets_val <= 0:
@@ -3522,7 +3522,7 @@ def build_split_plan(
                 sets_val -= 1
             # Eksplozywność: niski dystans objętościowy, maksymalnie 3 serie na
             # ćwiczenie balistyczne, aby nie przerodzić się w wysokonapięciowe
-            # kondycjonowanie. Jakość ruchu nad ilością — nie maksymalne liftingi.
+            # kondycjonowanie. Jakość ruchu nad ilością  -  nie maksymalne liftingi.
             if goal_category == "explosiveness" and ex_obj and _is_explosive_exercise(ex_obj):
                 sets_val = min(sets_val, 3)
             # R21: policz sesje ze wspieciami na palce w full_body
@@ -3531,8 +3531,8 @@ def build_split_plan(
 
             # Warstwa tygodniowa: ogranicz serie bezpośrednie podgrupy do
             # budżetu sesji, łącznego budżetu sesji (czas) oraz pozostałego
-            # tygodniowego budżetu (hard limit). Żadne ćwiczenie — złożone
-            # ani izolacyjne — nie może przekroczyć tygodniowego budżetu.
+            # tygodniowego budżetu (hard limit). Żadne ćwiczenie  -  złożone
+            # ani izolacyjne  -  nie może przekroczyć tygodniowego budżetu.
             _weekly_subgroup = (
                 _volume_subgroup(ex_obj.primary_muscles) if ex_obj and ex_obj.primary_muscles else None
             )
@@ -3618,7 +3618,7 @@ def build_split_plan(
                 ):
                     continue
 
-            # ─── H-GEN-SETS: liczba serii po wszystkich modyfikacjach ───
+            # --- H-GEN-SETS: liczba serii po wszystkich modyfikacjach ---
             _event(
                 "set_allocation",
                 decision="allocated",
@@ -3684,7 +3684,7 @@ def build_split_plan(
             group = _summary_group(ex_obj.primary_muscles) if ex_obj else ""
             if group in weekly_sets:
                 weekly_sets[group] += sets_val
-            # ── Objętość grupy nadrzędnej ──
+            # -- Objętość grupy nadrzędnej --
             if group and group in group_volume_sets:
                 group_volume_sets[group] = group_volume_sets.get(group, 0) + sets_val
 
@@ -3790,7 +3790,7 @@ def build_split_plan(
             diagnostics.append(
                 f"Dzień {day_name} pominięty: brak dozwolonych ćwiczeń dla zadeklarowanego sprzętu i poziomu."
             )
-            # ─── Diagnostyka: pominięty dzień ───
+            # --- Diagnostyka: pominięty dzień ---
             record_day_skip(
                 day=day_name,
                 reason="brak_dozwolonych_cwiczen",
@@ -3804,7 +3804,7 @@ def build_split_plan(
                 f"Dzień {day_name} ma tylko {len(selected_exercises)} ćwiczenia(-ć); "
                 f"zmniejszono liczbę dni treningowych."
             )
-            # ─── Diagnostyka: pominięty dzień ───
+            # --- Diagnostyka: pominięty dzień ---
             record_day_skip(
                 day=day_name,
                 reason="za_malo_cwiczen",
@@ -4008,7 +4008,7 @@ def build_split_plan(
     )
 
     # Po dokładaniu izolacji priorytetowych sprawdź ponownie limity czasu sesji
-    # (dodane ćwiczenia mogły przekroczyć cap — przycinaj izolacje od końca).
+    # (dodane ćwiczenia mogły przekroczyć cap  -  przycinaj izolacje od końca).
     session_cap = session_duration_minutes if session_duration_minutes is not None else 75
     for day in days:
         if day["day_type"] == "rest":
@@ -4095,7 +4095,7 @@ def build_split_plan(
     # Egzekwowanie twardego sufitu objętości skutecznej. Najpierw usuń nadmiarową
     # Egzekwowanie twardego sufitu objętości skutecznej: usuń nadmiarową izolację
     # dla partii, której efektywna objętość przekracza sufit. Nigdy nie usuwaj
-    # ćwiczeń złożonych — są niezbędne do pokrycia wzorców ruchu i partii (R15),
+    # ćwiczeń złożonych  -  są niezbędne do pokrycia wzorców ruchu i partii (R15),
     # a ich usuwanie zaburza bilans pchanie/ciągnięcie (R16). Częściowe
     # przekroczenie pozostawione przy samych złożonych zostaje zgłoszone w
     # diagnostyce (ochrona pokrycia partii ma priorytet nad zerowym przepełnieniem sufitu).
@@ -4224,7 +4224,7 @@ def build_split_plan(
     overlap_days: list[str] = sorted(day for day in selected_days if day in sport_days)
 
     # Strength availability windows (from training_availability_json) are NOT
-    # confirmed strength-session times — they are user-declared windows in which
+    # confirmed strength-session times  -  they are user-declared windows in which
     # training could occur. Time-window conflicts are only reported when both
     # sport windows and strength availability windows exist for the same day.
     strength_availability_windows: dict[str, dict[str, str]] = {}
@@ -4300,7 +4300,7 @@ def build_split_plan(
         "secondary_volume": {k: round(v, 2) for k, v in secondary_volume.items()},
     }
 
-    # ─── H-GEN-END: wynik końcowy generowania ───
+    # --- H-GEN-END: wynik końcowy generowania ---
     _gen_end_ms = None
     try:
         _gen_end_ms = int((time.perf_counter() - _gen_start.start) * 1000) if _gen_start.start else None
@@ -4342,3 +4342,4 @@ def build_split_plan(
             "minor": is_minor,
         },
     }
+

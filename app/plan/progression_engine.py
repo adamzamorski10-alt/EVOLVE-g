@@ -80,7 +80,7 @@ def get_rep_range_for_goal(goal: str | None, exercise_type: str) -> tuple[int, i
 
 
 # Ćwiczenia eksplozywne/plyometryczne z ISTNIEJĄCEJ puli bazy ćwiczeń.
-# Nie dodajemy nowych ćwiczeń — korzystamy wyłącznie z identyfikatorów już
+# Nie dodajemy nowych ćwiczeń  -  korzystamy wyłącznie z identyfikatorów już
 # obecnych w modelu danych (respektowane też przez generator planów).
 EXPLOSIVE_EXERCISE_IDS: frozenset[str] = frozenset(
     {"box_jumps", "kettlebell_swing", "clean_and_press"}
@@ -88,7 +88,7 @@ EXPLOSIVE_EXERCISE_IDS: frozenset[str] = frozenset(
 
 
 def _is_explosive_exercise(exercise_key: str | None) -> bool:
-    """True gdy podany klucz ćwiczenia to réelne ćwiczenie eksplozywne/plyometryczne.
+    """True gdy podany klucz ćwiczenia to r-elne ćwiczenie eksplozywne/plyometryczne.
 
     Identyfikacja oparta wyłącznie na istniejącym identyfikatorze z modelu danych
     (brak nowych pól ani metadanych ćwiczeń).
@@ -206,8 +206,8 @@ def decide_next_step(
     else:
         step = get_weight_step(equipment)
 
-    # Progi RPE z uwzględnieniem RIR (Reps In Reserve): RPE ≈ 10 - RIR.
-    # Domyślny target_rir=2 → progi維持 przy RPE 8.5, redukcja przy 9.0.
+    # Progi RPE z uwzględnieniem RIR (Reps In Reserve): RPE - 10 - RIR.
+    # Domyślny target_rir=2 - progi-- przy RPE 8.5, redukcja przy 9.0.
     rpe_maintain_threshold = 8.5
     rpe_reduce_threshold = 9.5
     if target_rir is not None:
@@ -222,7 +222,7 @@ def decide_next_step(
                 "action": "reduce_reps",
                 "next_weight": 0.0,
                 "next_reps": max(reps_min, current_reps - 1),
-                "reason": f"Brak progresji przez {stagnation} sesji — obniżam powtórzenia (deload).",
+                "reason": f"Brak progresji przez {stagnation} sesji  -  obniżam powtórzenia (deload).",
             }
         next_weight = round_to_step(current_weight * 0.90, step)
         if next_weight == current_weight:
@@ -231,11 +231,11 @@ def decide_next_step(
             "action": "reduce_load",
             "next_weight": max(0.0, next_weight),
             "next_reps": reps_min,
-            "reason": f"Brak progresji przez {stagnation} sesji — redukcja obciążenia (deload).",
+            "reason": f"Brak progresji przez {stagnation} sesji  -  redukcja obciążenia (deload).",
         }
     if stagnation >= 3:
         # Tymczasowe utrzymanie: nie progresuj, ale nie redukuj jeszcze obciążenia.
-        pass  # Zostawia 표준ą ścieżkę, ale niżej zablokujemy progresję.
+        pass  # Zostawia --ą ścieżkę, ale niżej zablokujemy progresję.
 
     # 1. Redukcja przy złym wykonaniu (<80% serii)
     if completion_pct < 80:
@@ -245,7 +245,7 @@ def decide_next_step(
                 "action": "reduce_reps",
                 "next_weight": 0.0,
                 "next_reps": max(reps_min, next_reps),
-                "reason": "Ukończono mniej niż 80% zaplanowanych serii — obniżam liczbę powtórzeń",
+                "reason": "Ukończono mniej niż 80% zaplanowanych serii  -  obniżam liczbę powtórzeń",
             }
         next_weight = round_to_step(current_weight * 0.925, step)
         if next_weight == current_weight:
@@ -254,7 +254,7 @@ def decide_next_step(
             "action": "reduce_load",
             "next_weight": max(0.0, next_weight),
             "next_reps": reps_min,
-            "reason": "Ukończono mniej niż 80% serii — zmniejszam ciężar roboczy o 10%",
+            "reason": "Ukończono mniej niż 80% serii  -  zmniejszam ciężar roboczy o 10%",
         }
 
     # 2. Redukcja przy przeciążeniu (RPE >= reduce threshold)
@@ -264,7 +264,7 @@ def decide_next_step(
                 "action": "maintain",
                 "next_weight": 0.0,
                 "next_reps": max(reps_min, current_reps - 1),
-                "reason": "RPE ≥ 9.0 (blisko upadku) — obniżam powtórzenia dla regeneracji",
+                "reason": "RPE - 9.0 (blisko upadku)  -  obniżam powtórzenia dla regeneracji",
             }
         next_weight = round_to_step(current_weight * 0.925, step)
         if next_weight == current_weight:
@@ -273,7 +273,7 @@ def decide_next_step(
             "action": "reduce_load",
             "next_weight": max(0.0, next_weight),
             "next_reps": reps_min,
-            "reason": "Średnie RPE ≥ 9.0 (zbyt duży wysiłek) — zmniejszam obciążenie",
+            "reason": "Średnie RPE - 9.0 (zbyt duży wysiłek)  -  zmniejszam obciążenie",
         }
 
     # 3. Utrzymanie przy wysokim zmęczeniu (maintain <= RPE < reduce)
@@ -282,7 +282,7 @@ def decide_next_step(
             "action": "maintain",
             "next_weight": current_weight,
             "next_reps": min(current_reps + 1, reps_max) if current_reps < reps_max else current_reps,
-            "reason": f"RPE {average_rpe} (wysoki wysiłek) — utrzymuję obecny ciężar ({current_weight} kg)",
+            "reason": f"RPE {average_rpe} (wysoki wysiłek)  -  utrzymuję obecny ciężar ({current_weight} kg)",
         }
 
     # Stagnacja >= 3 sesji bez progresji: blokuj progresję, wymuś utrzymanie.
@@ -291,12 +291,12 @@ def decide_next_step(
             "action": "maintain",
             "next_weight": current_weight,
             "next_reps": current_reps,
-            "reason": f"Brak progresji przez {stagnation} sesji — utrzymuję obciążenie (przerwana progresja).",
+            "reason": f"Brak progresji przez {stagnation} sesji  -  utrzymuję obciążenie (przerwana progresja).",
         }
 
     # Eksplozywność: dla rzeczywistych ćwiczeń eksplozywnych/plyometrycznych (np. box jumps,
     # kettlebell swing, clean and press) nie stosuj ślepej progresji obciążenia ani powtórzeń.
-    # Zachowaj receptę — jakość ruchu i szybkość są priorytetem, nie ciężar. Zwykłe ćwiczenia
+    # Zachowaj receptę  -  jakość ruchu i szybkość są priorytetem, nie ciężar. Zwykłe ćwiczenia
     # siłkowe w planie eksplozywności progresują normalnie z istniejącymi zabezpieczeniami RPE/RIR.
     # Sprawdzenie oparte wyłącznie na istniejącym identyfikatorze ćwiczenia z modelu danych.
     if _is_explosiveness_goal(goal) and _is_explosive_exercise(exercise_key):
@@ -304,7 +304,7 @@ def decide_next_step(
             "action": "maintain",
             "next_weight": current_weight,
             "next_reps": current_reps,
-            "reason": f"Ćwiczenie eksplozywne ({exercise_key}): utrzymuję receptę ({current_weight} kg, {current_reps} powt.) — progresja przez jakość ruchu, nie przez większy obciążenie lub liczbę powtórzeń",
+            "reason": f"Ćwiczenie eksplozywne ({exercise_key}): utrzymuję receptę ({current_weight} kg, {current_reps} powt.)  -  progresja przez jakość ruchu, nie przez większy obciążenie lub liczbę powtórzeń",
         }
 
     # 4. Progresja dla masy własnej
@@ -315,14 +315,14 @@ def decide_next_step(
                 "action": "progress_reps",
                 "next_weight": 0.0,
                 "next_reps": current_reps + 1,
-                "reason": f"Osiągnięto górną granicę {reps_max} powtórzeń — dodaję +1 powtórzenie (cel: {current_reps + 1})",
+                "reason": f"Osiągnięto górną granicę {reps_max} powtórzeń  -  dodaję +1 powtórzenie (cel: {current_reps + 1})",
             }
         next_reps = min(current_reps + 1, reps_max)
         return {
             "action": "progress_reps",
             "next_weight": 0.0,
             "next_reps": next_reps,
-            "reason": f"W zakresie {reps_min}-{reps_max} — dodaję 1 powtórzenie (cel: {next_reps})",
+            "reason": f"W zakresie {reps_min}-{reps_max}  -  dodaję 1 powtórzenie (cel: {next_reps})",
         }
 
     # 5. Podwójna progresja z ciężarem zewnętrznym:
@@ -330,28 +330,28 @@ def decide_next_step(
     if current_reps >= reps_max:
         # Zwiększaj obciążenie tylko gdy użytkownik już udowodnił górę zakresu
         # przy obecnym ciężarze (reps_at_current_weight). Zapobiega to ślepej
-        # progresji po pojedynczym, niepewnym treningu — wymagana jest spójna
-        # wykonawczość. Brak takiego dowodu → utrzymanie, nie podwyższenie.
+        # progresji po pojedynczym, niepewnym treningu  -  wymagana jest spójna
+        # wykonawczość. Brak takiego dowodu - utrzymanie, nie podwyższenie.
         demonstrated_at_weight = reps_at_current_weight if reps_at_current_weight is not None else current_reps
         if demonstrated_at_weight < reps_max:
             return {
                 "action": "maintain",
                 "next_weight": current_weight,
                 "next_reps": current_reps,
-                "reason": f"Brak potwierdzonego pełnego zakresu ({reps_max}) przy obecnym ciężarze — utrzymuję {current_weight} kg, nie zwiększam obciążenia.",
+                "reason": f"Brak potwierdzonego pełnego zakresu ({reps_max}) przy obecnym ciężarze  -  utrzymuję {current_weight} kg, nie zwiększam obciążenia.",
             }
         # Siła / hipertrofia / inne: podnieś ciężar o 1 krok, wróć do dolnej granicy zakresu powtórzeń.
         # Eksplozywność jest obsługiwana wcześniej (ćwiczenia eksplozywne utrzymują receptę),
-        # więc tutaj docierają tylko zwykłe ćwiczenia siłkowe — progresja bez zmian.
+        # więc tutaj docierają tylko zwykłe ćwiczenia siłkowe  -  progresja bez zmian.
         if is_dumbbell and dumbbell_max_kg_per_dumbbell is not None:
             cap = float(dumbbell_max_kg_per_dumbbell)
             if current_weight >= cap:
-                # Osiągnięto limit hantli użytkownika — zamiast przekraczać sprzęt, progresuj powtórzenia lub utrzymuj.
+                # Osiągnięto limit hantli użytkownika  -  zamiast przekraczać sprzęt, progresuj powtórzenia lub utrzymuj.
                 return {
                     "action": "progress_reps" if current_reps < reps_max + 3 else "maintain",
                     "next_weight": cap,
                     "next_reps": min(current_reps + 1, reps_max + 3),
-                    "reason": f"Osiągnięto maksymalny ciężar hantli ({cap} kg) — zwiększam powtórzenia zamiast obciążenia.",
+                    "reason": f"Osiągnięto maksymalny ciężar hantli ({cap} kg)  -  zwiększam powtórzenia zamiast obciążenia.",
                 }
         new_weight = round_to_step(current_weight + step, step)
 
@@ -368,7 +368,7 @@ def decide_next_step(
             "action": "progress_load",
             "next_weight": new_weight,
             "next_reps": reps_min,
-            "reason": f"Osiągnięto {reps_max} powtórzeń przy kontrolowanym wysiłku — zwiększam ciężar o {step} kg (do {new_weight} kg) i wracam do {reps_min} powt.",
+            "reason": f"Osiągnięto {reps_max} powtórzeń przy kontrolowanym wysiłku  -  zwiększam ciężar o {step} kg (do {new_weight} kg) i wracam do {reps_min} powt.",
         }
 
     # W zakresie, ale poniżej góry zakresu -> ten sam ciężar, +1 powtórzenie
@@ -377,5 +377,6 @@ def decide_next_step(
         "action": "progress_reps",
         "next_weight": current_weight,
         "next_reps": target_reps,
-        "reason": f"W zakresie {reps_min}-{reps_max} powtórzeń — utrzymuję {current_weight} kg i dodaję +1 powtórzenie (cel: {target_reps})",
+        "reason": f"W zakresie {reps_min}-{reps_max} powtórzeń  -  utrzymuję {current_weight} kg i dodaję +1 powtórzenie (cel: {target_reps})",
     }
+

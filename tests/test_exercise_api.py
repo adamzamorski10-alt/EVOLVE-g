@@ -64,7 +64,7 @@ def test_exercise_by_name_existing():
     data = r.json()
     assert data["id"] == "goblet_squat"
     assert data["name_pl"] == "Przysiad goblet z hantlem"
-    assert data["description_status"] == "needs_review"
+    assert data["description_status"] == "reviewed"
 
 
 def test_exercise_by_name_alias():

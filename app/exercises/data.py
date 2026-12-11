@@ -289,9 +289,9 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Leżąc na ławce płaskiej, wyciskasz hantle nad klatkę piersiową, angażując klatkę, triceps i przód barków. Dobry wstęp przed sztangą lub ćwiczenie zastępcze w domu.",
             "setup": "Połóż się na ławce płaskiej, stopy płasko na podłodze, ściągnij łopatki i naciśnij je w oparcie. Trzymaj hantle nad klatką, dłonie skierowane do przodu lub lekko do siebie, łokcie w kącie ok. 45 stopni od tułowia.",
-            "execution": ["Opuść hantle kontrolowanie ku dolnej części klatki, gięjąc łokcie pod kątem ok. 45 stopni od tułowia (nie na boki).", "Zatrzymaj się gdy hantle są na poziomie klatki lub nieco niżej, zachowując napięcie w barkach i klatce.", "Wyciśnij hantle z powrotem nad klatkę, prostując ramiona bez blokowania łokci na szczycie.", "Utrzymuj tułów napięty i biodra na ławce przez cały ruch — nie wypinaj pośladków ani nie łam w lędźwiach."],
+            "execution": ["Opuść hantle kontrolowanie ku dolnej części klatki, gięjąc łokcie pod kątem ok. 45 stopni od tułowia (nie na boki).", "Zatrzymaj się gdy hantle są na poziomie klatki lub nieco niżej, zachowując napięcie w barkach i klatce.", "Wyciśnij hantle z powrotem nad klatkę, prostując ramiona bez blokowania łokci na szczycie.", "Utrzymuj tułów napięty i biodra na ławce przez cały ruch  -  nie wypinaj pośladków ani nie łam w lędźwiach."],
             "cues": ["Łopatki ściągnięte i przyciśnięte do oparcia ławki", "Łokcie pod kątem ~45 stopni, nie rozkładaj ich na boki", "Ciało stabilne, brzuch napięty, biodra na ławce", "Wdech przy opuszczaniu, wydech przy wyciskaniu"],
-            "common_mistakes": ["Rozkładanie łokci na boki — przeciąża stawy ramienne i zmniejsza pracę klatki", "Opuszczanie hantli zbyt nisko lub zbyt wysoko — tracisz optymalny zakres", "Wypinanie bioder lub łamanie w lędźwiach — obciąża dolny odcinek kręgosłupa", "Blokowanie łokci na szczycie ruchu — odciąża mięśnie i obciąża stawy"],
+            "common_mistakes": ["Rozkładanie łokci na boki  -  przeciąża stawy ramienne i zmniejsza pracę klatki", "Opuszczanie hantli zbyt nisko lub zbyt wysoko  -  tracisz optymalny zakres", "Wypinanie bioder lub łamanie w lędźwiach  -  obciąża dolny odcinek kręgosłupa", "Blokowanie łokci na szczycie ruchu  -  odciąża mięśnie i obciąża stawy"],
             "breathing": "Wdech przy opuszczaniu hantli, wydech przy wyciskaniu ich do góry."
         },
         "description_status": "reviewed",
@@ -313,9 +313,9 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Ustaw ławkę pod kątem 30-45°, połóż się i unieś hantle na wyprostowane ramiona nad górną klatkę. Opuszczaj synchronicznie, prowadząc hantle po łuku ku górnej klatce - łokcie pod kątem ~75° od tułowia. Wyciśnij z powrotem, zbliżając hantle ku sobie na szczycie bez uderzania ich o siebie. Nie rozkładaj łokci zbyt szeroko - przeciąża stawy ramienne i zmniejsza zakres pracy klatki.",
             "setup": "Ustaw ławkę pod kątem 30-45 stopni (skos dodatni). Połóż się na ławce, stopy płasko na podłodze, ściągnij łopatki i przyciśnij je w oparcie. Trzymaj hantle nad górną klatką na wyprostowanych ramionach, dłonie skierowane do przodu lub lekko do siebie.",
-            "execution": ["Opuść hantle ku górnej klatce po szerokim łuku, gięć łokcie pod kątem ok. 75 stopni od tułowia (nie rozkładaj na boki).", "Zatrzymaj się gdy hantle są na poziomie górnej klatki, zachowując napięcie w barkach i klatce.", "Wyciśnij hantle z powrotem nad klatkę, prostując ramiona i zbliżając hantle ku sobie na szczycie bez uderzania ich o siebie.", "Utrzymuj tułów napięty i biodra na ławce — nie wypinaj pośladków ani nie łam w lędźwiach."],
+            "execution": ["Opuść hantle ku górnej klatce po szerokim łuku, gięć łokcie pod kątem ok. 75 stopni od tułowia (nie rozkładaj na boki).", "Zatrzymaj się gdy hantle są na poziomie górnej klatki, zachowując napięcie w barkach i klatce.", "Wyciśnij hantle z powrotem nad klatkę, prostując ramiona i zbliżając hantle ku sobie na szczycie bez uderzania ich o siebie.", "Utrzymuj tułów napięty i biodra na ławce  -  nie wypinaj pośladków ani nie łam w lędźwiach."],
             "cues": ["Łopatki ściągnięte i przyciśnięte do oparcia ławki", "Łokcie pod kątem ~75 stopni, w stronę tułowia a nie na boki", "Ciało stabilne, brzuch napięty, biodra na ławce", "Wdech przy opuszczaniu, wydech przy wyciskaniu"],
-            "common_mistakes": ["Zbyt duży kąt nachylenia ławki (powyżej 45 stopni) — obciąża barki zamiast klatki", "Łokcie rozstawiane na boki — przeciąża stawy ramienne", "Uderzanie hantlami o siebie na szczycie — tracisz kontrolę nad ruchem", "Wypinanie bioder lub łamanie w lędźwiach — obciąża dolny odcinek kręgosłupa"],
+            "common_mistakes": ["Zbyt duży kąt nachylenia ławki (powyżej 45 stopni)  -  obciąża barki zamiast klatki", "Łokcie rozstawiane na boki  -  przeciąża stawy ramienne", "Uderzanie hantlami o siebie na szczycie  -  tracisz kontrolę nad ruchem", "Wypinanie bioder lub łamanie w lędźwiach  -  obciąża dolny odcinek kręgosłupa"],
             "breathing": "Wdech przy opuszczaniu hantli, wydech przy wyciskaniu ich do góry."
         },
         "description_status": "reviewed",
@@ -1054,7 +1054,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Unoszenie hantli przodem izoluje przedni akton barku (front delts). Wykonuj je kontrolowanie, bez szarpania i użycia pędu tułowia.",
             "setup": "Stój wyprostowany lub usiądź, hantle w dłoniach przy udach, dłonie skierowane do siebie lub ku dołowi, łokcie lekko ugięte.",
-            "execution": ["Unoś ramiona do przodu i ku górze, aż do poziomu oczu lub barków.", "Prowadź hantle z lekkim ugięciem w łokciu — nie prostuj ramion całkowicie.", "Opuść powoli i unikaj szarpania lub użycia pędu tułowia."],
+            "execution": ["Unoś ramiona do przodu i ku górze, aż do poziomu oczu lub barków.", "Prowadź hantle z lekkim ugięciem w łokciu  -  nie prostuj ramion całkowicie.", "Opuść powoli i unikaj szarpania lub użycia pędu tułowia."],
             "cues": ["Łokcie lekko ugięte przez cały ruch", "Unoś do poziomu barków/oczu, nie wyżej", "Brak pędu tułowia, izoluj przedni bark"],
             "common_mistakes": ["Użycie pędu (bujanie tułowiem)", "Pełne prostowanie ramion (obciążenie stawów)", "Unoszenie zbyt wysoko, powyżej poziomu oczu"],
             "breathing": "Wdech przy opuszczaniu, wydech przy unoszeniu."
@@ -1158,7 +1158,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Uginania hantlami naprzemiennie angażują bicepsy i pozwalają skupić się na każdym ramieniu osobno. Supinacja dłoni w trakcie ruchu dodatkowo angażuje funkcję rotacyjną bicepsa.",
             "setup": "Siedź lub stój, hantle w dłoniach zwrócone ku sobie (chwyt neutralny), łokcie przy boku, tułów wyprostowany i napięty.",
-            "execution": ["Ugnij jedną rękę, supinując (obracając) dłoń ku górze w trakcie ruchu.", "Zatrzymaj na szczycie, napinając biceps, a następnie powoli wróć do wyprostu.", "Zmień rękę i powtórz — naprzemienność pozwala na większą koncentrację."],
+            "execution": ["Ugnij jedną rękę, supinując (obracając) dłoń ku górze w trakcie ruchu.", "Zatrzymaj na szczycie, napinając biceps, a następnie powoli wróć do wyprostu.", "Zmień rękę i powtórz  -  naprzemienność pozwala na większą koncentrację."],
             "cues": ["Łokcie nieruchome przy boku przez cały ruch", "Supinuj dłoń ku górze podczas uginania", "Brak bujania tułowiem"],
             "common_mistakes": ["Bujanie tułowiem, użycie pędu", "Ruch tylko nadgarstkiem, nie łokciem", "Opuszczanie zbyt szybko, bez kontroli"],
             "breathing": "Wdech przy opuszczaniu, wydech przy uginaniu."
@@ -1182,7 +1182,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Uginanie hantlem na modlitewniku to ćwiczenie o największej izolacji bicepsa. Udo blokuje łokieć, eliminując możliwość szarpania i użycia pędu.",
             "setup": "Usiądź na ławce, oprzyj łokieć pracującej ręki o wewnętrzną stronę uda, hantel swobodnie zwisa w dół, druga ręka oprzyj o drugie udo dla stabilizacji.",
-            "execution": ["Ugnij łokieć płynnym ruchem, prowadząc hantel ku ramionam — łokieć jest zablokowany przez udo.", "Zatrzymaj na szczycie przez 1 sekundę, maksymalnie napinając biceps.", "Opuść powoli przez 3-4 sekundy, czując rozciągnięcie bicepsa."],
+            "execution": ["Ugnij łokieć płynnym ruchem, prowadząc hantel ku ramionam  -  łokieć jest zablokowany przez udo.", "Zatrzymaj na szczycie przez 1 sekundę, maksymalnie napinając biceps.", "Opuść powoli przez 3-4 sekundy, czując rozciągnięcie bicepsa."],
             "cues": ["Łokieć zablokowany przez udo, nie rusza się", "Pełny zakres ruchu od rozciągnięcia do skurczu", "Wolne tempo, szczególnie w fazie opuszczania"],
             "common_mistakes": ["Przesuwanie łokcia z uda (traci izolację)", "Zbyt duży ciężar, szarpany ruch", "Niepełne rozciągnięcie w dolnej pozycji"],
             "breathing": "Wdech przy opuszczaniu, wydech przy uginaniu."
@@ -1233,7 +1233,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Uginania młotkowe angażują bicepsy oraz silniej brachialis i brachioradialis (przedramiona) niż klasyczne uginanie. Neutralny chwyt (kciuk ku górze) przez cały ruch.",
             "setup": "Stój wyprostowany, hantle w dłoniach wzdłuż ciała, dłonie skierowane ku sobie (chwyt neutralny), łokcie przy boku, brzuch napięty.",
-            "execution": ["Ugnij łokieć pionowo bez rotacji nadgarstka — kciuk cały czas skierowany ku górze.", "Zatrzymaj na szczycie, napinając biceps i przedramiona.", "Opuść hantel kontrolowanie do wyprostu."],
+            "execution": ["Ugnij łokieć pionowo bez rotacji nadgarstka  -  kciuk cały czas skierowany ku górze.", "Zatrzymaj na szczycie, napinając biceps i przedramiona.", "Opuść hantel kontrolowanie do wyprostu."],
             "cues": ["Neutralny chwyt (kciuk ku górze) przez cały ruch", "Łokcie nieruchome przy boku", "Brak bujania tułowiem"],
             "common_mistakes": ["Rotacja nadgarstka podczas ruchu (zamienia się w klasyczne uginanie)", "Użycie pędu tułowia", "Opadanie zbyt szybkie bez kontroli"],
             "breathing": "Wdech przy opuszczaniu, wydech przy uginaniu."
@@ -1389,7 +1389,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Triceps kick-back izoluje boczną i środkową głowę tricepsa. Łokieć pracującej ręki zostaje przy boku na poziomie tułowia, a samo przedramię wykonuje ruch wyprostu.",
             "setup": "Pochyl tułów do ok. 45 stopni lub oprzyj jedną rękę i kolano o ławkę, hantel w drugiej ręce, łokieć przy boku na poziomie tułowia, plecy proste.",
-            "execution": ["Wyprostuj ramię ku tyłowi do pełnego wyprostu łokcia, nie poruszając ramieniem ani tułowiem.", "Zatrzymaj się przez 1 sekundę w wyprostu, maksymalnie napinając tricepsy.", "Wróć powoli do kąta 90 stopni w łokciu — nie pozwól, by hantel opadł swobodnie."],
+            "execution": ["Wyprostuj ramię ku tyłowi do pełnego wyprostu łokcia, nie poruszając ramieniem ani tułowiem.", "Zatrzymaj się przez 1 sekundę w wyprostu, maksymalnie napinając tricepsy.", "Wróć powoli do kąta 90 stopni w łokciu  -  nie pozwól, by hantel opadł swobodnie."],
             "cues": ["Łokieć przy boku, nie rusza się", "Pełny wyprost łokcia na szczycie", "Wolna faza opuszczania (ekscentryczna)"],
             "common_mistakes": ["Poruszanie całym ramieniem zamiast tylko przedramieniem", "Opuszczanie zbyt szybko, tracąc bodziec ekscentryczny", "Zbyt duży ciężar, tracący technikę"],
             "breathing": "Wdech przy opuszczaniu, wydech przy wyproście."
@@ -1414,10 +1414,10 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Opar na przedramionach i palcach stóp, ciało tworzy prostą linię. Napnij brzuch, pośladki i uda jednocześnie. Trzymaj głowę w neutralnej pozycji, wzrok ku podłodze. Gdy biodra zaczynają opadać - przerwij serię.",
             "setup": "Połóż się na brzuchu, oprzyj się na przedramionach (łokcie pod barkami) i palcach stóp. Unieś ciało tak, by tworzyło prostą linię od głowy do pięt. Biodra nie opadają ani nie unoszą się zbyt wysoko.",
-            "execution": ["Utrzymaj pozycję oparcia na przedramionach i palcach stóp, ciało w prostej linii od głowy do pięt.", "Napnij jednocześnie brzuch, pośladki i uda — cała sylwetka powinna być napięta.", "Trzymaj głowę w neutralnej pozycji, wzrok skierowany ku podłodze, nie zadzieraj szyi.", "Utrzymuj pozycję przez wyznaczony czas (np. 30-60 sekund), oddychając spokojnie. Gdy biodra zaczynają opadać — przerwij serię."],
-            "cues": ["Ciało w prostej linii od głowy do pięt — nie opadaj biodrami", "Napnij brzuch, pośladki i uda jednocześnie", "Głowa w neutralnej pozycji, wzrok ku podłodze", "Oddychaj równomiernie, nie wstrzymuj oddechu"],
-            "common_mistakes": ["Opadanie bioder — obciąża dolny odcinek kręgosłupa i traci napięcie brzucha", "Unoszenie bioder zbyt wysoko — zmienia ćwiczenie w posizione podobną do psa z głową w dół", "Zadzieranie głowy do góry — napięcie w okolicy szyi", "Wstrzymywanie oddechu — pogarsza stabilizację core"],
-            "breathing": "Oddychaj spokojnie i równomiernie przez cały czas trwania ćwiczenia — nie wstrzymuj oddechu."
+            "execution": ["Utrzymaj pozycję oparcia na przedramionach i palcach stóp, ciało w prostej linii od głowy do pięt.", "Napnij jednocześnie brzuch, pośladki i uda  -  cała sylwetka powinna być napięta.", "Trzymaj głowę w neutralnej pozycji, wzrok skierowany ku podłodze, nie zadzieraj szyi.", "Utrzymuj pozycję przez wyznaczony czas (np. 30-60 sekund), oddychając spokojnie. Gdy biodra zaczynają opadać  -  przerwij serię."],
+            "cues": ["Ciało w prostej linii od głowy do pięt  -  nie opadaj biodrami", "Napnij brzuch, pośladki i uda jednocześnie", "Głowa w neutralnej pozycji, wzrok ku podłodze", "Oddychaj równomiernie, nie wstrzymuj oddechu"],
+            "common_mistakes": ["Opadanie bioder  -  obciąża dolny odcinek kręgosłupa i traci napięcie brzucha", "Unoszenie bioder zbyt wysoko  -  zmienia ćwiczenie w posizione podobną do psa z głową w dół", "Zadzieranie głowy do góry  -  napięcie w okolicy szyi", "Wstrzymywanie oddechu  -  pogarsza stabilizację core"],
+            "breathing": "Oddychaj spokojnie i równomiernie przez cały czas trwania ćwiczenia  -  nie wstrzymuj oddechu."
         },
         "description_status": "reviewed",
     },
@@ -1437,11 +1437,11 @@ _EXERCISES_RAW = [
         "reps_range": "10/strona",
         "description": {
             "summary": "Leż na plecach, ramiona wyprostowane ku sufitowi, nogi zgięte pod 90°. Powoli opuszczaj naprzemiennie prawą rękę i lewą nogę. Przez cały ruch dociśnij dolne plecy do podłogi. Wróć do pozycji wyjściowej i powtórz na drugą stronę.",
-            "setup": "Połóż się na plecach na macie, ramiona wyprostowane ku sufitowi, nogi zgięte w kolanach pod kątem 90 stóp (stopy w powietrzu). Dociśnij dolne plecy do podłogi i napnij brzuch — nie powinno być szczeliny między lędźwiami a podłożem.",
-            "execution": ["Powoli opuszczaj prawą rękę w stronę podłogi za głowę i jednocześnie lewą nogę w stronę podłogi, zachowując kąt 90 stopni w kolanie.", "Opuszczaj kończyny tylko tak nisko, jak pozwala ci utrzymanie dolnych pleców przy podłożu — nie pozwól, by lędźwie się uniosły.", "Wróć do pozycji wyjściowej i powtórz na drugą stronę (lewa ręka, noga prawa).", "Wykonaj powtórzenia naprzemiennie, utrzymując napięty brzuch i dolne plecy przy podłożu przez cały czas."],
-            "cues": ["Dociśnij dolne plecy do podłogi przez cały ruch — żadnej szczeliny między lędźwiami a podłogą", "Ruch kończyn powinien być powolny i kontrolowany, nie szarpany", "Nie opuszczaj kończyn zbyt nisko — tylko tak nisko, jak pozwala stabilizacja lędźwi", "Wdech przy opuszczaniu kończyn, wydech przy powrocie do pozycji wyjściowej"],
-            "common_mistakes": ["Unoszenie dolnych pleców z podłoża — traci stabilizację core i obciąża lędźwie", "Opuszczanie kończyn zbyt nisko — zmusza lędźwie do odrywania się od podłoża", "Szybki, szarpany ruch — zmniejsza aktywację mięśni głębokich brzucha", "Wstrzymywanie oddechu — pogarsza kontrolę nad tułowiem"],
-            "breathing": "Wdech przy opuszczaniu kończyn, wydech przy powrocie do pozycji wyjściowej — oddychaj równomiernie, nie wstrzymuj oddechu."
+            "setup": "Połóż się na plecach na macie, ramiona wyprostowane ku sufitowi, nogi zgięte w kolanach pod kątem 90 stóp (stopy w powietrzu). Dociśnij dolne plecy do podłogi i napnij brzuch  -  nie powinno być szczeliny między lędźwiami a podłożem.",
+            "execution": ["Powoli opuszczaj prawą rękę w stronę podłogi za głowę i jednocześnie lewą nogę w stronę podłogi, zachowując kąt 90 stopni w kolanie.", "Opuszczaj kończyny tylko tak nisko, jak pozwala ci utrzymanie dolnych pleców przy podłożu  -  nie pozwól, by lędźwie się uniosły.", "Wróć do pozycji wyjściowej i powtórz na drugą stronę (lewa ręka, noga prawa).", "Wykonaj powtórzenia naprzemiennie, utrzymując napięty brzuch i dolne plecy przy podłożu przez cały czas."],
+            "cues": ["Dociśnij dolne plecy do podłogi przez cały ruch  -  żadnej szczeliny między lędźwiami a podłogą", "Ruch kończyn powinien być powolny i kontrolowany, nie szarpany", "Nie opuszczaj kończyn zbyt nisko  -  tylko tak nisko, jak pozwala stabilizacja lędźwi", "Wdech przy opuszczaniu kończyn, wydech przy powrocie do pozycji wyjściowej"],
+            "common_mistakes": ["Unoszenie dolnych pleców z podłoża  -  traci stabilizację core i obciąża lędźwie", "Opuszczanie kończyn zbyt nisko  -  zmusza lędźwie do odrywania się od podłoża", "Szybki, szarpany ruch  -  zmniejsza aktywację mięśni głębokich brzucha", "Wstrzymywanie oddechu  -  pogarsza kontrolę nad tułowiem"],
+            "breathing": "Wdech przy opuszczaniu kończyn, wydech przy powrocie do pozycji wyjściowej  -  oddychaj równomiernie, nie wstrzymuj oddechu."
         },
         "description_status": "reviewed",
     },
@@ -1969,9 +1969,9 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Pompki klasyczne angażują klatkę piersiową, triceps i przednie barki. Utrzymuj ciało w prostej linii od głowy do pięt, nie opadaj biodrami ani nie unosz ich zbyt wysoko.",
             "setup": "Przyjmij pozycję podporu leżącego na dłoniach, ręce nieco szerzej niż barki, stopy razem lub na szerokość bioder, ciało napięte (brzuch, pośladki, uda).",
-            "execution": ["Opuść ciało kontrolowanie, gięć łokcie pod kątem ok. 45 stopni od tułowia, aż klatka zbliży się do podłoża.", "Wyciśnij się z powrotem do pozycji wyjściowej, prostując ramiona bez blokowania łokci na szczycie.", "Utrzymuj tułów napięty przez cały ruch — nie pozwalaj biodrom opadać ani unoszyć."],
+            "execution": ["Opuść ciało kontrolowanie, gięć łokcie pod kątem ok. 45 stopni od tułowia, aż klatka zbliży się do podłoża.", "Wyciśnij się z powrotem do pozycji wyjściowej, prostując ramiona bez blokowania łokci na szczycie.", "Utrzymuj tułów napięty przez cały ruch  -  nie pozwalaj biodrom opadać ani unoszyć."],
             "cues": ["Ciało w prostej linii od głowy do pięt", "Łokcie pod kątem ~45 stopni, nie rozkładaj ich na boki", "Oddychaj: wdech w fazie opuszczania, wydech przy wyciskaniu"],
-            "common_mistakes": ["Opadanie bioder lub unoszenie pośladków (brak napięcia tułowia)", "Łokcie rozstawione zbyt szeroko (przeciążenie barków)", "Niepełny zakres ruchu — nie schodzisz nisko genug"],
+            "common_mistakes": ["Opadanie bioder lub unoszenie pośladków (brak napięcia tułowia)", "Łokcie rozstawione zbyt szeroko (przeciążenie barków)", "Niepełny zakres ruchu  -  nie schodzisz nisko genug"],
             "easier_variant": "pushups_knee",
             "harder_variant": "pushups_feet_elevated",
             "breathing": "Wdech przy opuszczaniu ciała, wydech przy wyciskaniu do góry."
@@ -1995,7 +1995,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Pompki na kolanach to łatwiejszy wariant pompki klasycznej, redukujący obciążenie tułowia. Angażują klatkę, triceps i przednie barki, przy zachowaniu prostej linii ciała od głowy do kolan.",
             "setup": "Kleknij na macie, oprzyj dłonie o podłogę nieco szerzej niż barki, ciało od głowy do kolan w prostej linii, brzuch i pośladki napięte.",
-            "execution": ["Opuść ciało controlowanymi ruchem, gięć łokcie pod kątem ok. 45 stopni od tułowia.", "Wyciśnij się do pozycji wyjściowej, prostując ramiona bez blokowania łokci.", "Utrzymuj tułów napięty — nie zapadaj w biodrach ani nie wypinaj pośladków."],
+            "execution": ["Opuść ciało controlowanymi ruchem, gięć łokcie pod kątem ok. 45 stopni od tułowia.", "Wyciśnij się do pozycji wyjściowej, prostując ramiona bez blokowania łokci.", "Utrzymuj tułów napięty  -  nie zapadaj w biodrach ani nie wypinaj pośladków."],
             "cues": ["Linia od głowy do kolan w jednej prostej linii", "Łokcie pod kątem ~45 stopni, nie na boki", "Wdech w dół, wydech do góry"],
             "common_mistakes": ["Zapadanie bioder lub wypinanie pośladków", "Łokcie rozstawione zbyt szeroko", "Ruch tylko w górnej części zakresu"],
             "breathing": "Wdech przy opuszczaniu, wydech przy wyciskaniu."
@@ -2019,7 +2019,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Pompki z nogami na podwyższeniu kładą większy nacisk na górną część klatki i przednie barki niż pompki klasyczne. Wymagają większej siły i stabilności tułowia.",
             "setup": "Stopy oprzyj na podwyższeniu (np. krzesło, ławka), dłonie na podłodze nieco szerzej niż barki, ciało w prostej linii od głowy do pięt.",
-            "execution": ["Opuść klatkę ku podłodze, gięć łokcie pod kątem ok. 45 stopni od tułowia.", "Wyciśnij się do pozycji wyjściowej, prostując ramiona.", "Utrzymuj tułów napięty — biodra nie opadają ani nie unoszą się."],
+            "execution": ["Opuść klatkę ku podłodze, gięć łokcie pod kątem ok. 45 stopni od tułowia.", "Wyciśnij się do pozycji wyjściowej, prostując ramiona.", "Utrzymuj tułów napięty  -  biodra nie opadają ani nie unoszą się."],
             "cues": ["Ciało w prostej linii od głowy do pięt", "Łokcie pod kątem ~45 stopni, nie rozkładaj na boki", "Wdech w dół, wydech do góry"],
             "common_mistakes": ["Zapadanie w biodrach lub wypinanie pośladków", "Niepełny zakres ruchu", "Zbyt wysokie podwyższenie nogi (przeciążenie barków)"],
             "breathing": "Wdech przy opuszczaniu, wydech przy wyciskaniu."
@@ -2163,7 +2163,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Pompki z nogami na podwyższeniu kładą większy nacisk na górną część klatki i przednie barki niż pompki klasyczne. Wymagają większej siły i stabilności tułowia.",
             "setup": "Stopy oprzyj na podwyższeniu (np. krzesło, ławka), dłonie na podłodze nieco szerzej niż barki, ciało w prostej linii od głowy do pięt.",
-            "execution": ["Opuść klatkę ku podłodze, gięć łokcie pod kątem ok. 45 stopni od tułowia.", "Wyciśnij się do pozycji wyjściowej, prostując ramiona.", "Utrzymuj tułów napięty — biodra nie opadają ani nie unoszą się."],
+            "execution": ["Opuść klatkę ku podłodze, gięć łokcie pod kątem ok. 45 stopni od tułowia.", "Wyciśnij się do pozycji wyjściowej, prostując ramiona.", "Utrzymuj tułów napięty  -  biodra nie opadają ani nie unoszą się."],
             "cues": ["Ciało w prostej linii od głowy do pięt", "Łokcie pod kątem ~45 stopni, nie rozkładaj na boki", "Wdech w dół, wydech do góry"],
             "common_mistakes": ["Zapadanie w biodrach lub wypinanie pośladków", "Niepełny zakres ruchu", "Zbyt wysokie podwyższenie nogi (przeciążenie barków)"],
             "breathing": "Wdech przy opuszczaniu, wydech przy wyciskaniu."
@@ -2281,7 +2281,7 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "12-15",
         "description": {
-            "summary": "Floor press to wyciskanie hantli leżąc na podłodze — ogranicza zakres ruchu w stawie ramiennego, co czyni je bezpieczniejszą alternatywą dla wyciskania na ławce. Angażuje klatkę i tricepsy.",
+            "summary": "Floor press to wyciskanie hantli leżąc na podłodze  -  ogranicza zakres ruchu w stawie ramiennego, co czyni je bezpieczniejszą alternatywą dla wyciskania na ławce. Angażuje klatkę i tricepsy.",
             "setup": "Leż na plecach na podłodze, kolana ugięte, stopy na podłodze, hantle trzymaj na poziomie klatki, łokcie unoszone na podłodze w kącie ok. 45 stopni od tułowia.",
             "execution": ["Wyciśnij hantle nad klatkę, prostując ramiona bez blokowania łokci.", "Opuść hantle kontrolowanie, aż łokcie dotkną podłogi (ograniczenie zakresu chroni barki).", "Wyciśnij z powrotem, napinając klatkę i tricepsy."],
             "cues": ["Łokcie opadają na podłogę (chroni staw ramienny)", "Ciało stabilne, brzuch napięty", "Wdech przy opuszczaniu, wydech przy wyciskaniu"],
@@ -2308,7 +2308,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Francuskie wyciskanie hantli oburącz zza głowy angażuje długą głowę tricepsa w pełnym rozciągnięciu. Wymaga dobrej mobilności barków i nadgarstków oraz stabilizacji tułowia.",
             "setup": "Stój wyprostowany, hantel trzymany oburącz nad głową na wyprostowanych ramionach, chwyt na szerokość barków lub wąski, brzuch napięty, stopy na szerokość bioder.",
-            "execution": ["Zginaj łokcie, opuszczając hantel za głowę lub ku czołu, trzymając łokcie blisko siebie i bez rozchylania.", "Wyciśnij z powrotem do wyprostu, angażując długą głowę tricepsa.", "Aktywuj brzuch, by nie przeprostowywać lędźwi — wariant stojący wymaga dobrej stabilizacji tułowia."],
+            "execution": ["Zginaj łokcie, opuszczając hantel za głowę lub ku czołu, trzymając łokcie blisko siebie i bez rozchylania.", "Wyciśnij z powrotem do wyprostu, angażując długą głowę tricepsa.", "Aktywuj brzuch, by nie przeprostowywać lędźwi  -  wariant stojący wymaga dobrej stabilizacji tułowia."],
             "cues": ["Łokcie blisko głowy, nie rozchylaj ich na boki", "Brzuch napięty, plecy proste", "Pełne rozciągnięcie tricepsa w dolnej pozycji"],
             "common_mistakes": ["Rozchylanie łokci na boki", "Przeprostowanie lędźwi (wypychanie brzucha do przodu)", "Ruch zbyt szybki, bez kontroli"],
             "breathing": "Wdech przy opuszczaniu za głowę, wydech przy wyciskaniu."
@@ -2354,7 +2354,7 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "10-15",
         "description": {
-            "summary": "Wiosłowanie hantlami w opadzie tułowia angażuje środkowe i górne partie pleców oraz bicepsy. Wymaga stabilizacji dolnego odcinka kręgosłupa — wykonuj z prostymi plecami i napiętym brzuchem.",
+            "summary": "Wiosłowanie hantlami w opadzie tułowia angażuje środkowe i górne partie pleców oraz bicepsy. Wymaga stabilizacji dolnego odcinka kręgosłupa  -  wykonuj z prostymi plecami i napiętym brzuchem.",
             "setup": "Stój w rozkroku na szerokość bioder, hantle w dłoniach, pochyl tułów do ok. 45 stopni do podłogi, plecy proste, kolana lekko ugięte, hantle zwisają w dół na wyprostowanych ramionach.",
             "execution": ["Przyciągnij hantle do brzucha, uginając łokcie i ściskając łopatki razem.", "Łokcie blisko tułowia, nie rozchylaj ich na boki.", "Opuść hantle kontrolowanie do wyprostu ramion."],
             "cues": ["Plecy proste, brzuch napięty", "Łokcie blisko ciała", "Ściskaj łopatki na szczycie ruchu"],
@@ -2405,7 +2405,7 @@ _EXERCISES_RAW = [
             "summary": "Floor pullover to ćwiczenie łączące pracę klatki i szerokich mięśni grzbietu. Leżąc na podłodze, masz ograniczony zakres ruchu, co chroni stawy barkowe.",
             "setup": "Leż na plecach na podłodze, kolana ugięte, stopy na podłodze, trzymaj jeden hantel oburącz nad klatką na wyprostowanych ramionach, dłonie skierowane do siebie.",
             "execution": ["Opuść hantel za głowę w łuku, łokcie lekko ugięte i nieruchome.", "Zatrzymaj się gdy poczujesz rozciągnięcie w klatce i łapciach (nie opuszczaj za nisko).", "Zwróć hantel do pozycji wyjściowej nad klatkę, angażując klatkę i łopatki."],
-            "cues": ["Łokcie lekko ugięte przez cały ruch", "Ruch w łuku za głowę, nie w dół do tułowia", "Nie opuszczaj hantla za nisko — chroni barki"],
+            "cues": ["Łokcie lekko ugięte przez cały ruch", "Ruch w łuku za głowę, nie w dół do tułowia", "Nie opuszczaj hantla za nisko  -  chroni barki"],
             "common_mistakes": ["Prostowanie łokci (zamienia się w wyciskanie)", "Opuszczanie hantla zbyt nisko za głowę", "Użycie pędu tułowia"],
             "breathing": "Wdech przy opuszczaniu za głowę, wydech przy powrocie do klatki."
         },
@@ -2476,7 +2476,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Wykrok w tył angażuje czworogłowe, pośladki i biodro. Jest łagodniejszy dla kolan niż wykrok w przód, ponieważ większa część obciążenia spoczywa na nodze pracującej z przodu.",
             "setup": "Stój wyprostowany, stopy na szerokość bioder, ręce wzdłuż ciała lub na biodrach, brzuch napięty.",
-            "execution": ["Zrób krok do tyłu jedną nogą, uginając oba kolana — tylne kolano zbliża się do podłogi, przednie kolano nad stopą.", "Wróć do pozycji wyjściowej, odpychając się przez piętę nogi z przodu.", "Zmień nogę i powtórz — wykonaj określoną liczbę powtórzeń na każdą stronę."],
+            "execution": ["Zrób krok do tyłu jedną nogą, uginając oba kolana  -  tylne kolano zbliża się do podłogi, przednie kolano nad stopą.", "Wróć do pozycji wyjściowej, odpychając się przez piętę nogi z przodu.", "Zmień nogę i powtórz  -  wykonaj określoną liczbę powtórzeń na każdą stronę."],
             "cues": ["Przednie kolano nad stopą, nie przed palcami", "Tylne kolano zbliżające się do podłogi, nie dotykające jej", "Tułów wyprostowany, brzuch napięty"],
             "common_mistakes": ["Przednie kolano wysunięte zbyt daleko przed palce", "Tylne kolano uderzające w podłogę", "Bujanie tułowiem w bok"],
             "breathing": "Wdech przy wykroku w tył, wydech przy powrocie do pozycji wyjściowej."
@@ -2500,7 +2500,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Mostek biodrowy angażuje pośladki i tylne uda. Jest bezpiecznym ćwiczeniem aktywacyjnym dla łańcucha tylnego, szczególnie dla osób z przebytymi kontuzjami dolnego odcinka kręgosłupa.",
             "setup": "Leż na plecach, kolana ugięte, stopy na podłodze na szerokość bioder, ręce wzdłuż ciała dłoniami do dołu, brzuch napięty.",
-            "execution": ["Unieś biodra do sufitu, napinając pośladki w szczytowym punkcie.", "Tworzy prostą linię od kolan przez biodra do barków — nie unosź bioder zbyt wysoko (przeprostowanie lędźwi).", "Opuść biodra kontrolowanie, ale nie dotykaj podłogi między powtórzeniami (utrzymuj napięcie)."],
+            "execution": ["Unieś biodra do sufitu, napinając pośladki w szczytowym punkcie.", "Tworzy prostą linię od kolan przez biodra do barków  -  nie unosź bioder zbyt wysoko (przeprostowanie lędźwi).", "Opuść biodra kontrolowanie, ale nie dotykaj podłogi między powtórzeniami (utrzymuj napięcie)."],
             "cues": ["Napnij pośladki w szczycie, nie unosź bioder zbyt wysoko", "Stopy na podłodze, kolana na szerokość bioder", "Brzuch napięty przez cały ruch"],
             "common_mistakes": ["Przeprostowanie lędźwi (zbyt wysokie unoszenie bioder)", "Stopy zbyt blisko pośladków (obciąża czworogłowe zamiast pośladków)", "Opadanie bioder do podłogi między powtórzeniami"],
             "breathing": "Wdech przy opuszczaniu bioder, wydech przy unoszeniu."
@@ -2522,9 +2522,9 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "10/strona",
         "description": {
-            "summary": "Mostek biodrowy jednonóż to trudniejszy wariant mostka — angażuje pośladki i tylne uda jednej nogi jednocześnie, wymagając większej stabilizacji miednicy i core.",
+            "summary": "Mostek biodrowy jednonóż to trudniejszy wariant mostka  -  angażuje pośladki i tylne uda jednej nogi jednocześnie, wymagając większej stabilizacji miednicy i core.",
             "setup": "Leż na plecach, jedną nogę ugiętą ze stopą na podłodze, drugą nogę wyprostowaną lub uniesioną, ręce wzdłuż ciała, brzuch napięty.",
-            "execution": ["Unieś biodra do sufitu opierając się na nodze ugiętej, napinając pośladek tej nogi w szczycie.", "Utrzymuj miednicę w poziomie — nie pozwalaj, by opadała na stronę nogi wyprostowanej.", "Opuść biodra kontrolowanie i powtórz na tę samą stronę, a następnie zmień nogę."],
+            "execution": ["Unieś biodra do sufitu opierając się na nodze ugiętej, napinając pośladek tej nogi w szczycie.", "Utrzymuj miednicę w poziomie  -  nie pozwalaj, by opadała na stronę nogi wyprostowanej.", "Opuść biodra kontrolowanie i powtórz na tę samą stronę, a następnie zmień nogę."],
             "cues": ["Miednica w poziomie, nie opada na stronę wyprostowanej nogi", "Napnij pośladek nogi pracującej w szczycie", "Brzuch napięty, lędźwie nie unoszą się zbyt wysoko"],
             "common_mistakes": ["Miednica opada na stronę nogi wyprostowanej", "Unoszenie bioder zbyt wysoko (przeprostowanie lędźwi)", "Noga wyprostowana opadająca na bok"],
             "breathing": "Wdech przy opuszczaniu bioder, wydech przy unoszeniu."
@@ -2572,7 +2572,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Dobry poranek bez obciążenia to ćwiczenie aktywacyjne dla dolnego odcinka pleców i łańcucha tylnego, w którym ruch inicjowany jest biodrem z prostymi plecami.",
             "setup": "Stój w rozkroku na szerokość bioder, ręce za głową lub skrzyżowane na klatce, plecy proste, kolana lekko ugięte, brzuch napięty.",
-            "execution": ["Pochyl tułów do przodu inicjując ruch biodrem (nie kolanami), prowadząc klatkę ku podłodze.", "Zejdź aż poczujesz rozciąganie w tylnych udach (zazwyczaj w okolicach poziomu pasa).", "Wróć do pozycji wyjściowej napinając pośladki i prostując biodra — nie zaokrąglaj lędźwi."],
+            "execution": ["Pochyl tułów do przodu inicjując ruch biodrem (nie kolanami), prowadząc klatkę ku podłodze.", "Zejdź aż poczujesz rozciąganie w tylnych udach (zazwyczaj w okolicach poziomu pasa).", "Wróć do pozycji wyjściowej napinając pośladki i prostując biodra  -  nie zaokrąglaj lędźwi."],
             "cues": ["Ruch z bioder, nie z kolan", "Plecy proste, brzuch napięty", "Kolana lekko ugięte przez cały ruch"],
             "common_mistakes": ["Zaokrąglanie dolnych pleców", "Zbyt duże ugięcie kolan (przysiad zamiast good morning)", "Unoszenie bioder zamiast cofania ich do tyłu"],
             "breathing": "Wdech przy opuszczaniu tułowia, wydech przy wstaniu."
@@ -2597,7 +2597,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Wiosłowanie z gumą oporową wzmacnia mięśnie pleców, bicepsy i tylne barki. Guma zapewnia rosnące napięcie w miarę ciągnięcia do tułowia.",
             "setup": "Usiądź na podłodze z nogami wyprostowanymi, zahacz gumę o stopy, chwyć końcówki, tułów wyprostowany, brzuch napięty, ramiona wyciągnięte przed siebie.",
-            "execution": ["Przyciągnij końcówki gumy do tułowia, ściskając łopatki razem na szczyście — łokcie prowadź blisko ciała.", "Opuść kontrolowanie do wyprostu ramion."],
+            "execution": ["Przyciągnij końcówki gumy do tułowia, ściskając łopatki razem na szczyście  -  łokcie prowadź blisko ciała.", "Opuść kontrolowanie do wyprostu ramion."],
             "cues": ["Ściskaj łopatki na szczyście ruchu", "Łokcie blisko tułowia", "Nie zaokrąglaj pleców"],
             "common_mistakes": ["Zaokrąglanie pleców", "Ruch ramieniem zamiast łopatką", "Użycie pędu (bujanie tułowiem)"],
             "breathing": "Wdech przy opuszczaniu, wydech przy ciągnięciu."
@@ -2622,8 +2622,8 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Rozciąganie gumy przed klatką (band pull-apart) izoluje tylne barki i górną część pleców. Wzmacnia stabilizatory barków i równoważy pracę przodu barku (np. po wyciskaniach).",
             "setup": "Stój wyprostowany, chwyć gumę oburącz na szerokość barków, dłonie skierowane w dół lub ku sobie, ramiona wyprostowane na poziomie klatki, brzuch napięty.",
-            "execution": ["Rozciągnij gumę, prowadząc ramiona na boki i do tyłu — łopki się zbliżają, tylne barki pracują.", "Zatrzymaj na szczycie przez 1 sekundę, maksymalnie napinając tylne barki i górne plecy.", "Wróć kontrolowanie do pozycji wyjściowej, pozwalając gumie powoli ramenerić ramiona do przodu."],
-            "cues": ["Łopki zbliżaj do siebie (nie podnosz barków do uszu)", "Ramiona na poziomie klatki przez cały ruch", "Kontrolowany powrót — nie pozwól gumi szarpnąć ramion"],
+            "execution": ["Rozciągnij gumę, prowadząc ramiona na boki i do tyłu  -  łopki się zbliżają, tylne barki pracują.", "Zatrzymaj na szczycie przez 1 sekundę, maksymalnie napinając tylne barki i górne plecy.", "Wróć kontrolowanie do pozycji wyjściowej, pozwalając gumie powoli ramenerić ramiona do przodu."],
+            "cues": ["Łopki zbliżaj do siebie (nie podnosz barków do uszu)", "Ramiona na poziomie klatki przez cały ruch", "Kontrolowany powrót  -  nie pozwól gumi szarpnąć ramion"],
             "common_mistakes": ["Podnoszenie barków do uszu (trapez zamiast tylnych barków)", "Rozciąganie gumy zbyt nisko lub zbyt wysoko (traci izolację tylnych barków)", "Szybki, niekontrolowany powrót"],
             "breathing": "Wdech przy rameneriu ramion do przodu, wydech przy rozciąganiu gumy na boki."
         },
@@ -2645,9 +2645,9 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "12-15",
         "description": {
-            "summary": "Prostowanie ramion z gumą oporową izoluje triceps. Guma oporowa zapewnia rosnące napięcie w miarę prostowania ramienia — największy opór w szczytowym skurczu tricepsa.",
+            "summary": "Prostowanie ramion z gumą oporową izoluje triceps. Guma oporowa zapewnia rosnące napięcie w miarę prostowania ramienia  -  największy opór w szczytowym skurczu tricepsa.",
             "setup": "Załóż gumę o stabilny punkt powyżej głowy (np. drzwi, pull-up bar). Chwyć końcówki gumy, łokcie przy tułowiu, przedramiona skierowane do góry, tułów wyprostowany, brzuch napięty.",
-            "execution": ["Wyprostuj łokcie, prowadząc dłonie w dół — naciskaj kciukami ku podłodze.", "Zatrzymaj w pełnym wyprostu na 1 sekundę, napinając tricepsy.", "Wróć kontrolowanie do pozycji wyjściowej, pozwalając gumie powoli ugiąć łokcie."],
+            "execution": ["Wyprostuj łokcie, prowadząc dłonie w dół  -  naciskaj kciukami ku podłodze.", "Zatrzymaj w pełnym wyprostu na 1 sekundę, napinając tricepsy.", "Wróć kontrolowanie do pozycji wyjściowej, pozwalając gumie powoli ugiąć łokcie."],
             "cues": ["Łokcie nieruchome przy tułowiu przez cały ruch", "Ruch tylko w łokciach, barki nieruchome", "Pełny wyprost łokci na szczyście"],
             "common_mistakes": ["Poruszanie barkami lub tułowiem podczas prostowania", "Łokcie odchodzące od tułowia (traci izolację tricepsa)", "Puszczanie gumi zbyt szybko w fazie opuszczania"],
             "breathing": "Wdech przy uginaniu łokci (powrót), wydech przy prostowaniu ramion (nacisk w dół)."
@@ -2670,10 +2670,10 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "12-15",
         "description": {
-            "summary": "Uginania bicepsa z gumą oporową izolują bicepsy. Guma oporowa zapewnia rosnące napięcie w miarę uginania łokci — największy opór w szczytowym skurczu bicepsa.",
+            "summary": "Uginania bicepsa z gumą oporową izolują bicepsy. Guma oporowa zapewnia rosnące napięcie w miarę uginania łokci  -  największy opór w szczytowym skurczu bicepsa.",
             "setup": "Stój na gumie oburącz (stopy na środku gumy), chwyć końcówki, dłonie skierowane do przodu (supinacja) lub ku sobie (chwyt neutralny), łokcie przy boku, tułów wyprostowany, brzuch napięty.",
-            "execution": ["Ugnij łokcie, prowadząc końcówki gumy ku ramionom — łokcie nieruchome przy boku przez cały ruch.", "Zatrzymaj na szczycie przez 1 sekundę, napinając bicepsy.", "Opuść końcówki kontrolowanie do wyprostu ramion, pozwalając gumie powoli rozciągnąć przedramiona."],
-            "cues": ["Łokcie nieruchome przy boku", "Ruch tylko w łokciach, barki nieruchome", "Kontrolowany powrót — nie pozwól gumi opaść swobodnie"],
+            "execution": ["Ugnij łokcie, prowadząc końcówki gumy ku ramionom  -  łokcie nieruchome przy boku przez cały ruch.", "Zatrzymaj na szczycie przez 1 sekundę, napinając bicepsy.", "Opuść końcówki kontrolowanie do wyprostu ramion, pozwalając gumie powoli rozciągnąć przedramiona."],
+            "cues": ["Łokcie nieruchome przy boku", "Ruch tylko w łokciach, barki nieruchome", "Kontrolowany powrót  -  nie pozwól gumi opaść swobodnie"],
             "common_mistakes": ["Bujanie tułowiem (użycie pędu)", "Łokcie odchodzące od tułowia", "Puszczanie gumi zbyt szybko w fazie ekscentrycznej"],
             "breathing": "Wdech przy opuszczaniu, wydech przy uginaniu."
         },
@@ -2695,9 +2695,9 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "12-15",
         "description": {
-            "summary": "Ściąganie gumy nad głową to wariant ściągania drążka z gumą oporową — angażuje szerokie mięśnie grzbietu (lats) i bicepsy. Guma zapewnia rosnące napięcie w miarę ciągnięcia w dół.",
+            "summary": "Ściąganie gumy nad głową to wariant ściągania drążka z gumą oporową  -  angażuje szerokie mięśnie grzbietu (lats) i bicepsy. Guma zapewnia rosnące napięcie w miarę ciągnięcia w dół.",
             "setup": "Załóż gumę o stabilny punkt powyżej głowy. Klęknij lub usiądź pod punktem zaczepu, chwyć końcówki gumy, ramiona wyprostowane nad głową, tułów lekko odchylony do tyłu (ok. 15 stopni), brzuch napięty.",
-            "execution": ["Ściągnij końcówki gumy łukiem do mostka/klatki, angażując szerokie mięśnie grzbietu.", "Na szczycie zatrzymaj ruch na 1 sekundę, mocno ściskając łopatki i napinając latsy.", "Wróć powoli do wyprostu ramion, kontrolując rozciąganie — nie pozwól, by guma gwałtownie uniosła ramiona."],
+            "execution": ["Ściągnij końcówki gumy łukiem do mostka/klatki, angażując szerokie mięśnie grzbietu.", "Na szczycie zatrzymaj ruch na 1 sekundę, mocno ściskając łopatki i napinając latsy.", "Wróć powoli do wyprostu ramion, kontrolując rozciąganie  -  nie pozwól, by guma gwałtownie uniosła ramiona."],
             "cues": ["Ściąganie łokcami w dół i do tyłu, nie tylko ramionami", "Ściskaj łopatki na szczyście ruchu", "Kontrolowany powrót do wyprostu ramion"],
             "common_mistakes": ["Ciągnięcie tylko ramionami bez angażowania łopatek", "Rozchylanie łokci na boki", "Puszczanie gumi zbyt szybko (brak kontroli w fazie ekscentrycznej)"],
             "breathing": "Wdech przy powrocie ramion do góry, wydech przy ściąganiu w dół."
@@ -2719,7 +2719,7 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "10-15",
         "description": {
-            "summary": "Wiosłowanie z gumą oporową angażuje środek i górną część pleców oraz bicepsy. Guma zapewnia rosnące napięcie w miarę ciągnięcia — im mocniej ściągniesz, tym większy opór.",
+            "summary": "Wiosłowanie z gumą oporową angażuje środek i górną część pleców oraz bicepsy. Guma zapewnia rosnące napięcie w miarę ciągnięcia  -  im mocniej ściągniesz, tym większy opór.",
             "setup": "Załóż gumę pod stopy lub opar o stabilny punkt na wysokości klatki. Chwyć końcówki gumy, stopy na szerokość bioder, kolana lekko ugięte, tułów wyprostowany lub lekko pochylony do przodu, brzuch napięty.",
             "execution": ["Przyciągnij końcówki gumy do brzucha, uginając łokcie i ściskając łopatki razem.", "Łokcie blisko tułowia, nie rozchylaj ich na boki.", "Opuść końcówki kontrolowanie do pozycji wyjściowej, pozwalając gumie powoli rozciągnąć ramiona."],
             "cues": ["Łokcie blisko ciała", "Ściskaj łopatki na szczycie ruchu", "Kontrolowana faza opuszczania (nie pozwól gumi gwałtownie pociągnąć ramion)"],
@@ -2743,7 +2743,7 @@ _EXERCISES_RAW = [
         "sets_range": "3-4",
         "reps_range": "8-12",
         "description": {
-            "summary": "Hip thrust ze sztangą to jedno z najlepszych ćwiczeń na pośladki — maksymalnie angażuje je w pełnym skurczu w szczytowym punkcie ruchu.",
+            "summary": "Hip thrust ze sztangą to jedno z najlepszych ćwiczeń na pośladki  -  maksymalnie angażuje je w pełnym skurczu w szczytowym punkcie ruchu.",
             "setup": "Usiądź na podłodze oparciwszy górną część pleców o krawędź ławki. Połóż sztangę na biodrach (opcjonalnie z poduszką lub ręcznikiem), stopy na podłodze na szerokość barków, kolana ugięte ok. 90 stopni, brzuch napięty.",
             "execution": ["Wypchnij biodra do góry napinając pośladki, aż ciało utworzy prostą linię od kolan przez biodra do barków.", "Zatrzymaj na szczycie przez 1 sekundę, mocno ściskając pośladki.", "Opuść biodra kontrolowanie, ale nie dotykaj podłogi między powtórzeniami (utrzymuj napięcie)."],
             "cues": ["Napnij pośladki w szczycie, nie unosź bioder zbyt wysoko (przeprostowanie lędźwi)", "Stopy na podłodze, kolana na szerokość barków", "Brzuch napięty przez cały ruch"],
@@ -2769,7 +2769,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Wiosłowanie hantlem wspartym klatką o ławkę izoluje pracę pleców, odciążając dolny odcinek kręgosłupa i eliminując możliwość oszukiwania ruchem bioder.",
             "setup": "Połóż klatkę na ławce ustawionej pod lekkim kątem, chwyć hantel w każdej ręce, ramiona opadają swobodnie w dół, plecy i brzuch napięte, stopy stabilnie na podłodze.",
-            "execution": ["Przyciągnij hantle do boków tułowia, ściskając łopatki razem na szczyście — łokcie prowadź blisko ciała.", "Zatrzymaj na ułamek sekundy, potem opuść hantle kontrolowanie do pełnego rozciągnięcia ramion.", "Nie odrywaj klatki od oparcia ławki przez cały ruch."],
+            "execution": ["Przyciągnij hantle do boków tułowia, ściskając łopatki razem na szczyście  -  łokcie prowadź blisko ciała.", "Zatrzymaj na ułamek sekundy, potem opuść hantle kontrolowanie do pełnego rozciągnięcia ramion.", "Nie odrywaj klatki od oparcia ławki przez cały ruch."],
             "cues": ["Łokcie blisko tułowia, nie na boki", "Ściskaj łopatki na szczyście ruchu", "Nie odrywaj klatki od podparcia"],
             "common_mistakes": ["Odrywanie klatki od oparcia (traci stabilizację)", "Ruch ramieniem zamiast łopatką", "Zaokrąglanie pleców", "Użycie pędu (bujanie tułowiem)"],
             "breathing": "Wdech przy opuszczaniu hantli, wydech przy ciągnięciu do tułowia."
@@ -2817,7 +2817,7 @@ _EXERCISES_RAW = [
         "description": {
             "summary": "Wykroki w marszu z hantlami angażują czworogłowe, pośladki i biodra, jednocześnie rozwijając stabilność i równowagę. Każda noga pracuje osobno, co koryguje nierównowagi siły między stronami.",
             "setup": "Stój wyprostowany, trzymając hantel w każdej ręce wzdłuż ciała, stopy na szerokość bioder, brzuch napięty.",
-            "execution": ["Zrób krok do przodu jedną nogą, uginając oba kolana — tylne kolano zbliża się do podłogi, przednie kolano nad stopą.", "Wróć do pozycji wyjściowej i zrób kolejny krok drugą nogą, poruszając się do przodu."],
+            "execution": ["Zrób krok do przodu jedną nogą, uginając oba kolana  -  tylne kolano zbliża się do podłogi, przednie kolano nad stopą.", "Wróć do pozycji wyjściowej i zrób kolejny krok drugą nogą, poruszając się do przodu."],
             "cues": ["Przednie kolano nad stopą, nie przed palcami", "Tułów wyprostowany, brzuch napięty", "Ruch płynny, bez szarpania"],
             "common_mistakes": ["Przednie kolano wysunięte zbyt daleko przed palce", "Bujanie tułowiem w bok", "Zbyt krótki krok (obciąża kolana)"],
             "breathing": "Wdech przy wykroku, wydech przy powrocie."

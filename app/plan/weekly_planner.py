@@ -11,13 +11,13 @@ Planuje cały tydzień treningowy ZAKOŃCZONY przed doborem poszczególnych
 
 Jest to warstwa decyzyjna wywoływana raz na tydzień, zanim pętla slotów
 zacznie wypełniać poszczególne sesje. Dysponuje wyłącznie górnymi limitami
-(budżetami) — nie wymusza ćwiczeń, których dobór nadal należy do istniejącej
+(budżetami)  -  nie wymusza ćwiczeń, których dobór nadal należy do istniejącej
 logiki wyboru. Gdy budżet sesji lub tygodnia jest wyczerpany, dalsza praca
 dla danej partii w tej sesji / tygodniu jest ograniczana (świadome rozwiązywanie
 konfliktów objętości zamiast bezmyślnego dokładania serii).
 
 Wszystkie limity są wyliczone tak, by nie zmieniać dotychczasowych rezultatów
-dla nieograniczonych profili — wiążą dopiero gdy użytkownik narzuca ograniczenia
+dla nieograniczonych profili  -  wiążą dopiero gdy użytkownik narzuca ograniczenia
 (krótki czas sesji, mała regeneracja, zmęczenie sportowe).
 """
 
@@ -50,7 +50,7 @@ _REST_INTERVAL_MIN = 0.85
 _TRANSITION_MIN = 0.30
 _SET_BLOCK_MIN = _SET_EXECUTION_MIN + _REST_INTERVAL_MIN + _TRANSITION_MIN
 
-# Podgrupy nóg — na dniach ze zmęczeniem krzyżowym po sportowym treningu nóg
+# Podgrupy nóg  -  na dniach ze zmęczeniem krzyżowym po sportowym treningu nóg
 # ograniczamy nowe serie bezpośrednie dolnej części ciała (złożone zachowuje
 # istniejąca logika slotów).
 LEG_SUBGROUPS = frozenset({"quads", "hamstrings", "glutes", "calves"})
@@ -82,7 +82,7 @@ class SessionVolumePlan:
 @dataclass
 class WeeklyVolumePlan:
     sessions: dict[str, SessionVolumePlan]
-    # volume subgroup -> serie bezpośrednie仍需要 rozdzielić w tym tygodniu
+    # volume subgroup -> serie bezpośrednie--- rozdzielić w tym tygodniu
     # (wyliczone z allocated; maleją w miarę wypełniania sesji).
     weekly_remaining: dict[str, int] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
@@ -114,10 +114,10 @@ def build_weekly_volume_plan(
 ) -> WeeklyVolumePlan:
     """Wyczyść tygodniowy plan objętości bezpośredniej przed doborem ćwiczeń.
 
-    `day_infos` — lista słowników z kluczami:
+    `day_infos`  -  lista słowników z kluczami:
       - "day": nazwa dnia (str)
       - "leg_fatigue": bool, czy dzień obciążony sportowo (nogi)
-    `session_subgroups` — opcjonalny map dzień -> zbiór podgrup trenowanych w tej
+    `session_subgroups`  -  opcjonalny map dzień -> zbiór podgrup trenowanych w tej
       sesji. Jeśli podany, budżet per sesję ustawiany jest tylko dla sesji, które
       faktycznie trenują daną podgrupę (nie trafia w sesje dolne dla klatki itp.).
     """
@@ -141,7 +141,7 @@ def build_weekly_volume_plan(
 
         subgroup_target: dict[str, int] = {}
         for sg in volume_targets:
-            # Początkowo zero — rzeczywisty budżet sesji zostanie wyliczone
+            # Początkowo zero  -  rzeczywisty budżet sesji zostanie wyliczone
             # w rozkładzie poniżej. Dni ze zmęczeniem nóg nie otrzymują
             # nowej bezpośredniej pracy nóg (pozostaje na 0).
             subgroup_target[sg] = 0
@@ -233,7 +233,7 @@ def build_weekly_volume_plan(
                 sessions[day].subgroup_target[sg] = take
                 allocated_this_week += take
 
-        # weekly_remaining to prawdziwy pozostały budżet tygodniowy — suma
+        # weekly_remaining to prawdziwy pozostały budżet tygodniowy  -  suma
         # faktycznie rozdzielonych serii między sesje, a nie rankingowy sygnał.
         # record_sets zmniejsza go w miarę dodawania serii; gdy osiągnie 0,
         # dalsza praca bezpośrednia tej partii jest blokowana na poziomie slotu
@@ -279,3 +279,4 @@ def record_sets(plan: WeeklyVolumePlan, day: str, subgroup: str, sets_val: int) 
     sp.used_total = sp.used_total + sets_val
     if subgroup in plan.weekly_remaining:
         plan.weekly_remaining[subgroup] = max(0, plan.weekly_remaining[subgroup] - sets_val)
+

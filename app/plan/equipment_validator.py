@@ -42,7 +42,7 @@ def normalize_user_equipment(user: Any) -> set[str]:
 
     Priorytet:
     1. available_equipment_json (lista angielskich ID, już zsyntetyzowana)
-    2. Jeśli pusta — preset `equipment` mapowany przez preset_map -> aliasy polskie -> angielskie
+    2. Jeśli pusta  -  preset `equipment` mapowany przez preset_map -> aliasy polskie -> angielskie
     3. Tylko wartości z EQUIPMENT są akceptowane (odrzucane są markery typu "gym", "piłka", "kosz")
     """
     raw = list(user.get_list("available_equipment_json") or [])
@@ -101,7 +101,7 @@ def is_exercise_compatible(user: Any, exercise_key_or_name: str) -> EquipmentCom
             required_equipment=set(),
             user_equipment=user_eq,
             missing_equipment=set(),
-            reason="Ćwiczenie nieznane w bazie — nie można zweryfikować sprzętu.",
+            reason="Ćwiczenie nieznane w bazie  -  nie można zweryfikować sprzętu.",
         )
 
     exercise_key = ex.id
@@ -109,7 +109,7 @@ def is_exercise_compatible(user: Any, exercise_key_or_name: str) -> EquipmentCom
     required = set(ex.equipment or [])
 
     if not required or required <= {"bodyweight"}:
-        # Ćwiczenie bez wymagań sprzętowych lub tylko własne ciało — zawsze kompatybilne.
+        # Ćwiczenie bez wymagań sprzętowych lub tylko własne ciało  -  zawsze kompatybilne.
         return EquipmentCompatibilityResult(
             compatible=True,
             exercise_key=exercise_key,

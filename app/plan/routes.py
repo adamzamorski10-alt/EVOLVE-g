@@ -27,7 +27,7 @@ from app.plan.rolling import build_rolling_horizon
 from app.models import AssessmentDB, UserDB
 from app.schemas import PlanGenerateRequest, PlanSwapRequest, TrainingAvailabilityRequest, WeeklyPlanSaveRequest
 
-# ─── EVOLVE Training Intelligence Lab — diagnostyka generowania ───
+# --- EVOLVE Training Intelligence Lab  -  diagnostyka generowania ---
 from app.diagnostics.context import capture as _diag_capture, DiagnosticContext as _DiagCtx
 from app.diagnostics.storage import save_trace as _diag_save_trace
 from app.diagnostics.types import (
@@ -410,7 +410,7 @@ def app_generate_plan(
     reused_existing = bool(user.weekly_plan_json) and not payload.force and not stale
 
     if not reused_existing:
-        # ─── Diagnostyka: otocz generowanie kontekstem trace ───
+        # --- Diagnostyka: otocz generowanie kontekstem trace ---
         import uuid as _uuid
 
         _run_id = str(_uuid.uuid4())
@@ -563,7 +563,7 @@ def app_get_plan(
         result.setdefault("generated_at", None)
         result.setdefault("weekly_goal", None)
 
-        # Ocena aktualności planu (provenance fingerprint) — inline, by uniknąć importu cyklicznego.
+        # Ocena aktualności planu (provenance fingerprint)  -  inline, by uniknąć importu cyklicznego.
         provenance = raw.get("_evolve_core") if isinstance(raw, dict) else None
         plan_stale = True  # Domyślnie plan bez provenance jest stale
         if isinstance(provenance, dict):
@@ -782,3 +782,4 @@ def app_swap_plan_item(
     except SQLAlchemyError as exc:
         session.rollback()
         raise HTTPException(status_code=500, detail="Database error - please try again later") from exc
+
