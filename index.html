@@ -14786,7 +14786,10 @@
         });
 
         var sortedPriorities = Object.entries(_smartPlanState.musclePriorities || {}).sort(function (a, b) { return b[1] - a[1]; });
-        var trainingFocus = sortedPriorities.map(function (e) { return e[0]; });
+        // Przekazuj obiekty {name, score} zamiast samych nazw, aby backend mógł
+        // użyć rzeczywistych ocen 1–10 (nie tylko kolejności na liście).
+        // Starszy format (sam string) nadal jest obsługiwany po stronie backendu.
+        var trainingFocus = sortedPriorities.map(function (e) { return { name: e[0], score: e[1] }; });
         var improvementAreas = sortedPriorities.filter(function (e) { return e[1] >= 8; }).map(function (e) { return e[0]; });
         var sport = (_smartPlanState.sport && _smartPlanState.sport !== 'none') ? _smartPlanState.sport : '';
 

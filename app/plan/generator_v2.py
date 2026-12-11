@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import re
 import math
+import time
 from typing import Any
 
 from app.exercises.data import (
@@ -35,6 +36,11 @@ from app.legacy_routes import (
     _default_meal_catalog,
     calc_daily_macros,
 )
+
+# ─── EVOLVE Training Intelligence Lab — pasywna instrumentacja generowania ───
+# Hooki wywołują _event(), który jest no-op gdy kontekst diagnostyczny nie jest
+# aktywny. Nie modyfikują logiki produkcyjnej ani nie rzucają wyjątków.
+from app.diagnostics.capture import _event, timed_capture, record_slot_selection, record_day_skip, record_contraindication_block, record_constraint  # noqa: E402
 
 PLAN_GENERATOR = os.environ.get("PLAN_GENERATOR", "v2").strip().lower()
 
@@ -529,32 +535,36 @@ def _equipment_aliases(items: list[str]) -> set[str]:
 
 
 def _goal_suitability(ex_obj: Any, goal_category: str) -> int:
-    """Zwraca bonus za przydatność ćwiczenia dla danego celu (0-2).
+    """Zwraca bonus za przydatność ćwiczenia dla danego celu (0-10).
 
-    Większa wartość = lepiej dopasowane do celu. Służy wyłącznie jako
-    remisitant w rankingu slotu — nie przewyższa selection_rank ani
-    priorytetu mięśniowego użytkownika (training_focus_json /
-    improvement_areas_json). Nie wymusza różnych ćwiczeń dla każdego celu;
-    rozstrzyga jedynie remisy między równie dobrze rangowanymi kandydatami.
+    Większa wartość = lepiej dopasowane do celu. Wpływa na ranking slotu
+    zaraz po selection_rank — może przesunąć dobrze dopasowane ćwiczenie
+    nad ligeramente gorzej rangowane, ale nie może wyprzedzić wyraźnie
+    lepszego ćwiczenia (selection_rank nadal dominuje).
     """
     if goal_category == "strength":
-        # Ćwiczenia złożone lepiej służą budowie siły (ciężkie obciążenie,
-        # wielostawowe wzorce ruchowe). Izolacje są neutralne — są potrzebne
-        # jako uzupełnienie, nie jako baza siły.
+        # Siła: ćwiczenia złożone są fundamentalne, izolacje tylko uzupełniająco.
         if ex_obj.type == "compound":
-            return 1
-        return 0
+            return 6
+        return 1
     if goal_category == "explosiveness":
-        # Ćwiczenia plyometryczne i balistyczne są najbardziej przydatne dla
-        # rozwijania eksplozji / skoczności. Pozostałe złożone są neutralne.
-        tags = getattr(ex_obj, "tags", None) or []
+        # Eksplozywność: plyometria/balistyka to sedno celu, złożone są neutralne.
         if _is_explosive_exercise(ex_obj):
-            return 2
+            return 9
         if ex_obj.type == "compound":
-            return 1
+            return 2
         return 0
-    # hypertrophy, reduction, recomposition, other: neutralny dobór ćwiczeń.
-    return 0
+    if goal_category == "hypertrophy":
+        # Hipertrofia: złożone jako baza, izolacje jako uzupełnienie — zbalansowane,
+        # żeby nie faworyzować jednego typu kosztem drugiego.
+        return 2
+    if goal_category == "reduction":
+        # Redukcja: izolacje finiszujące i złożone o wyższym zakresie reps.
+        if ex_obj.type == "isolation":
+            return 3
+        return 2
+    # other / nieznany: neutralny dobór.
+    return 2
 
 
 def _selection_rank_key(
@@ -605,7 +615,10 @@ def _selection_rank_key(
         if ex_id.lower() in continuity_keys or ex.name_pl.lower() in continuity_keys:
             continuity_bonus = -1
 
-    return (rank, -priority_score, desc_bonus, -goal_suitability, continuity_bonus, ex_id)
+    # Kolejność kluczy: selection_rank (jakość/bezpieczeństwo), potem
+    # priorytet użytkownika, potem dopasowanie do celu (silniejszy remisitant),
+    # potem opis, ciągłość, id.
+    return (rank, -priority_score, -goal_suitability * 2, desc_bonus, continuity_bonus, ex_id)
 
 
 def _cross_session_repeat_penalty(
@@ -1203,57 +1216,102 @@ def _filter_candidates_for_pattern(
     goal_category: str = "other",
     is_minor: bool = False,
     blocked_contraindications: set[str] | None = None,
+    _diag_rejections: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     out = []
     for ex in raw_list:
         ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
         if ex_obj is None:
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "exercise_not_found_in_catalog", "stage": "catalog_lookup"})
             continue
-        if ex["name"] in used_names or ex["name"] in exclude_names:
+        if ex["name"] in used_names or ex["name"] in (exclude_names or set()):
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "already_used_in_session_or_excluded", "stage": "name_check"})
             continue
         if ex_obj.id in blocked_in_session:
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "blocked_in_session", "stage": "session_block"})
             continue
         if used_names_global:
             if ex_obj.id == "pushups_knee" and any(get_exercise(n) and get_exercise(n).id == "pushups_classic" for n in used_names_global):
+                if _diag_rejections is not None:
+                    _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "pushups_knee_conflicts_with_pushups_classic", "stage": "pushup_conflict"})
                 continue
             if ex_obj.id == "pushups_classic" and any(get_exercise(n) and get_exercise(n).id == "pushups_knee" for n in used_names_global):
+                if _diag_rejections is not None:
+                    _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "pushups_classic_conflicts_with_pushups_knee", "stage": "pushup_conflict"})
                 continue
         if not _exercise_allowed(ex["name"], equipment, avoid_exercises, blocked_contraindications=blocked_contraindications):
+            if _diag_rejections is not None:
+                req = _exercise_equipment_en(ex["name"])
+                missing = None
+                if req is not None:
+                    missing = sorted(req - equipment) if equipment else sorted(req)
+                contra = None
+                if blocked_contraindications:
+                    ex_c = get_exercise(ex["name"])
+                    if ex_c and (set(getattr(ex_c, "contraindications", []) or []) & blocked_contraindications):
+                        contra = sorted(set(getattr(ex_c, "contraindications", []) or []) & blocked_contraindications)
+                _diag_rejections.append({
+                    "exercise": ex.get("name", "unknown"),
+                    "reason": "equipment_or_avoid_or_contraindication",
+                    "stage": "exercise_allowed",
+                    "missing_equipment": missing,
+                    "contraindications": contra,
+                })
             continue
         if ex_obj.type == "cardio" or (
             "plyometric" in (getattr(ex_obj, "tags", None) or [])
             and not _should_include_plyometrics(goal_category)
         ):
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "cardio_or_plyometric_not_allowed", "stage": "type_tag_check"})
             continue
         if is_minor and _is_explosive_exercise(ex_obj):
-            # Nie przepisuj ćwiczeń plyometrycznych/balistycznych użytkownikom
-            # niepełnoletnim — wymagają zaawansowanej techniki i nadzoru.
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "explosive_exercise_minor_restriction", "stage": "minor_restriction"})
             continue
         if not _level_allowed(ex_obj.level, training_level):
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": f"level_not_allowed:{ex_obj.level}", "stage": "level_check"})
             continue
         if pattern != "isolation" and ex_obj.movement_pattern != pattern:
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": f"pattern_mismatch:expected={pattern},actual={ex_obj.movement_pattern}", "stage": "pattern_check"})
             continue
         if kind == "isolation" and ex_obj.type != "isolation":
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "kind_mismatch:expected=isolation", "stage": "kind_check"})
             continue
         if kind == "compound" and ex_obj.type != "compound":
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "kind_mismatch:expected=compound", "stage": "kind_check"})
             continue
         if ex_obj.id == "front_raise":
             shoulder_isos = {"lateral_raise", "rear_delt_fly", "face_pull"}
             if session_isolation_ids and (session_isolation_ids & shoulder_isos):
+                if _diag_rejections is not None:
+                    _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "front_raise_conflicts_with_shoulder_isolation", "stage": "front_raise_check"})
                 continue
         if ex_obj.type != "isolation":
             if used_patterns_in_session.get(ex_obj.movement_pattern, 0) >= 2:
+                if _diag_rejections is not None:
+                    _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": f"pattern_limit_reached:{ex_obj.movement_pattern}", "stage": "pattern_limit"})
                 continue
         pm = ex_obj.primary_muscles[0] if ex_obj.primary_muscles else ""
         pm_limit = 3 if (kind == "isolation" or ex_obj.type == "isolation") else 2
         if used_primary_muscles_in_session.get(pm, 0) >= pm_limit:
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": f"primary_muscle_limit_reached:{pm}", "stage": "muscle_limit"})
             continue
         fam = getattr(ex_obj, "family", None)
         if fam and fam in used_families_in_session:
+            if _diag_rejections is not None:
+                _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": f"family_conflict:{fam}", "stage": "family_check"})
             continue
         if ex_obj.type == "isolation" and volume_sets is not None:
             is_beg = str(training_level or "").strip().casefold() in {"początkujący", "beginner"}
-            # tyl barku nie jest blokowany przez limit side_delts
             if ex_obj.id not in ("face_pull", "rear_delt_fly", "band_pull_apart"):
                 sg = _volume_subgroup(ex_obj.primary_muscles)
                 if sg and sg in VOLUME_TARGETS_INTERMEDIATE:
@@ -1265,6 +1323,8 @@ def _filter_candidates_for_pattern(
                         if "calves" in (ex_obj.primary_muscles or []):
                             est_s = min(est_s, 2)
                     if volume_sets.get(sg, 0) + est_s > max_al:
+                        if _diag_rejections is not None:
+                            _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": f"volume_limit_exceeded:{sg}", "stage": "volume_check"})
                         continue
         out.append(ex)
     if (
@@ -1278,6 +1338,11 @@ def _filter_candidates_for_pattern(
             and get_exercise(ex.get("exercise_id", ex["name"])).equipment != ["bodyweight"]
         ]
         if weighted:
+            if _diag_rejections is not None:
+                for ex in out:
+                    if ex not in weighted:
+                        ex_obj2 = get_exercise(ex.get("exercise_id", ex["name"]))
+                        _diag_rejections.append({"exercise": ex.get("name", "unknown"), "reason": "bodyweight_excluded_for_weighted_pattern", "stage": "weighted_filter"})
             return weighted
     return out
 
@@ -1392,6 +1457,9 @@ def _fill_slot(
     is_minor: bool = False,
     blocked_contraindications: set[str] | None = None,
     continuity_keys: set[str] | None = None,
+    _rejection_log: list[dict[str, Any]] | None = None,
+    _diag_day_name: str | None = None,
+    _diag_slot_idx: int | None = None,
 ) -> dict[str, Any] | None:
     prefer_ids = slot.get("prefer_ids") or []
     pattern = slot["pattern"]
@@ -1403,6 +1471,9 @@ def _fill_slot(
     if session_focus not in ("upper_a", "upper_b", "pull"):
         blocked_in_session.update({"rear_delt_fly", "face_pull"})
 
+    # Śledzenie odrzuconych kandydatów tylko gdy diagnostyka aktywna.
+    _diag_rejections: list[dict[str, Any]] = _rejection_log if _rejection_log is not None else []
+
     candidates = _filter_candidates_for_pattern(
         pool.get(group, []), pattern, kind, equipment, avoid_exercises, training_level,
         used_names, used_patterns_in_session, used_primary_muscles_in_session,
@@ -1411,6 +1482,7 @@ def _fill_slot(
         goal_category,
         is_minor=is_minor,
         blocked_contraindications=blocked_contraindications,
+        _diag_rejections=_diag_rejections,
     )
 
     # R28: przy sprzęcie obciążeniowym nie podawaj bodyweight w squat/hinge,
@@ -1439,6 +1511,7 @@ def _fill_slot(
             goal_category,
             is_minor=is_minor,
             blocked_contraindications=blocked_contraindications,
+            _diag_rejections=_diag_rejections,
         )
 
     if not candidates and fallback_pattern:
@@ -1450,6 +1523,7 @@ def _fill_slot(
             goal_category,
             is_minor=is_minor,
             blocked_contraindications=blocked_contraindications,
+            _diag_rejections=_diag_rejections,
         )
         if not candidates:
             other_pool = []
@@ -1462,8 +1536,9 @@ def _fill_slot(
                 used_families_in_session, exclude_names, blocked_in_session,
                 used_names_global, session_isolation_ids, volume_sets, slot.get("sets"),
                 goal_category,
-                blocked_contraindications=blocked_contraindications,
-            )
+            blocked_contraindications=blocked_contraindications,
+            _diag_rejections=_diag_rejections,
+        )
 
     # R24: Masa własna bez sprzętu ciągnącego
     if not candidates and pattern in ("horizontal_pull", "vertical_pull"):
@@ -1476,7 +1551,51 @@ def _fill_slot(
                     for ex in exs:
                         ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
                         if ex_obj and ex_obj.id == pid and ex["name"] not in used_names and ex["name"] not in used_glob:
+                            _ranking = [
+                                {
+                                    "exercise_id": e.get("exercise_id"),
+                                    "exercise_name": e.get("name"),
+                                    "rank_position": i,
+                                }
+                                for i, e in enumerate(candidates)
+                            ]
+                            record_slot_selection(
+                                day=_diag_day_name,
+                                slot_idx=_diag_slot_idx,
+                                pattern=pattern,
+                                group=group,
+                                kind=kind,
+                                candidates_total=0,
+                                chosen=ex,
+                                rejections=list(_diag_rejections),
+                                ranking=_ranking,
+                                slot_sets=slot.get("sets"),
+                                fallback_used=bool(fallback_pattern),
+                                is_repeat_template=is_repeat_template,
+                            )
                             return ex
+            _ranking = [
+                {
+                    "exercise_id": e.get("exercise_id"),
+                    "exercise_name": e.get("name"),
+                    "rank_position": i,
+                }
+                for i, e in enumerate(candidates)
+            ]
+            record_slot_selection(
+                day=_diag_day_name,
+                slot_idx=_diag_slot_idx,
+                pattern=pattern,
+                group=group,
+                kind=kind,
+                candidates_total=0,
+                chosen=None,
+                rejections=list(_diag_rejections),
+                ranking=_ranking,
+                slot_sets=slot.get("sets"),
+                fallback_used=bool(fallback_pattern),
+                is_repeat_template=is_repeat_template,
+            )
             return None
 
     if not candidates and prefer_ids:
@@ -1487,9 +1606,54 @@ def _fill_slot(
                     if ex_obj and ex_obj.id == pid and _exercise_allowed(ex["name"], equipment, avoid_exercises, blocked_contraindications=blocked_contraindications):
                         if ex["name"] not in used_names and ex["name"] not in (exclude_names or set()):
                             if _level_allowed(ex_obj.level, training_level):
+                                _ranking = [
+                                    {
+                                        "exercise_id": e.get("exercise_id"),
+                                        "exercise_name": e.get("name"),
+                                        "rank_position": i,
+                                    }
+                                    for i, e in enumerate(candidates)
+                                ]
+                                record_slot_selection(
+                                    day=_diag_day_name,
+                                    slot_idx=_diag_slot_idx,
+                                    pattern=pattern,
+                                    group=group,
+                                    kind=kind,
+                                    candidates_total=len(candidates),
+                                    chosen=ex,
+                                    rejections=list(_diag_rejections),
+                                    ranking=_ranking,
+                                    slot_sets=slot.get("sets"),
+                                    fallback_used=bool(fallback_pattern),
+                                    is_repeat_template=is_repeat_template,
+                                )
                                 return ex
 
     if not candidates:
+        # ─── Diagnostyka: slot niewypełniony ───
+        _ranking = [
+            {
+                "exercise_id": ex.get("exercise_id"),
+                "exercise_name": ex.get("name"),
+                "rank_position": i,
+            }
+            for i, ex in enumerate(candidates)
+        ]
+        record_slot_selection(
+            day=_diag_day_name,
+            slot_idx=_diag_slot_idx,
+            pattern=pattern,
+            group=group,
+            kind=kind,
+            candidates_total=0,
+            chosen=None,
+            rejections=list(_diag_rejections),
+            ranking=_ranking,
+            slot_sets=slot.get("sets"),
+            fallback_used=bool(fallback_pattern),
+            is_repeat_template=is_repeat_template,
+        )
         return None
 
     if prefer_ids:
@@ -1506,7 +1670,51 @@ def _fill_slot(
                         # Powtórzony szablon (full_body_3): nie podstawiaj innego
                         # ćwiczenia w miejsce powtórzonego staple'a (zaburzyłoby to
                         # bilans pchnięcia/ciągnięcia) — upuść_slot.
+                        _ranking = [
+                            {
+                                "exercise_id": e.get("exercise_id"),
+                                "exercise_name": e.get("name"),
+                                "rank_position": i,
+                            }
+                            for i, e in enumerate(candidates)
+                        ]
+                        record_slot_selection(
+                            day=_diag_day_name,
+                            slot_idx=_diag_slot_idx,
+                            pattern=pattern,
+                            group=group,
+                            kind=kind,
+                            candidates_total=len(candidates),
+                            chosen=None,
+                            rejections=list(_diag_rejections),
+                            ranking=_ranking,
+                            slot_sets=slot.get("sets"),
+                            fallback_used=bool(fallback_pattern),
+                            is_repeat_template=is_repeat_template,
+                        )
                         return None
+                    _ranking = [
+                        {
+                            "exercise_id": e.get("exercise_id"),
+                            "exercise_name": e.get("name"),
+                            "rank_position": i,
+                        }
+                        for i, e in enumerate(candidates)
+                    ]
+                    record_slot_selection(
+                        day=_diag_day_name,
+                        slot_idx=_diag_slot_idx,
+                        pattern=pattern,
+                        group=group,
+                        kind=kind,
+                        candidates_total=len(candidates),
+                        chosen=ex,
+                        rejections=list(_diag_rejections),
+                        ranking=_ranking,
+                        slot_sets=slot.get("sets"),
+                        fallback_used=bool(fallback_pattern),
+                        is_repeat_template=is_repeat_template,
+                    )
                     return ex
             # Sprawdź prefer_ids w innych grupach dla dopasowania sprzętu (np. hammer_curl gdy brak maszyny do leg_curl)
             for og, exs in pool.items():
@@ -1517,6 +1725,28 @@ def _fill_slot(
                     if ex_obj and ex_obj.id == pid and _exercise_allowed(ex["name"], equipment, avoid_exercises, blocked_contraindications=blocked_contraindications):
                         if ex["name"] not in used_names and ex["name"] not in (exclude_names or set()):
                             if _level_allowed(ex_obj.level, training_level):
+                                _ranking = [
+                                    {
+                                        "exercise_id": e.get("exercise_id"),
+                                        "exercise_name": e.get("name"),
+                                        "rank_position": i,
+                                    }
+                                    for i, e in enumerate(candidates)
+                                ]
+                                record_slot_selection(
+                                    day=_diag_day_name,
+                                    slot_idx=_diag_slot_idx,
+                                    pattern=pattern,
+                                    group=group,
+                                    kind=kind,
+                                    candidates_total=len(candidates),
+                                    chosen=ex,
+                                    rejections=list(_diag_rejections),
+                                    ranking=_ranking,
+                                    slot_sets=slot.get("sets"),
+                                    fallback_used=bool(fallback_pattern),
+                                    is_repeat_template=is_repeat_template,
+                                )
                                 return ex
 
     if has_equipment_preset:
@@ -1576,7 +1806,31 @@ def _fill_slot(
             [ex for ex in candidates if ex["name"] in compound_names]
             + [ex for ex in candidates if ex["name"] not in compound_names]
         )
-    return candidates[0]
+    # ─── Diagnostyka: wybór ćwiczenia na slocie ───
+    _chosen = candidates[0] if candidates else None
+    _ranking = [
+        {
+            "exercise_id": ex.get("exercise_id"),
+            "exercise_name": ex.get("name"),
+            "rank_position": i,
+        }
+        for i, ex in enumerate(candidates)
+    ]
+    record_slot_selection(
+        day=_diag_day_name,
+        slot_idx=_diag_slot_idx,
+        pattern=pattern,
+        group=group,
+        kind=kind,
+        candidates_total=len(candidates),
+        chosen=_chosen,
+        rejections=list(_diag_rejections),
+        ranking=_ranking,
+        slot_sets=slot.get("sets"),
+        fallback_used=bool(fallback_pattern),
+        is_repeat_template=is_repeat_template,
+    )
+    return _chosen
 
 
 def _bodyweight_fallback(
@@ -2130,6 +2384,7 @@ def _ensure_high_priority_coverage(
     priority_scores: dict[str, int],
     volume_targets: dict[str, tuple[int, int]],
     ceiling_by_muscle: dict[str, int],
+    allocated_by_muscle: dict[str, int],
     used_names_global: set[str],
     session_duration_minutes: int | None,
     exercise_limit: int,
@@ -2178,9 +2433,22 @@ def _ensure_high_priority_coverage(
         volume_key = polish_to_volume_key.get(polish)
         if volume_key is None or volume_key not in volume_targets:
             continue
-        # Bez bezpośredniej pracy (primary) — dopiero wtedy dokładamy izolację.
-        if volume_sets.get(volume_key, 0) > 0:
+        allocated = allocated_by_muscle.get(volume_key, 0)
+        current_direct = volume_sets.get(volume_key, 0)
+        # Nie zwiększaj objętości powyżej przydziału (chroni przed automatycznym
+        # podbijaniem wszystkich partii). Dla wysokich priorytetów (≥7) zawsze
+        # pozwól uzupełnić bezpośrednią pracę do co najmniej Minimum (2 serie),
+        # nawet jeśli przydział wynosi 0 — użytkownik wyraźnie zażądał tej partii.
+        if allocated > 0 and current_direct >= allocated:
             continue
+        if score < 7 and current_direct > 0:
+            # Niski priorytet i już jest jakaś praca — nie dokładamy izolacji.
+            continue
+        if score >= 7 and current_direct > 0:
+            # Wysoki priorytet ale już jest jakaś praca — uzupełnij tylko do
+            # allocated (jeśli allocated > 0), nie więcej.
+            if allocated > 0 and current_direct >= allocated:
+                continue
         ceiling = ceiling_by_muscle.get(volume_key, 0)
         if ceiling <= 0:
             continue
@@ -2228,17 +2496,24 @@ def _ensure_high_priority_coverage(
         if _is_unilateral_exercise(ex_obj):
             est_min += _UNILATERAL_EXTRA_MIN
 
-        # Znajdź pierwszą sesję z miejscem w limicie ćwiczeń i czasie.
-        # Twardy sufit to exercise_limit (bez +1): priorytet nie może
-        # popchnąć sesji ponad dozwolony limit ćwiczeń. Dla początkujących
-        # limitem absolutnym jest 6 ćwiczeń na sesję (R27), więc nie
-        # pozwól wyjść ponad to nawet gdy exercise_limit jest wyższy.
+        # Znajdź pierwszą sesję z miejscem w limicie ćwiczeń, czasie i
+        # sesyjnym budżecie objętości (z weekly_planner). Twardy sufit to
+        # exercise_limit (bez +1): priorytet nie może popchnąć sesji ponad
+        # dozwolony limit ćwiczeń. Dla początkujących limitem absolutnym jest
+        # 6 ćwiczeń na sesję (R27), więc nie pozwól wyjść ponad to nawet gdy
+        # exercise_limit jest wyższy.
         hard_ceiling = min(exercise_limit + 1, 6)
         target_day = None
         for day in days:
             if day["day_type"] == "rest":
                 continue
             dn = day["day"]
+            # Sesyjny budżet objętości dla tej podgrupy (twardy limit z
+            # weekly_planner). Gdy wyczerpany, nie dodawaj izolacji w tym dniu.
+            if weekly_plan is not None and volume_key in volume_targets:
+                _sess_rem = remaining_for_session(weekly_plan, dn, volume_key)
+                if _sess_rem <= 0:
+                    continue
             day_eq = (day_equipment_map or {}).get(dn, equipment)
             if not _exercise_allowed(ex_obj.name_pl, day_eq, avoid_exercises, blocked_contraindications=blocked_contraindications):
                 continue
@@ -2428,6 +2703,43 @@ def build_split_plan(
     jako primary_muscles któregokolwiek ćwiczenia) oraz sets_per_week (suma serii
     roboczych tej grupy w tygodniu).
     """
+    # ─── H-GEN-START: rejestracja danych wejściowych do generowania ───
+    _gen_start = timed_capture()
+    _gen_start.__enter__()
+    try:
+        ctx_diag = None
+        from app.diagnostics.context import get_context as _gc
+
+        ctx_diag = _gc()
+        if ctx_diag is not None:
+            _event(
+                "generation_start",
+                inputs={
+                    "profile_keys": {
+                        "goal": getattr(user, "goal", None),
+                        "frequency": getattr(user, "frequency", None),
+                        "age": getattr(user, "age", None),
+                        "weight": getattr(user, "weight", None),
+                        "target_weight": getattr(user, "target_weight", None),
+                        "sport_focus": getattr(user, "sport_focus", None),
+                        "sport_specialization": getattr(user, "sport_specialization", None),
+                        "training_experience": getattr(user, "training_experience", None),
+                        "strength_training_experience": getattr(
+                            user, "strength_training_experience", None
+                        ),
+                        "equipment": getattr(user, "equipment", None),
+                        "health_limitations": getattr(user, "health_limitations", None),
+                        "injuries": getattr(user, "injuries", None),
+                    },
+                    "assessment_used": assessment is not None,
+                    "progress_evidence_count": len(progress_evidence or []),
+                    "generator_variant": os.environ.get("PLAN_GENERATOR", "v2"),
+                },
+            )
+    except Exception:
+        pass
+    _gen_start.__exit__(None, None, None)
+
     meal_catalog = _default_meal_catalog(user.diet or "")
     pool = build_exercise_pool()
     training_locations = user.get_list("training_locations_json")
@@ -2483,32 +2795,73 @@ def build_split_plan(
 
     strength_level = _resolve_strength_level(user, assessment)
     split_key = _split_key(len(selected_days), strength_level)
+    # ─── H-GEN-SPLIT: wybór splitu ───
+    _event(
+        "split_selection",
+        decision=split_key,
+        inputs={
+            "selected_days_count": len(selected_days),
+            "strength_level": strength_level,
+        },
+        outputs={"split_key": split_key},
+    )
     template_names = SPLIT_TEMPLATES[split_key]
 
-    focus_raw = [x.lower().strip() for x in user.get_list("training_focus_json") if isinstance(x, str) and x.strip()]
-    improve_raw = [x.lower().strip() for x in user.get_list("improvement_areas_json") if isinstance(x, str) and x.strip()]
+    focus_raw = user.get_list("training_focus_json")
+    improve_raw = user.get_list("improvement_areas_json")
+
+    def _parse_priority_items(items: list) -> list[tuple[str, int]]:
+        """Parsuje elementy priorytetów: stringi lub obiekty z name/score lub area/priority.
+
+        Zwraca listę par (nazwa_polska, score_0_10). Gdy score == 0, ocena
+        zostanie wyliczona z pozycji na liście (zachowanie wsteczne).
+        """
+        out: list[tuple[str, int]] = []
+        for item in items:
+            if isinstance(item, str):
+                name = item.strip().lower()
+                if name:
+                    out.append((name, 0))
+            elif isinstance(item, dict):
+                name = str(item.get("name") or item.get("area") or "").strip().lower()
+                score = item.get("score", item.get("priority", 0))
+                try:
+                    score = int(score)
+                except (TypeError, ValueError):
+                    score = 0
+                if name:
+                    out.append((name, max(0, min(10, score))))
+        return out
+
+    focus_items = _parse_priority_items(focus_raw)
+    improve_items = _parse_priority_items(improve_raw)
+
+    # Scal, zachowując kolejność first-occurrence i biorąc wyższy score gdy duplikat.
     focus_areas: list[str] = []
-    for item in focus_raw + improve_raw:
-        if item not in focus_areas:
-            focus_areas.append(item)
-    user_declared_focus = bool(focus_raw or improve_raw)
+    priority_map: dict[str, int] = {}
+    for name, score in focus_items + improve_items:
+        if name not in priority_map:
+            focus_areas.append(name)
+        if score > 0:
+            priority_map[name] = max(priority_map.get(name, 0), score)
+
+    user_declared_focus = bool(focus_items or improve_raw)
     if not focus_areas:
         # Domyślna lista używana tylko do objętości celów, nie do priorytetów.
         focus_areas = ["klatka", "plecy", "nogi", "brzuch", "barki"]
 
-    # Ocena priorytetów mięśniowych: kolejność na liście użytkownika ma znaczenie
-    # (pierwszy wymieniony = najwyższy priorytet), a niewymienione mięśnie
-    # otrzymują priorytet 0. Nie wymuszamy wartości numerycznych, których
-    # użytkownik nie podał — kolejność na liście jest jedynym dostępnym
-    # sygnałem stopniowania. Gdy użytkownik nic nie zadeklarował, wszystkie
-    # mięśnie mają priorytet 0 (brak preferencji). Zadeklarowanie wszystkich
-    # głównych grup NIE wyłącza priorytetów — kolejność nadal determinuje wagę.
+    # Ocena priorytetów mięśniowych: jawne score (1-10) mają pierwszeństwo.
+    # Gdy użytkownik nie podał oceny, kolejność na liście determinuje wagę
+    # (pierwszy = 10, ostatni = 1). Niewymienione mięśnie otrzymują priorytet 0.
     priority_scores: dict[str, int] = {}
     if user_declared_focus:
         n = len(focus_areas)
         for i, area in enumerate(focus_areas):
-            # Pierwszy na liście = 10, ostatni = 1 (spośród wymienionych).
-            priority_scores[area] = max(1, 10 - i)
+            if area in priority_map and priority_map[area] > 0:
+                priority_scores[area] = priority_map[area]
+            else:
+                # Pierwszy na liście = 10, ostatni = 1 (spośród wymienionych).
+                priority_scores[area] = max(1, 10 - i)
 
     sport_days_raw = user.get_list("sport_training_days_json")
     sport_days: set[str] = set()
@@ -2619,18 +2972,83 @@ def build_split_plan(
     weekly_sets: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
     weekly_sessions: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
 
+    # ── Śledzenie objętości na poziomie grup nadrzędnych (np. "barki" =
+    # side_delts + front_delts + rear_delts) — zapobiega przeciążeniu grupy
+    # przez sumę podgrup, gdy każda podgrupa osobno mieści się w suficie.
+    group_volume_sets: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
+    _ceiling_by_group: dict[str, int] = {}
+
     _GROUP_TO_VOLUME_KEY = {
         "klatka": "chest", "plecy": "back", "barki": "side_delts",
         "biceps": "biceps", "triceps": "triceps", "nogi": "quads", "brzuch": "abs",
     }
-    _VOLUME_KEY_TO_GROUP = {v: k for k, v in _GROUP_TO_VOLUME_KEY.items()}
+    # Pełne mapowanie klucza objętości (podgrupa) na grupę nadrzędną — używane
+    # do obliczania sufitów grupowych i śledzenia objętości per grupa.
+    _VOLUME_KEY_TO_GROUP: dict[str, str] = {
+        "chest": "klatka",
+        "back": "plecy",
+        "side_delts": "barki",
+        "front_delts": "barki",
+        "rear_delts": "barki",
+        "biceps": "biceps",
+        "triceps": "triceps",
+        "abs": "brzuch",
+        "quads": "nogi",
+        "hamstrings": "nogi",
+        "glutes": "nogi",
+        "calves": "nogi",
+    }
 
     # Unified allocation: maintenance floor + priority-weighted target, hard ceiling.
     goal_factor = _goal_volume_factor(getattr(user, "goal", None))
     goal_category = _goal_category(getattr(user, "goal", None))
     allocated_volumes = _compute_allocated_volumes(volume_targets, priority_scores, goal_factor)
+    # ─── H-GEN-VOLUME: alokacja objętości per partia ───
+    _event(
+        "volume_allocation",
+        inputs={
+            "goal": getattr(user, "goal", None),
+            "goal_category": goal_category,
+            "goal_factor": goal_factor,
+            "priority_scores": dict(priority_scores),
+        },
+        outputs={
+            "allocated_by_muscle": {
+                k: int(v.get("allocated", 0)) if isinstance(v, dict) else int(v)
+                for k, v in allocated_volumes.items()
+            },
+            "ceiling_by_muscle": {
+                k: int(d.get("ceiling", 0)) if isinstance(d, dict) else int(d)
+                for k, d in allocated_volumes.items()
+            },
+        },
+    )
     ceiling_by_muscle = {m: d["ceiling"] for m, d in allocated_volumes.items()}
     allocated_by_muscle = {m: d["allocated"] for m, d in allocated_volumes.items()}
+
+    # Sufity na poziomie grup nadrzędnych. Suma sufitów podgrup dałaby
+    # absurdalnie wysokie limity (np. barki = side_delts+front_delts+rear_delts
+    # = 15+15+12 = 42), co nie ograniczałoby nic. Zamiast tego stosujemy
+    # rozsądne absolutne limity tygodniowe per grupa nadrzędna. Dla grup
+    # z jedną podgrupą limit jest taki sam jak sufit tej podgrupy.
+    _GROUP_CEILING_CAPS: dict[str, int] = {
+        "klatka": 17,
+        "plecy": 20,
+        "barki": 26,
+        "brzuch": 10,
+        "nogi": 32,
+        "biceps": 12,
+        "triceps": 12,
+    }
+    for sg, ceiling in ceiling_by_muscle.items():
+        grp = _VOLUME_KEY_TO_GROUP.get(sg, "")
+        if grp:
+            if grp in _GROUP_CEILING_CAPS:
+                # Grupy z wieloma podgrupami: sztywny cap zamiast sumy.
+                _ceiling_by_group[grp] = _GROUP_CEILING_CAPS[grp]
+            else:
+                # Grupa z jedną podgrupą: sufit taki jak podgrupy.
+                _ceiling_by_group[grp] = max(_ceiling_by_group.get(grp, 0), ceiling)
 
     # --- Tygodniowy plan objętości (warstwa decyzyjna przed wypełnianiem slotów) ---
     # Wyznaczamy budżet serii bezpośrednich per podgrupa i per sesję oraz
@@ -2759,6 +3177,21 @@ def build_split_plan(
             + ", ".join(sorted(blocked_contraindications))
             + "."
         )
+        # ─── Diagnostyka: mapuj contre-indykacje na konkretne ćwiczenia ───
+        _blocked_by_tag: dict[str, list[str]] = {}
+        for tag in blocked_contraindications:
+            _blocked_by_tag[tag] = []
+        for _ex in list_exercises():
+            _ex_tags = set(getattr(_ex, "contraindications", []) or [])
+            for tag in blocked_contraindications:
+                if tag in _ex_tags:
+                    _blocked_by_tag[tag].append(_ex.name_pl or _ex.name)
+        for tag, exercises_blocked in _blocked_by_tag.items():
+            record_contraindication_block(
+                tag=tag,
+                exercises_blocked=exercises_blocked,
+                source="health_limitations",
+            )
     if specialization_label:
         diagnostics.append(
             f"Uwzględniono specjalizację sportową: {specialization_label}."
@@ -2829,7 +3262,7 @@ def build_split_plan(
         used_primary_muscles_in_session: dict[str, int] = {}
         used_families_in_session: set[str] = set()
         used_names_session: set[str] = set()
-        session_minutes_so_far: float = 0.0
+        session_minutes_so_far: float = _WARMUP_MIN_PER_SESSION if session_duration_minutes is not None else 0.0
         if is_bodyweight_plan:
             exclude_names = set(used_names_global)
         else:
@@ -2864,14 +3297,21 @@ def build_split_plan(
         for slot_idx, slot in enumerate(slots):
             if len(selected_exercises) >= session_limit:
                 break
+            # Egzekwuj limit czasu sesji: jeśli oszacowany czas już osiągnął
+            # zadeklarowany limit, nie dodawaj kolejnych ćwiczeń. Warm-up
+            # jest już uwzględniony w session_minutes_so_far.
+            if session_duration_minutes is not None and session_minutes_so_far >= session_duration_minutes:
+                break
             # Kopia slota, aby priorytetowe dostosowanie serii nie mutowało szablonu.
             slot = dict(slot)
             # R21: wspięcia na palce maks 1 sesja/tyg w full_body (chyba że cel łydki)
             if slot.get("calf_slot") and "full_body" in template_name:
                 calves_target_low = volume_targets.get("calves", (0, 0))[0]
                 calves_actual = volume_sets.get("calves", 0)
-                nogi_high_prio = priority_scores.get("nogi", 0) >= 7
-                if calf_sessions_in_full_body >= 1 and (calves_actual >= calves_target_low or not nogi_high_prio):
+                # Priorytet samej podgrupy łydek, nie ogólnej kategorii nóg.
+                calves_polish = _VOLUME_KEY_TO_POLISH.get("calves", "łydki")
+                calves_high_prio = priority_scores.get(calves_polish, 0) >= 7
+                if calf_sessions_in_full_body >= 1 and (calves_actual >= calves_target_low or not calves_high_prio):
                     continue
 
             # Obciążenie sportowe: w dniach z wysokim obciążeniem nóg (np.
@@ -2968,6 +3408,8 @@ def build_split_plan(
                 is_minor=is_minor,
                 blocked_contraindications=blocked_contraindications,
                 continuity_keys=continuity_keys,
+                _diag_day_name=day_name,
+                _diag_slot_idx=slot_idx,
             )
             if ex is None:
                 # Fallback dla masy własnej: to samo mięsień, inny wzorzec.
@@ -2998,12 +3440,53 @@ def build_split_plan(
                     )
                 if ex is None:
                     continue
+            # ─── H-GEN-SLOT: wynik doboru ćwiczenia na slocie ───
+            _event(
+                "slot_selection",
+                decision="filled" if ex is not None else "skipped",
+                inputs={
+                    "day": day_name,
+                    "slot_idx": slot_idx,
+                    "pattern": slot.get("pattern"),
+                    "group": slot.get("group"),
+                    "kind": slot.get("kind"),
+                    "prefer_ids": slot.get("prefer_ids"),
+                    "is_repeat_template": is_repeat_template,
+                    "slot_sets": slot.get("sets"),
+                },
+                outputs={
+                    "exercise_id": ex.get("exercise_id") if ex else None,
+                    "exercise_name": ex.get("name") if ex else None,
+                    "chosen": ex is not None,
+                },
+            )
             ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
             if ex_obj and ex_obj.id in {"lateral_raise", "rear_delt_fly", "face_pull", "front_raise"}:
                 session_isolation_ids.add(ex_obj.id)
             is_compound = ex_obj is not None and ex_obj.type != "isolation"
             is_first_compound = (not first_compound_done) and is_compound
             sets_val = slot.get("sets") or _parse_sets(ex.get("sets"), is_first_compound)
+
+            # ── Sufit objętości na poziomie grupy nadrzędnej ──
+            # Jeśli ćwiczenie popchnie sumę objętości całej grupy (np. "barki"
+            # = side_delts + front_delts + rear_delts) powyżej sufitu grupowego,
+            # ogranicz serie lub pomiń ćwiczenie. Zapobiega to przeciążeniu grupy
+            # przez sumę podgrup, gdy każda podgrupa osobno mieści się w suficie.
+            if ex_obj:
+                _group_key = _summary_group(ex_obj.primary_muscles) if ex_obj.primary_muscles else ""
+                if _group_key and _group_key in _ceiling_by_group:
+                    _group_ceiling = _ceiling_by_group[_group_key]
+                    _group_current = group_volume_sets.get(_group_key, 0)
+                    _group_after = _group_current + sets_val
+                    if _group_after > _group_ceiling:
+                        # Spróbuj obniżyć serie do miejsca w suficie grupowym.
+                        _room = _group_ceiling - _group_current
+                        if _room <= 0:
+                            # Grupa wyczerpana — pomiń slot.
+                            continue
+                        sets_val = min(sets_val, _room)
+                        if sets_val <= 0:
+                            continue
             if is_beginner:
                 pm = ex_obj.primary_muscles[0] if ex_obj and ex_obj.primary_muscles else ""
                 sg = _volume_subgroup(ex_obj.primary_muscles) if ex_obj and ex_obj.primary_muscles else None
@@ -3135,6 +3618,33 @@ def build_split_plan(
                 ):
                     continue
 
+            # ─── H-GEN-SETS: liczba serii po wszystkich modyfikacjach ───
+            _event(
+                "set_allocation",
+                decision="allocated",
+                inputs={
+                    "day": day_name,
+                    "slot_idx": slot_idx,
+                    "exercise_id": ex.get("exercise_id") if ex else None,
+                    "exercise_name": ex.get("name") if ex else None,
+                    "original_slot_sets": slot.get("sets"),
+                    "is_beginner": is_beginner,
+                    "fatigued_region": fatigued_region,
+                    "goal_category": goal_category,
+                    "is_explosive": bool(
+                        ex_obj and _is_explosive_exercise(ex_obj)
+                    ),
+                    "is_compound": is_compound,
+                    "is_first_compound": is_first_compound,
+                },
+                outputs={
+                    "final_sets": sets_val,
+                    "subgroup": _volume_subgroup(ex_obj.primary_muscles)
+                    if ex_obj and ex_obj.primary_muscles
+                    else None,
+                },
+            )
+
             ex_with_sets = dict(ex)
             ex_with_sets["sets"] = sets_val
             ex_with_sets["reps"] = _goal_reps_string(goal_category, ex_obj) if ex_obj else ex.get("reps", "")
@@ -3174,6 +3684,9 @@ def build_split_plan(
             group = _summary_group(ex_obj.primary_muscles) if ex_obj else ""
             if group in weekly_sets:
                 weekly_sets[group] += sets_val
+            # ── Objętość grupy nadrzędnej ──
+            if group and group in group_volume_sets:
+                group_volume_sets[group] = group_volume_sets.get(group, 0) + sets_val
 
         # Upewnij się że dzień ma co najmniej 3 ćwiczenia (fallback tej samej grupy).
         while len(selected_exercises) < 3 and len(selected_exercises) < session_limit:
@@ -3259,6 +3772,8 @@ def build_split_plan(
                 group_sg = _summary_group(ex_obj.primary_muscles) if ex_obj else ""
                 if group_sg in weekly_sets:
                     weekly_sets[group_sg] += sets_val
+                if group_sg and group_sg in group_volume_sets:
+                    group_volume_sets[group_sg] = group_volume_sets.get(group_sg, 0) + sets_val
                 added_any = True
             if not added_any:
                 break
@@ -3275,12 +3790,26 @@ def build_split_plan(
             diagnostics.append(
                 f"Dzień {day_name} pominięty: brak dozwolonych ćwiczeń dla zadeklarowanego sprzętu i poziomu."
             )
+            # ─── Diagnostyka: pominięty dzień ───
+            record_day_skip(
+                day=day_name,
+                reason="brak_dozwolonych_cwiczen",
+                exercises_planned=0,
+                exercises_minimum=3,
+            )
             continue
 
         if len(selected_exercises) < 3:
             diagnostics.append(
                 f"Dzień {day_name} ma tylko {len(selected_exercises)} ćwiczenia(-ć); "
                 f"zmniejszono liczbę dni treningowych."
+            )
+            # ─── Diagnostyka: pominięty dzień ───
+            record_day_skip(
+                day=day_name,
+                reason="za_malo_cwiczen",
+                exercises_planned=len(selected_exercises),
+                exercises_minimum=3,
             )
             continue
 
@@ -3467,6 +3996,7 @@ def build_split_plan(
     _ensure_high_priority_coverage(
         days, pool, equipment, avoid_exercises, strength_level,
         priority_scores, volume_targets, ceiling_by_muscle,
+        allocated_by_muscle,
         used_names_global,
         session_duration_minutes, exercise_limit,
         volume_sets, secondary_volume, weekly_sets,
@@ -3769,6 +4299,25 @@ def build_split_plan(
         "direct_sets": {k: int(v) for k, v in volume_sets.items()},
         "secondary_volume": {k: round(v, 2) for k, v in secondary_volume.items()},
     }
+
+    # ─── H-GEN-END: wynik końcowy generowania ───
+    _gen_end_ms = None
+    try:
+        _gen_end_ms = int((time.perf_counter() - _gen_start.start) * 1000) if _gen_start.start else None
+    except Exception:
+        pass
+    _event(
+        "generation_complete",
+        outputs={
+            "days_count": len(days),
+            "weekly_summary": weekly_summary,
+            "volume_budget": volume_budget,
+            "schedule_diagnostics": schedule_diagnostics,
+            "diagnostics_count": len(diagnostics),
+            "reduced_days": [],
+            "group_day_count": weekly_sessions,
+        },
+    )
 
     return {
         "generated_at": None,

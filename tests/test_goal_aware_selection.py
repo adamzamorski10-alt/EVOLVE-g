@@ -229,17 +229,17 @@ def test_goal_suitability_values():
     bench = EXERCISES["barbell_bench_press"]  # compound
     lateral = EXERCISES["lateral_raise"]  # isolation
 
-    assert _goal_suitability(bench, "strength") == 1
-    assert _goal_suitability(lateral, "strength") == 0
-    assert _goal_suitability(bench, "hypertrophy") == 0
-    assert _goal_suitability(bench, "other") == 0
+    assert _goal_suitability(bench, "strength") == 6
+    assert _goal_suitability(lateral, "strength") == 1
+    assert _goal_suitability(bench, "hypertrophy") == 2
+    assert _goal_suitability(bench, "other") == 2
 
-    # Eksplozywność: plyometric/eksplozywne = 2, pozostałe compound = 1, isolation = 0
+    # Eksplozywność: plyometric/eksplozywne = 9, pozostałe compound = 2, isolation = 0
     # Znajdź ćwiczenie plyometryczne lub eksplozywne
     explosive_found = False
     for ex in EXERCISES.values():
         if "plyometric" in (ex.tags or []) or ex.id in {"box_jumps", "kettlebell_swing", "clean_and_press"}:
-            assert _goal_suitability(ex, "explosiveness") == 2
+            assert _goal_suitability(ex, "explosiveness") == 9
             explosive_found = True
     assert explosive_found, "Powinno istnieć ćwiczenie plyometryczne/eksplozywne w bazie"
 
@@ -538,10 +538,12 @@ def test_ensure_high_priority_adds_isolation_when_zero_volume():
     priority_scores = {"brzuch": 8}  # score >= 7
     volume_targets = {"abs": (4, 8)}
     ceiling_by_muscle = {"abs": 10}
+    allocated_by_muscle = {"abs": 4}  # przydział musi być > 0, by można było uzupełnić
 
     _ensure_high_priority_coverage(
         days, pool, equipment, avoid_exercises, training_level,
         priority_scores, volume_targets, ceiling_by_muscle,
+        allocated_by_muscle,
         used_names_global,
         session_duration_minutes, exercise_limit,
         volume_sets, secondary_volume, weekly_sets,

@@ -1,0 +1,1969 @@
+[
+  {
+    "profile": "Alex",
+    "quality_score": {
+      "total": 89,
+      "max": 100,
+      "categories": {
+        "schedule_and_split": 10,
+        "no_one_set_junk": 4,
+        "push_pull_balance": 5,
+        "time_budget_fit": 10,
+        "equipment_compliance": 10,
+        "contraindication_safety": 10,
+        "timed_exercise_format": 10,
+        "coaching_completeness": 10,
+        "priority_coverage": 10,
+        "budget_provenance": 10
+      }
+    },
+    "split_key": "full_body_3",
+    "scheduled_days": 3,
+    "target_days": 3,
+    "total_exercises": 15,
+    "total_sets": 43,
+    "total_minutes": 122,
+    "sets_per_group": {
+      "klatka": 11,
+      "plecy": 15,
+      "barki": 8,
+      "biceps": 3,
+      "triceps": 4,
+      "nogi": 17,
+      "brzuch": 1
+    },
+    "sessions_per_group": {
+      "klatka": 3,
+      "plecy": 3,
+      "barki": 3,
+      "biceps": 2,
+      "triceps": 2,
+      "nogi": 3,
+      "brzuch": 1
+    },
+    "push_sets": 17,
+    "pull_sets": 10,
+    "diagnostics": [
+      "Plan dla użytkownika niepełnoletniego: wysiłek submaksymalny, brak testów 1RM ani treningu do upadku, przyrosty obciążeń tylko stopniowe, technika nad objętością.",
+      "Objętość poniżej celu: Grupa barki boczne: 1 serii (główne 0 + pomocnicze 1), przydzielono 7 (brakuje 6). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa brzuch: 1 serii (główne 1 + pomocnicze 0), przydzielono 5 (brakuje 4). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Grupa dwugłowe: 5 serii (główne 3 + pomocnicze 2), przydzielono 7 (brakuje 2).",
+      "Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 15 serii (główne 12 + pomocnicze 3), twardy sufit 13 (przekroczenie o 2). Grupa glutes: 6 serii (główne 3 + pomocnicze 3), powyżej przydziału 6, w suficie 10."
+    ],
+    "days": [
+      {
+        "day": "Poniedziałek",
+        "focus": "full_body_a",
+        "minutes": 45,
+        "exercises": [
+          {
+            "name": "Przysiad goblet z hantlem",
+            "exercise_id": "goblet_squat",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wyciskanie hantli na skosie dodatnim",
+            "exercise_id": "incline_dumbbell_press",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie hantlami na ławce skosnej",
+            "exercise_id": "chest_supported_row",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Prostowanie ramion z gumą oporową",
+            "exercise_id": "band_pushdown",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "bands"
+            ],
+            "primary_muscles": [
+              "triceps"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Środa",
+        "focus": "full_body_b",
+        "minutes": 37,
+        "exercises": [
+          {
+            "name": "Hip thrust z hantlem",
+            "exercise_id": "dumbbell_hip_thrust",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "glutes"
+            ]
+          },
+          {
+            "name": "Wyciskanie hantli nad głowę siedząc",
+            "exercise_id": "seated_dumbbell_press",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "vertical_push",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "front_delts"
+            ]
+          },
+          {
+            "name": "Ściąganie gumy nad głową",
+            "exercise_id": "band_lat_pulldown",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "vertical_pull",
+            "level": "beginner",
+            "equipment": [
+              "bands"
+            ],
+            "primary_muscles": [
+              "lats"
+            ]
+          },
+          {
+            "name": "Rozpiętki hantlami na podłodze",
+            "exercise_id": "floor_fly",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Uginania młotkowe",
+            "exercise_id": "hammer_curl",
+            "sets": 1,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "biceps"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Piątek",
+        "focus": "full_body_a",
+        "minutes": 40,
+        "exercises": [
+          {
+            "name": "Przysiad z masą własną",
+            "exercise_id": "bodyweight_squat",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Dobry poranek bez obciążenia",
+            "exercise_id": "bodyweight_good_morning",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "lower_back"
+            ]
+          },
+          {
+            "name": "Wyciskanie hantli na ławce płaskiej",
+            "exercise_id": "dumbbell_bench_press",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie hantlem jednostronnie",
+            "exercise_id": "one_arm_dumbbell_row",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Plank przedni",
+            "exercise_id": "plank",
+            "sets": 1,
+            "reps": "45-60 s",
+            "type": "isolation",
+            "pattern": "core",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "abs"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "profile": "Jordan",
+    "quality_score": {
+      "total": 100,
+      "max": 100,
+      "categories": {
+        "schedule_and_split": 10,
+        "no_one_set_junk": 10,
+        "push_pull_balance": 10,
+        "time_budget_fit": 10,
+        "equipment_compliance": 10,
+        "contraindication_safety": 10,
+        "timed_exercise_format": 10,
+        "coaching_completeness": 10,
+        "priority_coverage": 10,
+        "budget_provenance": 10
+      }
+    },
+    "split_key": "upper_lower_4",
+    "scheduled_days": 4,
+    "target_days": 4,
+    "total_exercises": 27,
+    "total_sets": 91,
+    "total_minutes": 251,
+    "sets_per_group": {
+      "klatka": 12,
+      "plecy": 18,
+      "barki": 23,
+      "biceps": 6,
+      "triceps": 9,
+      "nogi": 39,
+      "brzuch": 7
+    },
+    "sessions_per_group": {
+      "klatka": 2,
+      "plecy": 4,
+      "barki": 2,
+      "biceps": 2,
+      "triceps": 2,
+      "nogi": 2,
+      "brzuch": 2
+    },
+    "push_sets": 21,
+    "pull_sets": 22,
+    "diagnostics": [
+      "Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Grupa biceps: 6 serii (główne 6 + pomocnicze 0), przydzielono 8 (brakuje 2). Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), przydzielono 13 (brakuje 1). Grupa łydki: 7 serii (główne 7 + pomocnicze 0), przydzielono 9 (brakuje 2).",
+      "Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 16, w suficie 20. Grupa barki boczne: 11 serii (główne 10 + pomocnicze 1), powyżej przydziału 11, w suficie 15. Grupa triceps: 9 serii (główne 6 + pomocnicze 3), powyżej przydziału 8, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 6, w suficie 10. Grupa glutes: 9 serii (główne 3 + pomocnicze 6), powyżej przydziału 8, w suficie 15."
+    ],
+    "days": [
+      {
+        "day": "Poniedziałek",
+        "focus": "upper_a",
+        "minutes": 73,
+        "exercises": [
+          {
+            "name": "Wyciskanie sztangi leżąc",
+            "exercise_id": "barbell_bench_press",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie na maszynie siedząc (cable row)",
+            "exercise_id": "seated_cable_row",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "cable",
+              "machine"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Wyciskanie hantli nad głowę siedząc",
+            "exercise_id": "seated_dumbbell_press",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "vertical_push",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "front_delts"
+            ]
+          },
+          {
+            "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+            "exercise_id": "lat_pulldown",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "vertical_pull",
+            "level": "beginner",
+            "equipment": [
+              "cable",
+              "machine"
+            ],
+            "primary_muscles": [
+              "lats"
+            ]
+          },
+          {
+            "name": "Unoszenie hantli bokiem",
+            "exercise_id": "lateral_raise",
+            "sets": 5,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "side_delts"
+            ]
+          },
+          {
+            "name": "Face pull na wyciągu (z liną)",
+            "exercise_id": "face_pull",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "rear_delts"
+            ]
+          },
+          {
+            "name": "Uginania na wyciągu",
+            "exercise_id": "cable_curl",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "biceps"
+            ]
+          },
+          {
+            "name": "Prostowanie ramion na wyciągu",
+            "exercise_id": "triceps_pushdown",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "triceps"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Wtorek",
+        "focus": "lower_a",
+        "minutes": 56,
+        "exercises": [
+          {
+            "name": "Przysiad ze sztangą",
+            "exercise_id": "back_squat",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wykroki bułgarskie (na ławce)",
+            "exercise_id": "bulgarian_split_squat",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "lunge",
+            "level": "intermediate",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Uginanie nóg leżąc",
+            "exercise_id": "leg_curl",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "machine"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wspięcia na palce stojąc",
+            "exercise_id": "standing_calf_raise",
+            "sets": 4,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "calves"
+            ]
+          },
+          {
+            "name": "Crunch na maszynie z linką",
+            "exercise_id": "cable_crunch",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "core",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "abs"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Czwartek",
+        "focus": "upper_b",
+        "minutes": 71,
+        "exercises": [
+          {
+            "name": "Wyciskanie sztangi na ławce skosnej",
+            "exercise_id": "incline_barbell_press",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "intermediate",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie sztangą w opadzie tułowia",
+            "exercise_id": "barbell_row",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Rozpiętki na bramie (kabel dolny)",
+            "exercise_id": "cable_crossover",
+            "sets": 4,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Unoszenie hantli bokiem",
+            "exercise_id": "lateral_raise",
+            "sets": 5,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "side_delts"
+            ]
+          },
+          {
+            "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+            "exercise_id": "rear_delt_fly",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "machine"
+            ],
+            "primary_muscles": [
+              "rear_delts"
+            ]
+          },
+          {
+            "name": "Uginania młotkowe",
+            "exercise_id": "hammer_curl",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "biceps"
+            ]
+          },
+          {
+            "name": "French press ze sztangą stojąc",
+            "exercise_id": "french_press",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "triceps"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Piątek",
+        "focus": "lower_b",
+        "minutes": 51,
+        "exercises": [
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Leg press",
+            "exercise_id": "leg_press",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "beginner",
+            "equipment": [
+              "machine"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Wejścia na ławkę z hantlami",
+            "exercise_id": "step_up",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "lunge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "glutes"
+            ]
+          },
+          {
+            "name": "Uginanie nóg leżąc",
+            "exercise_id": "leg_curl",
+            "sets": 2,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "machine"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wspięcia na palce stojąc",
+            "exercise_id": "standing_calf_raise",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "calves"
+            ]
+          },
+          {
+            "name": "Pallof press na wyciągu",
+            "exercise_id": "pallof_press",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "core",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "abs"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "profile": "Marcus",
+    "quality_score": {
+      "total": 97,
+      "max": 100,
+      "categories": {
+        "schedule_and_split": 10,
+        "no_one_set_junk": 7,
+        "push_pull_balance": 10,
+        "time_budget_fit": 10,
+        "equipment_compliance": 10,
+        "contraindication_safety": 10,
+        "timed_exercise_format": 10,
+        "coaching_completeness": 10,
+        "priority_coverage": 10,
+        "budget_provenance": 10
+      }
+    },
+    "split_key": "full_body_3",
+    "scheduled_days": 3,
+    "target_days": 3,
+    "total_exercises": 13,
+    "total_sets": 39,
+    "total_minutes": 151,
+    "sets_per_group": {
+      "klatka": 11,
+      "plecy": 18,
+      "barki": 8,
+      "biceps": 0,
+      "triceps": 4,
+      "nogi": 20,
+      "brzuch": 0
+    },
+    "sessions_per_group": {
+      "klatka": 3,
+      "plecy": 3,
+      "barki": 3,
+      "biceps": 0,
+      "triceps": 3,
+      "nogi": 3,
+      "brzuch": 0
+    },
+    "push_sets": 14,
+    "pull_sets": 11,
+    "diagnostics": [
+      "Dzień Środa: zmęczenie krzyżowe po sportowym treningu nóg (koszykówka) z poprzedniego dnia — zmniejszono objętość dolnej części ciała.",
+      "Objętość poniżej celu: Grupa barki boczne: 1 serii (główne 0 + pomocnicze 1), przydzielono 8 (brakuje 7). Grupa front_delts: 7 serii (główne 3 + pomocnicze 4), przydzielono 7 (brakuje 0). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa biceps: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa triceps: 4 serii (główne 0 + pomocnicze 4), przydzielono 6 (brakuje 2). Grupa brzuch: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa czworogłowe: 7 serii (główne 6 + pomocnicze 1), przydzielono 10 (brakuje 3). Grupa dwugłowe: 6 serii (główne 5 + pomocnicze 1), przydzielono 9 (brakuje 3). Grupa glutes: 7 serii (główne 3 + pomocnicze 4), przydzielono 8 (brakuje 1). Grupa łydki: 0 serii (główne 0 + pomocnicze 0), przydzielono 7 (brakuje 7).",
+      "Uwaga objętości: Grupa plecy: 18 serii (główne 11 + pomocnicze 7), powyżej przydziału 13, w suficie 20."
+    ],
+    "days": [
+      {
+        "day": "Poniedziałek",
+        "focus": "full_body_a",
+        "minutes": 56,
+        "exercises": [
+          {
+            "name": "Przysiad ze sztangą",
+            "exercise_id": "back_squat",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Rzut hantlem nad głowę (dumbbell snatch)",
+            "exercise_id": "dumbbell_snatch",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "intermediate",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "glutes"
+            ]
+          },
+          {
+            "name": "Wyciskanie sztangi leżąc",
+            "exercise_id": "barbell_bench_press",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie na maszynie siedząc (cable row)",
+            "exercise_id": "seated_cable_row",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "cable",
+              "machine"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Środa",
+        "focus": "full_body_b",
+        "minutes": 40,
+        "exercises": [
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 2,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Push press ze sztangą",
+            "exercise_id": "push_press",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "vertical_push",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "front_delts"
+            ]
+          },
+          {
+            "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+            "exercise_id": "lat_pulldown",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "vertical_pull",
+            "level": "beginner",
+            "equipment": [
+              "cable",
+              "machine"
+            ],
+            "primary_muscles": [
+              "lats"
+            ]
+          },
+          {
+            "name": "Rozpiętki na bramie (kabel dolny)",
+            "exercise_id": "cable_crossover",
+            "sets": 2,
+            "reps": "8-12",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Rozpiętki hantlami na podłodze",
+            "exercise_id": "floor_fly",
+            "sets": 1,
+            "reps": "8-12",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Piątek",
+        "focus": "full_body_a",
+        "minutes": 55,
+        "exercises": [
+          {
+            "name": "Przysiad goblet z hantlem",
+            "exercise_id": "goblet_squat",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Rumuński martwy ciąg ze sztangą",
+            "exercise_id": "romanian_deadlift",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wyciskanie sztangi na ławce skosnej",
+            "exercise_id": "incline_barbell_press",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "intermediate",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie sztangą w opadzie tułowia",
+            "exercise_id": "barbell_row",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "profile": "Daniel",
+    "quality_score": {
+      "total": 94,
+      "max": 100,
+      "categories": {
+        "schedule_and_split": 10,
+        "no_one_set_junk": 10,
+        "push_pull_balance": 10,
+        "time_budget_fit": 10,
+        "equipment_compliance": 10,
+        "contraindication_safety": 10,
+        "timed_exercise_format": 10,
+        "coaching_completeness": 10,
+        "priority_coverage": 4,
+        "budget_provenance": 10
+      }
+    },
+    "split_key": "full_body_2",
+    "scheduled_days": 2,
+    "target_days": 2,
+    "total_exercises": 9,
+    "total_sets": 28,
+    "total_minutes": 70,
+    "sets_per_group": {
+      "klatka": 7,
+      "plecy": 13,
+      "barki": 1,
+      "biceps": 4,
+      "triceps": 5,
+      "nogi": 8,
+      "brzuch": 0
+    },
+    "sessions_per_group": {
+      "klatka": 2,
+      "plecy": 2,
+      "barki": 1,
+      "biceps": 1,
+      "triceps": 2,
+      "nogi": 2,
+      "brzuch": 0
+    },
+    "push_sets": 10,
+    "pull_sets": 10,
+    "diagnostics": [
+      "Objętość poniżej celu: Grupa klatka: 7 serii (główne 7 + pomocnicze 0), przydzielono 8 (brakuje 1). Grupa barki boczne: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa front_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 4 (brakuje 4). Grupa brzuch: 0 serii (główne 0 + pomocnicze 0), przydzielono 5 (brakuje 5). Grupa czworogłowe: 3 serii (główne 3 + pomocnicze 0), przydzielono 8 (brakuje 5). Grupa dwugłowe: 3 serii (główne 2 + pomocnicze 1), przydzielono 7 (brakuje 4). Grupa glutes: 2 serii (główne 0 + pomocnicze 2), przydzielono 6 (brakuje 4).",
+      "Uwaga objętości: Grupa plecy: 13 serii (główne 10 + pomocnicze 3), twardy sufit 13 (przekroczenie o 0)."
+    ],
+    "days": [
+      {
+        "day": "Poniedziałek",
+        "focus": "full_body_a",
+        "minutes": 39,
+        "exercises": [
+          {
+            "name": "Przysiad goblet z hantlem",
+            "exercise_id": "goblet_squat",
+            "sets": 3,
+            "reps": "8-15",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 2,
+            "reps": "8-15",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wyciskanie hantli na podłodze",
+            "exercise_id": "floor_press",
+            "sets": 4,
+            "reps": "8-15",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie hantlami w opadzie tułowia",
+            "exercise_id": "bent_over_row_db",
+            "sets": 4,
+            "reps": "8-15",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Prostowanie ramion z gumą oporową",
+            "exercise_id": "band_pushdown",
+            "sets": 3,
+            "reps": "12-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "bands"
+            ],
+            "primary_muscles": [
+              "triceps"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Czwartek",
+        "focus": "full_body_b",
+        "minutes": 31,
+        "exercises": [
+          {
+            "name": "Dobry poranek bez obciążenia",
+            "exercise_id": "bodyweight_good_morning",
+            "sets": 3,
+            "reps": "8-15",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "lower_back"
+            ]
+          },
+          {
+            "name": "Pompki klasyczne",
+            "exercise_id": "pushups_classic",
+            "sets": 3,
+            "reps": "8-15",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Ściąganie gumy nad głową",
+            "exercise_id": "band_lat_pulldown",
+            "sets": 3,
+            "reps": "8-15",
+            "type": "compound",
+            "pattern": "vertical_pull",
+            "level": "beginner",
+            "equipment": [
+              "bands"
+            ],
+            "primary_muscles": [
+              "lats"
+            ]
+          },
+          {
+            "name": "Uginania młotkowe",
+            "exercise_id": "hammer_curl",
+            "sets": 3,
+            "reps": "12-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "biceps"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "profile": "Elena",
+    "quality_score": {
+      "total": 100,
+      "max": 100,
+      "categories": {
+        "schedule_and_split": 10,
+        "no_one_set_junk": 10,
+        "push_pull_balance": 10,
+        "time_budget_fit": 10,
+        "equipment_compliance": 10,
+        "contraindication_safety": 10,
+        "timed_exercise_format": 10,
+        "coaching_completeness": 10,
+        "priority_coverage": 10,
+        "budget_provenance": 10
+      }
+    },
+    "split_key": "upper_lower_4",
+    "scheduled_days": 4,
+    "target_days": 4,
+    "total_exercises": 20,
+    "total_sets": 62,
+    "total_minutes": 175,
+    "sets_per_group": {
+      "klatka": 11,
+      "plecy": 17,
+      "barki": 20,
+      "biceps": 4,
+      "triceps": 3,
+      "nogi": 17,
+      "brzuch": 7
+    },
+    "sessions_per_group": {
+      "klatka": 2,
+      "plecy": 4,
+      "barki": 2,
+      "biceps": 2,
+      "triceps": 2,
+      "nogi": 2,
+      "brzuch": 2
+    },
+    "push_sets": 14,
+    "pull_sets": 18,
+    "diagnostics": [
+      "Uwzględniono ograniczenia zdrowotne/przeciwwskazania: knee.",
+      "Objętość poniżej celu: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), przydzielono 12 (brakuje 1). Grupa barki boczne: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 4 serii (główne 4 + pomocnicze 0), przydzielono 8 (brakuje 4). Grupa biceps: 4 serii (główne 4 + pomocnicze 0), przydzielono 6 (brakuje 2). Grupa triceps: 3 serii (główne 0 + pomocnicze 3), przydzielono 6 (brakuje 3). Grupa czworogłowe: 0 serii (główne 0 + pomocnicze 0), przydzielono 14 (brakuje 14). Grupa dwugłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 12 (brakuje 6). Grupa glutes: 2 serii (główne 0 + pomocnicze 2), przydzielono 12 (brakuje 10). Grupa łydki: 9 serii (główne 9 + pomocnicze 0), przydzielono 10 (brakuje 1).",
+      "Uwaga objętości: Grupa plecy: 17 serii (główne 10 + pomocnicze 7), powyżej przydziału 15, w suficie 20. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 6, w suficie 10."
+    ],
+    "days": [
+      {
+        "day": "Poniedziałek",
+        "focus": "upper_a",
+        "minutes": 55,
+        "exercises": [
+          {
+            "name": "Wyciskanie sztangi leżąc",
+            "exercise_id": "barbell_bench_press",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie na maszynie siedząc (cable row)",
+            "exercise_id": "seated_cable_row",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "cable",
+              "machine"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Wyciskanie hantli nad głowę siedząc",
+            "exercise_id": "seated_dumbbell_press",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "vertical_push",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "front_delts"
+            ]
+          },
+          {
+            "name": "Ściąganie drążka wyciągu do klatki (szeroki chwyt)",
+            "exercise_id": "lat_pulldown",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "vertical_pull",
+            "level": "beginner",
+            "equipment": [
+              "cable",
+              "machine"
+            ],
+            "primary_muscles": [
+              "lats"
+            ]
+          },
+          {
+            "name": "Unoszenie hantli bokiem",
+            "exercise_id": "lateral_raise",
+            "sets": 5,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "side_delts"
+            ]
+          },
+          {
+            "name": "Face pull na wyciągu (z liną)",
+            "exercise_id": "face_pull",
+            "sets": 2,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "rear_delts"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Wtorek",
+        "focus": "lower_a",
+        "minutes": 35,
+        "exercises": [
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Uginania młotkowe",
+            "exercise_id": "hammer_curl",
+            "sets": 2,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "biceps"
+            ]
+          },
+          {
+            "name": "Wspięcia na palce stojąc",
+            "exercise_id": "standing_calf_raise",
+            "sets": 4,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "calves"
+            ]
+          },
+          {
+            "name": "Crunch na maszynie z linką",
+            "exercise_id": "cable_crunch",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "core",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "abs"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Czwartek",
+        "focus": "upper_b",
+        "minutes": 53,
+        "exercises": [
+          {
+            "name": "Wyciskanie sztangi na ławce skosnej",
+            "exercise_id": "incline_barbell_press",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "intermediate",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie sztangą w opadzie tułowia",
+            "exercise_id": "barbell_row",
+            "sets": 4,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Rozpiętki na bramie (kabel dolny)",
+            "exercise_id": "cable_crossover",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Unoszenie hantli bokiem",
+            "exercise_id": "lateral_raise",
+            "sets": 4,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "side_delts"
+            ]
+          },
+          {
+            "name": "Odwrotne rozpiętki na maszynie (rear delt fly)",
+            "exercise_id": "rear_delt_fly",
+            "sets": 2,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "machine"
+            ],
+            "primary_muscles": [
+              "rear_delts"
+            ]
+          },
+          {
+            "name": "Uginania hantlami naprzemiennie",
+            "exercise_id": "alternating_dumbbell_curl",
+            "sets": 2,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "biceps"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Piątek",
+        "focus": "lower_b",
+        "minutes": 32,
+        "exercises": [
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wspięcia na palce na suwnicy",
+            "exercise_id": "leg_press_calf_raise",
+            "sets": 2,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "machine"
+            ],
+            "primary_muscles": [
+              "calves"
+            ]
+          },
+          {
+            "name": "Wspięcia na palce stojąc",
+            "exercise_id": "standing_calf_raise",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "calves"
+            ]
+          },
+          {
+            "name": "Pallof press na wyciągu",
+            "exercise_id": "pallof_press",
+            "sets": 3,
+            "reps": "10-20",
+            "type": "isolation",
+            "pattern": "core",
+            "level": "beginner",
+            "equipment": [
+              "cable"
+            ],
+            "primary_muscles": [
+              "abs"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "profile": "Kamil",
+    "quality_score": {
+      "total": 100,
+      "max": 100,
+      "categories": {
+        "schedule_and_split": 10,
+        "no_one_set_junk": 10,
+        "push_pull_balance": 10,
+        "time_budget_fit": 10,
+        "equipment_compliance": 10,
+        "contraindication_safety": 10,
+        "timed_exercise_format": 10,
+        "coaching_completeness": 10,
+        "priority_coverage": 10,
+        "budget_provenance": 10
+      }
+    },
+    "split_key": "full_body_3",
+    "scheduled_days": 3,
+    "target_days": 3,
+    "total_exercises": 16,
+    "total_sets": 51,
+    "total_minutes": 179,
+    "sets_per_group": {
+      "klatka": 11,
+      "plecy": 17,
+      "barki": 12,
+      "biceps": 3,
+      "triceps": 4,
+      "nogi": 25,
+      "brzuch": 3
+    },
+    "sessions_per_group": {
+      "klatka": 3,
+      "plecy": 3,
+      "barki": 3,
+      "biceps": 2,
+      "triceps": 3,
+      "nogi": 3,
+      "brzuch": 1
+    },
+    "push_sets": 14,
+    "pull_sets": 13,
+    "diagnostics": [
+      "Objętość poniżej celu: Grupa barki boczne: 3 serii (główne 2 + pomocnicze 1), przydzielono 9 (brakuje 6). Grupa front_delts: 7 serii (główne 3 + pomocnicze 4), przydzielono 8 (brakuje 1). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 6 (brakuje 5). Grupa biceps: 3 serii (główne 2 + pomocnicze 1), przydzielono 6 (brakuje 3). Grupa triceps: 4 serii (główne 0 + pomocnicze 4), przydzielono 6 (brakuje 2). Grupa brzuch: 3 serii (główne 3 + pomocnicze 0), przydzielono 4 (brakuje 1). Grupa czworogłowe: 7 serii (główne 7 + pomocnicze 0), przydzielono 10 (brakuje 3). Grupa dwugłowe: 7 serii (główne 6 + pomocnicze 1), przydzielono 9 (brakuje 2). Grupa łydki: 2 serii (główne 2 + pomocnicze 0), przydzielono 7 (brakuje 5).",
+      "Uwaga objętości: Grupa plecy: 17 serii (główne 11 + pomocnicze 6), powyżej przydziału 13, w suficie 20. Grupa glutes: 9 serii (główne 4 + pomocnicze 5), powyżej przydziału 8, w suficie 15."
+    ],
+    "days": [
+      {
+        "day": "Poniedziałek",
+        "focus": "full_body_a",
+        "minutes": 60,
+        "exercises": [
+          {
+            "name": "Przysiad ze sztangą",
+            "exercise_id": "back_squat",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Rumuński martwy ciąg z hantlami",
+            "exercise_id": "romanian_deadlift_dumbbell",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wyciskanie sztangi leżąc",
+            "exercise_id": "barbell_bench_press",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "beginner",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie sztangą w opadzie tułowia",
+            "exercise_id": "barbell_row",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Unoszenie hantli bokiem",
+            "exercise_id": "lateral_raise",
+            "sets": 2,
+            "reps": "8-12",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "side_delts"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Środa",
+        "focus": "full_body_b",
+        "minutes": 59,
+        "exercises": [
+          {
+            "name": "Rzut hantlem nad głowę (dumbbell snatch)",
+            "exercise_id": "dumbbell_snatch",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "intermediate",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "glutes"
+            ]
+          },
+          {
+            "name": "Pike push-up",
+            "exercise_id": "pike_pushup",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "vertical_push",
+            "level": "intermediate",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "front_delts"
+            ]
+          },
+          {
+            "name": "Wiosłowanie hantlami w opadzie tułowia",
+            "exercise_id": "bent_over_row_db",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Rozpiętki hantlami na podłodze",
+            "exercise_id": "floor_fly",
+            "sets": 3,
+            "reps": "8-12",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Uginania młotkowe",
+            "exercise_id": "hammer_curl",
+            "sets": 2,
+            "reps": "8-12",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "biceps"
+            ]
+          },
+          {
+            "name": "Wspięcia na palce stojąc",
+            "exercise_id": "standing_calf_raise",
+            "sets": 2,
+            "reps": "8-12",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "calves"
+            ]
+          }
+        ]
+      },
+      {
+        "day": "Piątek",
+        "focus": "full_body_a",
+        "minutes": 60,
+        "exercises": [
+          {
+            "name": "Przysiad goblet z hantlem",
+            "exercise_id": "goblet_squat",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "squat",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "quads"
+            ]
+          },
+          {
+            "name": "Rumuński martwy ciąg ze sztangą",
+            "exercise_id": "romanian_deadlift",
+            "sets": 3,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "hinge",
+            "level": "intermediate",
+            "equipment": [
+              "barbell"
+            ],
+            "primary_muscles": [
+              "hamstrings"
+            ]
+          },
+          {
+            "name": "Wyciskanie sztangi na ławce skosnej",
+            "exercise_id": "incline_barbell_press",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_push",
+            "level": "intermediate",
+            "equipment": [
+              "barbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "chest"
+            ]
+          },
+          {
+            "name": "Wiosłowanie hantlami na ławce skosnej",
+            "exercise_id": "chest_supported_row",
+            "sets": 4,
+            "reps": "3-6",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Plank przedni",
+            "exercise_id": "plank",
+            "sets": 3,
+            "reps": "45-60 s",
+            "type": "isolation",
+            "pattern": "core",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "abs"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

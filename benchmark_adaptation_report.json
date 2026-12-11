@@ -1,0 +1,22 @@
+[
+  {
+    "scenario": "double_progression_cross_day",
+    "passed": true,
+    "detail": "60.0 -> 62.5 kg na Czwartek"
+  },
+  {
+    "scenario": "dumbbell_cap_enforced",
+    "passed": true,
+    "detail": "action=progress_reps, next_weight=20.0 kg"
+  },
+  {
+    "scenario": "post_deload_rotation",
+    "passed": true,
+    "detail": "barbell_bench_press -> decline_dumbbell_press"
+  },
+  {
+    "scenario": "multiday_fatigue_accessory_cut",
+    "passed": true,
+    "detail": "constraint=reduce_volume_25, sets=[4, 1]"
+  }
+]

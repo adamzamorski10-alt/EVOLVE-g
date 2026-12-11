@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
+# ─── EVOLVE Training Intelligence Lab — pasywna instrumentacja adaptacji ───
+from app.diagnostics.capture import _event  # noqa: E402
+
 
 ADAPTATION_ALGORITHM = "deterministic-v2"
 LOAD_STEP_PCT = 0.025
@@ -55,6 +58,27 @@ def adapt_exercise(
                 next_weight = max(0.0, current_weight - MIN_REDUCE_WEIGHT_KG)
         elif current_reps > 1:
             next_reps = current_reps - 1
+
+    # ─── H-ADAPT-POLICY: polityka adaptacji dla pojedynczego ćwiczenia ───
+    _event(
+        "exercise_adaptation",
+        decision=decision,
+        inputs={
+            "exercise_key": str(planned.get("exercise_key") or ""),
+            "current_sets": current_sets,
+            "current_reps": current_reps,
+            "current_weight_kg": current_weight,
+            "evaluation_decision": evaluation.get("decision"),
+            "evaluation_reason_codes": evaluation.get("reason_codes", []),
+        },
+        outputs={
+            "action": action,
+            "next_sets": current_sets,
+            "next_reps": next_reps,
+            "next_weight_kg": next_weight,
+            "algorithm": ADAPTATION_ALGORITHM,
+        },
+    )
 
     return {
         "exercise_key": str(planned.get("exercise_key") or ""),

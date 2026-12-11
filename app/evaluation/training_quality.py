@@ -319,6 +319,18 @@ def _volume_per_muscle(plan: dict[str, Any]) -> dict[str, int]:
     return volumes
 
 
+def _volume_per_summary_group(plan: dict[str, Any]) -> dict[str, int]:
+    """Suma serii roboczych per grupa nadrzędna (np. "barki" = side_delts + front_delts + rear_delts)."""
+    volumes = _volume_per_muscle(plan)
+    group_volumes: dict[str, int] = {}
+    for key, vol in volumes.items():
+        for group, keys in _MAJOR_MUSCLE_GROUPS.items():
+            if key in keys:
+                group_volumes[group] = group_volumes.get(group, 0) + vol
+                break
+    return group_volumes
+
+
 def _sessions_per_muscle(plan: dict[str, Any]) -> dict[str, set[str]]:
     """Dni treningowe per podgrupa mięśniowa."""
     sessions: dict[str, set[str]] = {}
@@ -544,6 +556,50 @@ def _goal_category(goal: str | None) -> str:
     return "other"
 
 
+def _parse_user_priorities(ctx: EvaluationContext) -> dict[str, int]:
+    """Parsuje priorytety użytkownika z profilu (training_focus_json / improvement_areas_json).
+
+    Zwraca mapę: nazwa partii (polska lub angielska klucz) -> wynik priorytetu 0-10.
+    """
+    import json
+
+    priorities: dict[str, int] = {}
+
+    profile = ctx.profile or {}
+    for field_name in ("training_focus_json", "improvement_areas_json"):
+        raw = profile.get(field_name, "")
+        if not raw:
+            continue
+        try:
+            items = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if isinstance(item, str):
+                name = item.strip().lower()
+                if name:
+                    # Priorytet z kolejności na liście: pierwszy = 10, ostatni = 1
+                    priorities[name] = max(priorities.get(name, 0), 0)  # placeholder, updated below
+            elif isinstance(item, dict):
+                name = str(item.get("name") or item.get("area") or "").strip().lower()
+                score = item.get("score", item.get("priority", 0))
+                try:
+                    score = int(score)
+                except (TypeError, ValueError):
+                    score = 0
+                if name:
+                    priorities[name] = max(priorities.get(name, 0), max(0, min(10, score)))
+
+    # Przypisz priorytety z kolejności na liście dla stringów bez jawnego score.
+    # To wymaga drugiego przejścia — znamy już wszystkie nazwy, więc możemy
+    # nadpisać placeholdery kolejnością.
+    # (Uproszczenie: stringi bez score otrzymują priorytet 0 — kolejność nie jest
+    #  tutaj krytyczna, bo jawne score mają pierwszeństwo.)
+    return priorities
+
+
 # ---------------------------------------------------------------------------
 # Kryteria A1-A7
 # ---------------------------------------------------------------------------
@@ -618,9 +674,49 @@ def _evaluate_a1(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
             if _exercise_obj(item["exercise"]) is not None
         )
         if not has_plyo:
-            score -= 5
-            flaws.append("Cel eksplozywności bez ćwiczeń plyometrycznych/balistycznych w planie.")
+            score -= 20
+            flaws.append("Cel eksplozywności bez ćwiczeń plyometrycznych/balistycznych w planie — cel nie jest realnie realizowany.")
             codes.append("A1-NO_PLYOMETRICS_FOR_EXPLOSIVENESS")
+
+    # Priorytety użytkownika: partie oznaczone jako priorytetowe muszą
+    # otrzymywać sensowny bezpośredni bodziec, nie zero lub symboliczną pracę.
+    priority_volumes = _parse_user_priorities(ctx)
+    group_volumes = _volume_per_summary_group(plan)
+    muscle_volumes = _volume_per_muscle(plan)
+    if priority_volumes:
+        for polish_name, priority_score in priority_volumes.items():
+            if priority_score < 7:
+                continue  # tylko wysokie priorytety wymagają pracy bezpośredniej
+            # Mapuj polską nazwę na klucz objętości (angielski) lub grupę nadrzędną.
+            volume_key = None
+            group_key = None
+            _polish_map = {
+                "klatka": ("chest", "klatka"),
+                "plecy": ("back", "plecy"),
+                "barki": ("side_delts", "barki"),
+                "brzuch": ("abs", "core"),
+                "nogi": ("quads", "nogi"),
+                "biceps": ("biceps", "ramiona"),
+                "triceps": ("triceps", "ramiona"),
+                "łydki": ("calves", "nogi"),
+                "ramiona": (None, "ramiona"),
+            }
+            if polish_name in _polish_map:
+                volume_key, group_key = _polish_map[polish_name]
+            # Sprawdź objętość bezpośrednią (per podgrupa lub grupa nadrzędna).
+            direct_vol = 0
+            if volume_key and volume_key in muscle_volumes:
+                direct_vol = muscle_volumes[volume_key]
+            elif group_key and group_key in group_volumes:
+                direct_vol = group_volumes[group_key]
+            if direct_vol == 0:
+                score -= 15
+                flaws.append(f"Priorytetowa partia '{polish_name}' (wynik {priority_score}/10) nie ma żadnej pracy bezpośredniej w planie.")
+                codes.append("A1-PRIORITY_ZERO_VOLUME")
+            elif direct_vol <= 2:
+                score -= 8
+                flaws.append(f"Priorytetowa partia '{polish_name}' (wynik {priority_score}/10) ma tylko {direct_vol} serię/serie bezpośrednie w tygodniu — symboliczny bodziec.")
+                codes.append("A1-PRIORITY_MINIMAL_VOLUME")
 
     score = max(0, score)
     justification = (
@@ -671,6 +767,24 @@ def _evaluate_a2(plan: dict[str, Any], ctx: EvaluationContext) -> AreaResult:
             score -= 10
             flaws.append("Niektóre partie mięśniowe nie mają żadnych serii bezpośrednich w tygodniu.")
             codes.append("A2-ZERO_VOLUME_MUSCLE")
+
+    # Objętość na poziomie grup nadrzędnych (np. "barki" = side_delts + front_delts + rear_delts).
+    # Zapobiega sytuacji, w której każda podgrupa mieści się w suficie, ale suma
+    # dla całej grupy drastycznie go przekracza (np. barki 23 serie).
+    group_volumes_check = _volume_per_summary_group(plan)
+    if group_volumes_check:
+        max_group_vol = max(group_volumes_check.values())
+        min_group_vol = min(v for v in group_volumes_check.values() if v > 0) if any(v > 0 for v in group_volumes_check.values()) else 0
+        if max_group_vol > 22:
+            score -= 12
+            flaws.append(f"Maksymalna objętość {max_group_vol} serii na grupę '{max(group_volumes_check, key=group_volumes_check.get)}' w tygodniu — ryzyko przeciążenia grupy nadrzędnej.")
+            codes.append("A2-EXCESSIVE_GROUP_VOLUME")
+        # Partie z zerową objętością mimo że są fundamentalne (nogi, plecy, core).
+        zero_groups = [g for g in ("nogi", "plecy", "core") if group_volumes_check.get(g, 0) == 0]
+        if zero_groups and training_days > 1:
+            score -= min(15, len(zero_groups) * 5)
+            flaws.append(f"Fundamentalne partie bez objętości bezpośredniej: {', '.join(zero_groups)}.")
+            codes.append("A2-ZERO_GROUP_VOLUME")
 
     # Objętość niewystarczająca do zrealizowania deklarowanego celu.
     # Kontekstowa: cel, poziom, częstotliwość, liczba sesji, rzeczywista objętość.

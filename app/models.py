@@ -750,3 +750,72 @@ class RefreshTokenDB(SQLModel, table=True):
     expires_at: datetime
     revoked: bool = Field(default=False, index=True)
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+# ─── EVOLVE Training Intelligence Lab — diagnostyka śledzenia decyzyjnego ───
+# Tabele diagnostyczne są osobne od danych użytkownika i planów treningowych.
+# Wszystkie posiadają user_id (FK do users) i są odczytywane wyłącznie przez
+# właściciela trace. Są append-only (miękkie TTL zamiast nadpisywania).
+
+
+class DiagnosticTraceDB(SQLModel, table=True):
+    """Główny rekord trace — jeden wpis na uruchomienie generowania/adaptacji."""
+
+    __tablename__ = "diagnostic_traces"
+    __table_args__ = (
+        Index("ix_diagnostic_traces_user_created", "user_id", "created_at"),
+        Index("ix_diagnostic_traces_user_run", "user_id", "run_id"),
+        Index("ix_diagnostic_traces_type_created", "trace_type", "created_at"),
+    )
+
+    id: Optional[str] = Field(
+        default_factory=lambda: str(_uuid_mod.uuid4()),
+        primary_key=True,
+    )
+    user_id: str = Field(foreign_key="users.id", index=True)
+    run_id: Optional[str] = Field(default=None, index=True)
+    trace_type: str = Field(index=True)  # "generation" | "adaptation" | "decision"
+    trace_json: str = Field(sa_type=Text)  # serializowany trace-schema-v1 JSON
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+
+
+class DiagnosticTraceEventDB(SQLModel, table=True):
+    """Zdarzenie wewnątrz trace — np. wybór ćwiczenia, odrzucenie kandydata,
+    decyzja adaptacji. Powiązane z DiagnosticTraceDB przez trace_id."""
+
+    __tablename__ = "diagnostic_trace_events"
+    __table_args__ = (
+        Index("ix_diagnostic_trace_events_trace_stage", "trace_id", "stage"),
+        Index("ix_diagnostic_trace_events_trace_timestamp", "trace_id", "timestamp"),
+    )
+
+    id: Optional[str] = Field(
+        default_factory=lambda: str(_uuid_mod.uuid4()),
+        primary_key=True,
+    )
+    trace_id: str = Field(foreign_key="diagnostic_traces.id", index=True)
+    stage: str = Field(index=True)
+    timestamp: datetime = Field(default_factory=datetime.now, index=True)
+    event_json: str = Field(sa_type=Text)  # serializowany TraceEvent JSON
+
+
+class DiagnosticTraceInputSnapshotDB(SQLModel, table=True):
+    """Zamrożona kopia danych wejściowych (profile, assessment, progress evidence)
+    do reprodukowalności przypadku. Powiązana z trace przez trace_id."""
+
+    __tablename__ = "diagnostic_trace_input_snapshots"
+    __table_args__ = (
+        Index("ix_diagnostic_trace_snapshots_trace", "trace_id"),
+    )
+
+    id: Optional[str] = Field(
+        default_factory=lambda: str(_uuid_mod.uuid4()),
+        primary_key=True,
+    )
+    trace_id: str = Field(foreign_key="diagnostic_traces.id", index=True)
+    profile_fingerprint: Optional[str] = None
+    assessment_fingerprint: Optional[str] = None
+    progress_fingerprint: Optional[str] = None
+    snapshot_json: str = Field(sa_type=Text)  # TraceInputSnapshot serializowany
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+

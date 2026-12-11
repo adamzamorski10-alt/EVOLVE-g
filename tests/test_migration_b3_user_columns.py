@@ -16,7 +16,7 @@ from sqlmodel import Session
 
 from app.models import UserDB
 
-_REVISION_HEAD = "evolve33userexperience"
+_REVISION_HEAD = "evolve34diagnostic_traces"
 _REVISION_BASE = "38d81e29e253"
 
 _EXPECTED_COLUMNS = {

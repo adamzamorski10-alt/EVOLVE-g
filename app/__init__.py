@@ -57,6 +57,7 @@ from app.recovery.routes import router as recovery_router
 from app.training.routes import router as training_router
 from app.training.evaluation_routes import router as training_evaluation_router
 from app.training.progress_routes import router as training_progress_router
+from app.diagnostics.routes import router as diagnostics_router
 
 # Eager bootstrap for normal application runtime; Alembic imports the models without mutating the target DB.
 if os.getenv("EVOLVE_ALEMBIC_CONTEXT") != "1":
@@ -111,6 +112,7 @@ app.include_router(recovery_router)
 app.include_router(training_router)
 app.include_router(training_evaluation_router)
 app.include_router(training_progress_router)
+app.include_router(diagnostics_router)
 app.include_router(legacy_router)
 
 

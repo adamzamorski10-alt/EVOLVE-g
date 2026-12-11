@@ -34,6 +34,12 @@ from app.schemas import TrainingCompleteRequest, TrainingSetResultRequest
 from app.training.adaptation import ADAPTATION_ALGORITHM, adapt_exercise
 from app.training.evaluation import evaluate_exercise
 
+# ─── EVOLVE Training Intelligence Lab — pasywna instrumentacja adaptacji ───
+from app.diagnostics.capture import _event  # noqa: E402
+from app.diagnostics.context import capture as _diag_capture, DiagnosticContext as _DiagCtx
+from app.diagnostics.storage import save_trace as _diag_save_trace
+from app.diagnostics.types import TraceStatus, build_adaptation_trace
+
 router = APIRouter(prefix="/app/training", tags=["training-execution"])
 
 
@@ -1945,6 +1951,31 @@ def _whole_plan_adaptation_decision(
         decision = "maintain"
         reason_codes.append("MIXED_SIGNALS")
 
+    # ─── H-ADAPT-WHOLE: decyzja na poziomie całego planu ───
+    _event(
+        "whole_plan_adaptation",
+        decision=decision,
+        inputs={
+            "per_exercise_decisions_count": len(per_exercise_decisions),
+            "stagnant_count": len([k for k, v in stagnation.items() if v.get("stagnant")]),
+            "missed_sessions": missed,
+            "high_rpe_pct": round(high_rpe_pct, 2),
+            "mesocycle_deload_due": mesocycle_deload_due,
+        },
+        outputs={
+            "decision": decision,
+            "reason_codes": reason_codes,
+            "volume_adjust": volume_adjust,
+            "intensity_adjust": intensity_adjust,
+            "frequency_note": frequency_note,
+            "stagnant_exercises": stagnant_keys,
+            "rotate_exercises": post_deload_stagnant,
+        },
+        missing_data=(
+            ["NO_EXERCISE_DATA"] if not per_exercise_decisions else []
+        ),
+    )
+
     return {
         "decision": decision,
         "reason_codes": reason_codes,
@@ -2285,6 +2316,18 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
         "algorithm": ADAPTATION_ALGORITHM,
         "whole_plan_decision": whole_plan,
     }
+    # ─── H-ADAPT-END: wynik końcowy adaptacji ───
+    _event(
+        "adaptation_complete",
+        outputs={
+            "adapted_plan_fingerprint": _plan_fingerprint(adapted),
+            "source_session_ids": source_ids,
+            "source_day": target_day.isoformat(),
+            "summary": summary,
+            "algorithm": ADAPTATION_ALGORITHM,
+            "whole_plan_decision": whole_plan,
+        },
+    )
     return adapted, source_ids, summary
 
 
@@ -2381,9 +2424,48 @@ def apply_adaptive_plan(
     session: Session = Depends(get_session),
 ):
     """Apply one deterministic adaptation with a revision/audit record."""
-    proposed, source_ids, summary = _build_adaptive_plan(user.id, session)
+    # ─── Diagnostyka: otocz adaptację kontekstem trace ───
+    import uuid as _uuid
+
+    _run_id = str(_uuid.uuid4())
+    _trace_id = str(_uuid.uuid4())
+    _diag_ctx = _DiagCtx(
+        run_id=_run_id,
+        user_id=user.id,
+        trace_id=_trace_id,
+        git_sha=None,
+    )
+    with _diag_capture(_diag_ctx):
+        proposed, source_ids, summary = _build_adaptive_plan(user.id, session)
+
     if not proposed:
         raise HTTPException(status_code=422, detail="Brak ukończonego treningu z planem do adaptacji")
+
+    # Zbierz zdarzenia i zapisz AdaptationTrace
+    _events = [e for e in (_diag_ctx.events or [])]
+    _adapt_trace = build_adaptation_trace(
+        trace_id=_trace_id,
+        user_id=user.id,
+        run_id=_run_id,
+        git_sha=None,
+        algorithm=ADAPTATION_ALGORITHM,
+    )
+    _adapt_trace.status = TraceStatus("applied")
+    _adapt_trace.source_session_ids = list(source_ids)
+    _adapt_trace.summary = dict(summary)
+    _adapt_trace.decisions = _events
+
+    try:
+        _diag_save_trace(
+            session,
+            user_id=user.id,
+            trace_id=_trace_id,
+            trace_type="adaptation",
+            trace_dict=_adapt_trace,
+            run_id=_run_id,
+        )
+    except Exception:
+        pass
 
     current = session.exec(
         select(AdaptivePlanRevisionDB)

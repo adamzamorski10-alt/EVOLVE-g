@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
+# ─── EVOLVE Training Intelligence Lab — pasywna instrumentacja adaptacji ───
+from app.diagnostics.capture import _event  # noqa: E402
+
 
 HIGH_RPE_THRESHOLD = 8.0
 LOW_COMPLETION_PCT = 80.0
@@ -59,6 +62,30 @@ def evaluate_exercise(
     else:
         decision = "progress"
         reason_codes = ["TARGET_COMPLETED"]
+
+    # ─── H-ADAPT-EVAL: ewaluacja pojedynczego ćwiczenia ───
+    _event(
+        "exercise_evaluation",
+        decision=decision,
+        inputs={
+            "exercise_key": str(planned.get("exercise_key") or planned.get("id") or ""),
+            "planned_sets": planned_sets,
+            "planned_reps": planned_reps,
+            "planned_weight_kg": planned_weight,
+            "completed_count": completed_count,
+        },
+        outputs={
+            "decision": decision,
+            "reason_codes": reason_codes,
+            "completion_pct": completion_pct,
+            "average_actual_reps": average_reps,
+            "average_actual_weight_kg": average_weight,
+            "average_rpe": average_rpe,
+        },
+        missing_data=(
+            ["NO_COMPLETED_SETS"] if completed_count == 0 else []
+        ),
+    )
 
     return {
         "decision": decision,

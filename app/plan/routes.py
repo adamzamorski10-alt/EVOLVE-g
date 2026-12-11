@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -25,6 +26,14 @@ from app.training.progress import build_progress_evidence
 from app.plan.rolling import build_rolling_horizon
 from app.models import AssessmentDB, UserDB
 from app.schemas import PlanGenerateRequest, PlanSwapRequest, TrainingAvailabilityRequest, WeeklyPlanSaveRequest
+
+# ─── EVOLVE Training Intelligence Lab — diagnostyka generowania ───
+from app.diagnostics.context import capture as _diag_capture, DiagnosticContext as _DiagCtx
+from app.diagnostics.storage import save_trace as _diag_save_trace
+from app.diagnostics.types import (
+    TraceStatus,
+    build_generation_trace,
+)
 
 router = APIRouter(prefix="/app/plan", tags=["plan"])
 
@@ -192,6 +201,31 @@ def _assessment_inputs(assessment: AssessmentDB | None) -> dict | None:
 def _fingerprint(value: object) -> str:
     canonical = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _get_git_sha() -> str | None:
+    """Zwraca skrót commitu Git (z zmiennej env lub .git/HEAD) lub None."""
+    import os as _os
+
+    sha = _os.getenv("EVOLVE_GIT_SHA")
+    if sha:
+        return sha
+    try:
+        head_path = _os.path.join(_os.getcwd(), ".git", "HEAD")
+        if _os.path.exists(head_path):
+            with open(head_path, "r", encoding="utf-8") as f:
+                ref = f.read().strip()
+            if ref.startswith("ref: "):
+                ref_path = _os.path.join(_os.getcwd(), ".git", ref[5:])
+                if _os.path.exists(ref_path):
+                    with open(ref_path, "r", encoding="utf-8") as f:
+                        return f.read().strip()[:40]
+            else:
+                return ref[:40]
+    except Exception:
+        pass
+    return None
+
 
 def _planning_progress_fingerprint(progress_evidence: list[dict]) -> str:
     """Hash only stable evidence fields; exclude non-JSON temporal snapshots."""
@@ -376,10 +410,63 @@ def app_generate_plan(
     reused_existing = bool(user.weekly_plan_json) and not payload.force and not stale
 
     if not reused_existing:
+        # ─── Diagnostyka: otocz generowanie kontekstem trace ───
+        import uuid as _uuid
+
+        _run_id = str(_uuid.uuid4())
+        _trace_id = str(_uuid.uuid4())
+        _diag_ctx = _DiagCtx(
+            run_id=_run_id,
+            user_id=user.id,
+            trace_id=_trace_id,
+            git_sha=_get_git_sha(),
+        )
         try:
-            plan = build_deterministic_plan(user, assessment, planning_progress)
+            with _diag_capture(_diag_ctx):
+                plan = build_deterministic_plan(user, assessment, planning_progress)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        # Zbierz zdarzenia z kontekstu i zbuduj GenerationTrace
+        _events = [e for e in (_diag_ctx.events or [])]
+        _gen_trace = build_generation_trace(
+            trace_id=_trace_id,
+            user_id=user.id,
+            run_id=_run_id,
+            git_sha=_get_git_sha(),
+            generator_variant=os.environ.get("PLAN_GENERATOR", "v2"),
+            planner_version=plan.get("_planner", {}).get("version") if isinstance(plan.get("_planner"), dict) else None,
+        )
+        _gen_trace.status = TraceStatus("completed")
+        _gen_trace.decisions = _events
+        _gen_trace.output_summary = {
+            "days_count": len(plan.get("days", [])),
+            "weekly_summary": plan.get("_planner", {}).get("weekly_summary", {}),
+            "volume_budget": plan.get("_planner", {}).get("volume_budget", {}),
+            "schedule_diagnostics": plan.get("_planner", {}).get("schedule_diagnostics", {}),
+            "diagnostics_count": len(plan.get("_planner", {}).get("notes", []) or []),
+            "group_day_count": plan.get("_planner", {}).get("group_day_count", {}),
+        }
+        # Snapshot danych wejściowych
+        _gen_trace.inputs.profile_fingerprint = _fingerprint(profile_inputs)
+        _gen_trace.inputs.assessment_fingerprint = _fingerprint(assessment_inputs) if assessment_inputs else None
+        _gen_trace.inputs.progress_fingerprint = progress_fingerprint
+        _gen_trace.inputs.profile = profile_inputs
+        _gen_trace.inputs.assessment = assessment_inputs
+
+        # Zapisz trace (błędy zapisywania nie przerywają odpowiedzi)
+        try:
+            _diag_save_trace(
+                session,
+                user_id=user.id,
+                trace_id=_trace_id,
+                trace_type="generation",
+                trace_dict=_gen_trace,
+                run_id=_run_id,
+            )
+        except Exception:
+            pass
+
         completed_history = list_completed_training_history(session, user.id, limit=100)
         plan["rolling_plan"] = build_rolling_horizon(
             plan,
@@ -390,6 +477,7 @@ def app_generate_plan(
         plan["_evolve_core"] = {
             "schema_version": 2,
             "planning_source": "deterministic-v2",
+            "git_sha": _get_git_sha(),
             "profile_inputs": profile_inputs,
             "profile_fingerprint": _fingerprint(profile_inputs),
             "assessment_id": assessment.id if assessment else None,

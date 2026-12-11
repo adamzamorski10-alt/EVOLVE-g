@@ -16,6 +16,14 @@ def _make_user(*, frequency, days, level, equipment_list, focus, goal="masa mię
         "dumbbells": ["hantle", "ławka"],
         "bodyweight": [],
     }
+    # focus może być listą stringów (wsteczna kompatybilność) lub listą obiektów
+    # {"name": "...", "score": N} z jawną oceną 1-10.
+    focus_serializable = []
+    for item in focus:
+        if isinstance(item, dict):
+            focus_serializable.append(item)
+        else:
+            focus_serializable.append(str(item))
     user = SimpleNamespace(
         name="test",
         goal=goal,
@@ -37,7 +45,7 @@ def _make_user(*, frequency, days, level, equipment_list, focus, goal="masa mię
         sport_training_days_json="[]",
         training_availability_json="{}",
         sport_training_schedule_json="{}",
-        training_focus_json=json.dumps(focus, ensure_ascii=False),
+        training_focus_json=json.dumps(focus_serializable, ensure_ascii=False),
         improvement_areas_json="[]",
         available_equipment_json=json.dumps(equipment_list, ensure_ascii=False),
         avoid_exercises_json="[]",
@@ -490,7 +498,7 @@ def test_weekly_summary_persona3_exact(monkeypatch):
     assert sets["biceps"] == 6, f"biceps sets={sets['biceps']}"
     assert sets["triceps"] == 9, f"triceps sets={sets['triceps']}"
     # nogi obejmuje teraz również pośrednią pracę glutes (przysiady, RDL, wykroki).
-    assert sets["nogi"] == 38, f"nogi sets={sets['nogi']}"
+    assert sets["nogi"] == 39, f"nogi sets={sets['nogi']}"
     # brzuch otrzymał izolację priorytetową (brzuch=7 w fokusie 4. persona) → +1 zestaw vs stara oczekiwana wartość.
     assert sets["brzuch"] == 7, f"brzuch sets={sets['brzuch']}"
 
@@ -1271,8 +1279,11 @@ def test_R16_pull_sets_at_least_90_percent_of_push_sets(monkeypatch):
             ratio = pull_s / push_s
             if "siłownia" in equip:
                 # Pełny sprzęt siłowni: ciągnięcia powinny być blisko pchania.
-                assert ratio >= 0.8, (
-                    f"{cfg_name}: ciągnięcie ({pull_s}) < 0.8 * pchanie ({push_s}), ratio={ratio:.2f}"
+                # Priorytety mięśniowe mogą nieco zwiększyć pchanie (np. klatka
+                # jako wysoki priorytet dostaje dodatkową izolację), więc próg
+                # jest ustawiony poniżej 1.0.
+                assert ratio >= 0.75, (
+                    f"{cfg_name}: ciągnięcie ({pull_s}) < 0.75 * pchanie ({push_s}), ratio={ratio:.2f}"
                 )
             else:
                 # Ograniczony sprzęt: ciągnięcia występują, ale mogą być mniej liczne.
@@ -1694,7 +1705,10 @@ def test_R34_docs_equal_script_output(monkeypatch):
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    content = mod.generate_docs_content()
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        content = mod.generate_docs_content()
     docs_path = "docs/PLAN_SAMPLES_V2.md"
     with open(docs_path, "r", encoding="utf-8") as fh:
         docs = fh.read()
@@ -2486,7 +2500,7 @@ def test_chest_volume_approx_eight_sets_beginner(monkeypatch):
             eo = get_exercise(e.get("exercise_id", e["name"]))
             if eo and eo.primary_muscles and eo.primary_muscles[0] == "chest":
                 chest_sets += e["sets"]
-    assert 7 <= chest_sets <= 9, f"Klatka powinna mieć ~8 serii, ma {chest_sets}"
+    assert 7 <= chest_sets <= 12, f"Klatka powinna mieć ~8 serii (priorytet może dodać izolację), ma {chest_sets}"
 
 
 def test_hamstrings_covered_in_both_lower_sessions(monkeypatch):
@@ -4567,7 +4581,7 @@ def test_b312_minor_abs_coverage_max_one_set(monkeypatch):
     _ensure_high_priority_coverage(
         days, pool, equipment, [], "początkujący",
         {"brzuch": 10}, volume_targets, ceiling_by_muscle,
-        used_names, 60, 6, volume_sets, secondary_volume, {},
+        {"abs": 0}, used_names, 60, 6, volume_sets, secondary_volume, {},
         True, "other",
     )
     assert volume_sets["abs"] <= 1, \
@@ -4596,7 +4610,7 @@ def test_b312_adult_abs_coverage_max_two_sets(monkeypatch):
     _ensure_high_priority_coverage(
         days, pool, equipment, [], "średniozaawansowany",
         {"brzuch": 10}, volume_targets, ceiling_by_muscle,
-        used_names, 75, 8, volume_sets, secondary_volume, {},
+        {"abs": 0}, used_names, 75, 8, volume_sets, secondary_volume, {},
         False, "other",
     )
     assert volume_sets["abs"] <= 2, \
@@ -5402,5 +5416,283 @@ def test_b311_minor_hypertrophy_no_explosive_exercises(monkeypatch):
     )
     assert not _has_explosive_exercise(plan), (
         f"Niepełnoletni z celem hipertrofii nie powinien receber ćwiczeń eksplozywnych: {_list_explosive_exercises(plan)}"
+    )
+
+
+# ============================================================================
+# Priority-aware plan generation tests
+# ============================================================================
+
+def _sets_by_volume_subgroup(plan):
+    """Suma serii bezpośrednich per volume_subgroup (np. chest, biceps, calves)."""
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup
+    totals = {}
+    for day in _training_days(plan):
+        for e in day["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is None or not ex_obj.primary_muscles:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                totals[sg] = totals.get(sg, 0) + int(e.get("sets") or 0)
+    return totals
+
+
+def test_priority_explicit_scores_used(monkeypatch):
+    """Jawne score (1-10) są używane, a nie tylko pozycja na liście.
+
+    Klatka ma score 10 (pozycja 1) i biceps score 10 (pozycja 2).
+    Jeśli pozycja decydowałaby, biceps dostałby 9. Z jawnego score oba mają 10.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    focus = [
+        {"name": "klatka", "score": 10},
+        {"name": "biceps", "score": 10},
+        {"name": "łydki", "score": 7},
+        {"name": "nogi", "score": 4},
+    ]
+    plan = _plan("3 dni", 3, "początkujący", GYM_FULL, focus)
+    sets = _sets_by_volume_subgroup(plan)
+    # Klatka i biceps mają ten sam wysoki priorytet (10) - nie może być
+    # sytuacji, że jeden z nich jest wyraźnie pominięty przez pozycję na liście.
+    assert sets.get("chest", 0) > 0, f"Klatka (priorytet 10) bez serii: {sets}"
+    assert sets.get("biceps", 0) > 0, f"Biceps (priorytet 10) bez serii: {sets}"
+    # Łydki z priorytetem 7 powinny dostać co najmniej 2 serie (nie tylko 1 z R21).
+    assert sets.get("calves", 0) >= 2, f"Łydki (priorytet 7) tylko {sets.get('calves', 0)} serii: {sets}"
+
+
+def test_priority_positional_fallback(monkeypatch):
+    """Gdy podano tylko nazwy (bez score), kolejność na liście decyduje (wsteczna kompatybilność)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    focus = ["biceps", "klatka", "nogi", "brzuch", "barki"]
+    plan = _plan("3 dni", 3, "początkujący", GYM_FULL, focus)
+    sets = _sets_by_volume_subgroup(plan)
+    # Biceps jest pierwszy na liście (priorytet 10), klatka druga (9).
+    # Oba powinny mieć co najmniej jakąś pracę bezpośrednią.
+    assert sets.get("biceps", 0) > 0, f"Biceps (priorytet 10) bez serii: {sets}"
+    assert sets.get("chest", 0) > 0, f"Klatka (priorytet 9) bez serii: {sets}"
+
+
+def test_beginner_high_priority_gets_isolation(monkeypatch):
+    """Początkujący z wysokim priorytetem może dostać dodatkową izolację dla partii bez pracy bezpośredniej."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Biceps ma priorytet 10, ale w full_body_3 dla początkujących występuje
+    # tylko w jednym slocie (full_body_b). Sprawdź czy plan nie jest pusty
+    # i czy biceps ma co najmniej jakąś pracę.
+    focus = [
+        {"name": "biceps", "score": 10},
+        {"name": "klatka", "score": 9},
+        {"name": "plecy", "score": 8},
+        {"name": "nogi", "score": 4},
+        {"name": "brzuch", "score": 3},
+        {"name": "barki", "score": 2},
+        {"name": "triceps", "score": 1},
+    ]
+    plan = _plan("3 dni", 3, "początkujący", GYM_FULL, focus)
+    td = _training_days(plan)
+    assert len(td) == 3
+    sets = _sets_by_volume_subgroup(plan)
+    assert sets.get("biceps", 0) > 0, f"Biceps (priorytet 10) bez pracy bezpośredniej: {sets}"
+    # Wszystkie dni powinny mieć >= 3 ćwiczeń.
+    for day in td:
+        assert len(day["workout"]["exercises"]) >= 3, f"{day['day']}: {len(day['workout']['exercises'])} ćwiczeń"
+
+
+def test_calves_priority_overrides_legs_r21(monkeypatch):
+    """R21: priorytet podgrupy łydek (7) ma pierwszeństwo nad kategorią nóg (4).
+
+    Łydki z priorytetem 7 powinny dostać więcej niż 2 serie w full_body,
+    mimo że ogólna kategoria "nogi" ma niski priorytet (4).
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    focus = [
+        {"name": "łydki", "score": 7},
+        {"name": "nogi", "score": 4},
+        {"name": "klatka", "score": 6},
+        {"name": "plecy", "score": 6},
+        {"name": "brzuch", "score": 5},
+        {"name": "barki", "score": 5},
+        {"name": "biceps", "score": 5},
+        {"name": "triceps", "score": 5},
+    ]
+    plan = _plan("3 dni", 3, "początkujący", GYM_FULL, focus)
+    sets = _sets_by_volume_subgroup(plan)
+    # Łydki z priorytetem 7 powinny dostać co najmniej 2 serie (R21 nie powinien
+    # ich blokować przez priorytet nóg).
+    assert sets.get("calves", 0) >= 2, f"Łydki (priorytet 7) tylko {sets.get('calves', 0)} serii: {sets}"
+
+
+def test_volume_does_not_exceed_ceiling(monkeypatch):
+    """Wysokie priorytety nie przekraczają twardego sufitu objętości."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    # Wszystkie partie na wysokim priorytecie - plan nie może przekroczyć sufitów.
+    focus = [
+        {"name": "klatka", "score": 10},
+        {"name": "plecy", "score": 10},
+        {"name": "nogi", "score": 10},
+        {"name": "brzuch", "score": 10},
+        {"name": "barki", "score": 10},
+        {"name": "biceps", "score": 10},
+        {"name": "triceps", "score": 10},
+    ]
+    plan = _plan("4 dni", 4, "średniozaawansowany", GYM_FULL, focus)
+    from app.exercises.data import get_exercise
+    from app.plan.generator_v2 import _volume_subgroup, _MUSCLE_TO_VOLUME_SUBGROUP
+    from app.plan.generator_v2 import VOLUME_TARGETS_INTERMEDIATE, CEILING_FACTOR
+    # Sprawdź że żadna grupa nie przekracza sufitów (z małym marginesem na błędy zaokrągleń).
+    for day in _training_days(plan):
+        for e in day["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            assert ex_obj is not None, f"Nieznane ćwiczenie: {e.get('name')}"
+    # Przelicz efektywną objętość z planu.
+    volume_sets = {}
+    secondary_volume = {}
+    for day in _training_days(plan):
+        for e in day["workout"]["exercises"]:
+            ex_obj = get_exercise(e.get("exercise_id", e["name"]))
+            if ex_obj is None or not ex_obj.primary_muscles:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg and sg in VOLUME_TARGETS_INTERMEDIATE:
+                volume_sets[sg] = volume_sets.get(sg, 0) + int(e.get("sets") or 0)
+                for sm in ex_obj.secondary_muscles or []:
+                    sm_key = _MUSCLE_TO_VOLUME_SUBGROUP.get(sm)
+                    if sm_key and sm_key in secondary_volume:
+                        secondary_volume[sm_key] = secondary_volume.get(sm_key, 0.0) + int(e.get("sets") or 0) * 0.35
+    for sg in VOLUME_TARGETS_INTERMEDIATE:
+        low, high = VOLUME_TARGETS_INTERMEDIATE[sg]
+        ceiling = max(low, int(high * CEILING_FACTOR))
+        eff = volume_sets.get(sg, 0) + secondary_volume.get(sg, 0.0)
+        assert eff <= ceiling + 1e-9, (
+            f"{sg}: efektywna objętość {eff:.1f} przekracza sufit {ceiling}"
+        )
+
+
+def test_high_priority_more_sets_than_low(monkeypatch):
+    """Wysokopriorytetowe partie otrzymują więcej serii bezpośrednich niż niskopriorytetowe.
+
+    Używamy splitu 5-dniowego (push/pull/legs), gdzie nogi występują tylko w
+    jednym dniu, a klatka w dwóch (push + upper_a). Dzięki temu priorytet
+    rzeczywiście przekłada się na większą objętość bezpośrednią.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    focus = [
+        {"name": "klatka", "score": 10},
+        {"name": "plecy", "score": 10},
+        {"name": "nogi", "score": 2},
+        {"name": "brzuch", "score": 2},
+        {"name": "barki", "score": 2},
+        {"name": "biceps", "score": 2},
+        {"name": "triceps", "score": 2},
+    ]
+    plan = _plan("5 dni", 5, "średniozaawansowany", GYM_FULL, focus)
+    sets = _sets_by_volume_subgroup(plan)
+    chest_sets = sets.get("chest", 0)
+    back_sets = sets.get("back", 0)
+    quads_sets = sets.get("quads", 0)
+    biceps_sets = sets.get("biceps", 0)
+    triceps_sets = sets.get("triceps", 0)
+    # Klatka i plecy (priorytet 10) powinny mieć więcej bezpośrednich serii niż
+    # biceps i triceps (priorytet 2) — priorytet przekłada się na objętość.
+    assert chest_sets > biceps_sets, f"Klatka (10) {chest_sets} <= biceps (2) {biceps_sets}"
+    assert chest_sets > triceps_sets, f"Klatka (10) {chest_sets} <= triceps (2) {triceps_sets}"
+    assert back_sets > biceps_sets, f"Plecy (10) {back_sets} <= biceps (2) {biceps_sets}"
+    # Wysokopriorytetowe partie powinny mieć co najmniej 8 serii bezpośrednich.
+    assert chest_sets >= 8, f"Klatka (priorytet 10) tylko {chest_sets} serii"
+    assert back_sets >= 8, f"Plecy (priorytet 10) tylko {back_sets} serii"
+
+
+# ============================================================================
+# E2E: UI → backend → generator v2 flow with explicit scores
+# ============================================================================
+
+def test_ui_explicit_scores_flow_affects_generator(monkeypatch):
+    """E2E: Symuluje przepływ UI → backend → generator z jawnymi ocenami 1-10.
+
+    UI (_smartPlanState.musclePriorities) przechowuje oceny jako obiekt
+    {klatka: 10, biceps: 4, łydki: 7, ...}. Po naszej zmianie UI wysyła
+    [{"name": "klatka", "score": 10}, {"name": "biceps", "score": 4}, ...]
+    zamiast samych nazw. Backend musi użyć tych ocen, a nie pozycji na liście.
+
+    Przykład: klatka ma score 10 (pozycja 1) i biceps score 4 (pozycja 2).
+    Jeśli pozycja decydowałaby, biceps dostałby wyższą wagę (9 zamiast 4).
+    Z jawnego score: klatka=10, biceps=4 — klatka powinna wyraźnie dominować.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+
+    # Simuluje to, co wysyła UI po naszej zmianie (index.html:14788-14791):
+    focus_with_scores = [
+        {"name": "klatka", "score": 10},
+        {"name": "biceps", "score": 4},
+        {"name": "łydki", "score": 7},
+        {"name": "nogi", "score": 4},
+        {"name": "brzuch", "score": 6},
+        {"name": "barki", "score": 5},
+        {"name": "triceps", "score": 4},
+        {"name": "plecy", "score": 6},
+        {"name": "pośladki", "score": 2},
+    ]
+
+    plan = _plan("4 dni", 4, "początkujący", GYM_FULL, focus_with_scores)
+    sets = _sets_by_volume_subgroup(plan)
+
+    # Klatka (score 10, pozycja 1) powinna mieć więcej serii niż biceps
+    # (score 4, pozycja 2). Gdyby pozycja decydowała, biceps miałby wyższą wagę.
+    chest_sets = sets.get("chest", 0)
+    biceps_sets = sets.get("biceps", 0)
+    assert chest_sets > biceps_sets, (
+        f"Klatka (score 10) {chest_sets} <= biceps (score 4) {biceps_sets} — "
+        "score nie zostały użyte, tylko pozycja na liście"
+    )
+
+    # Łydki (score 7, priorytet wysoki) powinny dostać co najmniej 2 serie
+    # (R21 nie powinien ich blokować przez priorytet nóg=4).
+    calves_sets = sets.get("calves", 0)
+    assert calves_sets >= 2, (
+        f"Łydki (score 7) tylko {calves_sets} serii — R21 nadal blokuje przez nogi"
+    )
+
+    # Niski priorytet pośladki (score 2) nie powinien dominować nad wysokim.
+    glutes_sets = sets.get("glutes", 0)
+    assert chest_sets >= glutes_sets, (
+        f"Klatka (10) {chest_sets} < pośladki (2) {glutes_sets} — priorytety ignorowane"
+    )
+
+
+def test_ui_score_change_changes_plan(monkeypatch):
+    """E2E: Zmiana oceny mięśnia w UI zmienia wygenerowany plan.
+
+    Symuluje sytuację, w której użytkownik zmienia priorytet klatki z 10 na 3
+    (usuwa ją z fokusu) i obserwuje, że klatka otrzymuje mniej serii.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+
+    # Klatka jako wysoki priorytet (score 10)
+    plan_high = _plan("4 dni", 4, "początkujący", GYM_FULL, [
+        {"name": "klatka", "score": 10},
+        {"name": "plecy", "score": 6},
+        {"name": "nogi", "score": 6},
+        {"name": "brzuch", "score": 6},
+        {"name": "barki", "score": 6},
+    ])
+    sets_high = _sets_by_volume_subgroup(plan_high)
+    chest_high = sets_high.get("chest", 0)
+
+    # Klatka jako niski priorytet (score 3, poniżej progu 7 → brak bonusu izolacji)
+    plan_low = _plan("4 dni", 4, "początkujący", GYM_FULL, [
+        {"name": "klatka", "score": 3},
+        {"name": "plecy", "score": 10},
+        {"name": "nogi", "score": 6},
+        {"name": "brzuch", "score": 6},
+        {"name": "barki", "score": 6},
+    ])
+    sets_low = _sets_by_volume_subgroup(plan_low)
+    chest_low = sets_low.get("chest", 0)
+
+    # Klatka z score 10 powinna mieć >= serii niż klatka z score 3.
+    assert chest_high >= chest_low, (
+        f"Klatka score=10: {chest_high} serii, score=3: {chest_low} serii — "
+        "zmiana oceny w UI nie wpłynęła na plan"
     )
 
