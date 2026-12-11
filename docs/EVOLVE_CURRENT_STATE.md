@@ -109,6 +109,30 @@ Authenticated user
 
 ## 5. Jak działa wykonanie, progresja i adaptacja
 
+### 5.1 Ulepszenia jakości treningowej (Training Quality 2.0)
+
+Następujące zmiany zostały wprowadzone w celu poprawy rzeczywistej jakości generowanych planów siłowych:
+
+**Intensywność dostosowana do regeneracji** (`app/plan/generator_v2.py:1033`):
+- `_build_coaching_prescription` przyjmuje parametr `recovery_score` (0-10) i modyfikuje docelowy RIR/RPE:
+  - recovery <= 3: RIR 3 dla złożonych (submaksymalny), RPE 7.0-7.5
+  - recovery 4-5: RIR 2-3 dla złożonych, RPE 7.5-8.0
+  - recovery >= 6: standardowe wartości zależne od celu i poziomu
+- Początkujący i niepełnoletni zachowują konservatywne wartości niezależnie od regeneracji.
+- Adaptacja całego planu (`app/training/routes.py`) podnosi target_rir dla ćwiczeń złożonych gdy `intensity_adjust < 0` (deload/reduce_volume/niska regeneracja).
+
+**Priorytetowe zarządzanie objętością** (`app/plan/generator_v2.py`):
+- Po obliczeniu `allocated_by_muscle` i `_ceiling_by_group` następuje rebalans:
+  - Grupy niskopriorytetowe (score < 5): sufit grupowy obniżony do ~1.5x podłogi, indywidualne przydziały obniżone do podłogi + 2 serie.
+  - Grupy wysokopriorytetowe (score >= 7): zachowują pełny sufit i obliczony przydział.
+- Zapobiega sytuacji, w której niskopriorytetowe partie (np. nogi z 4 podgrupami) otrzymują więcej serii niż priorytetowe (np. klatka).
+
+**Ciężary początkowe i czytelna progresja** (`app/plan/generator_v2.py`):
+- Każde ćwiczenie z zewnętrznym obciążeniem otrzymuje pole `weight_kg` wyliczone przez `estimate_starting_weight` z `app/plan/progression_engine.py`.
+- Dodano pola `weight_basis` ("estimated"/"bodyweight"/"unknown") oraz `weight_instruction` z praktyczną metodą doboru obciążenia.
+- Zasada progresji (`progression_rule`) zawiera konkretny krok wagowy (np. +2.5 kg), wskazówkę powrotu do dolnej granicy zakresu oraz instrukcję co robić przy niewykonaniu wszystkich serii.
+
+
 Główny przepływ:
 
 ```

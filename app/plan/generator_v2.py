@@ -22,7 +22,7 @@ from app.exercises.data import (
     SELECTION_RANK,
 )
 from app.exercises.loader import build_exercise_pool, KNOWN_GROUPS
-from app.plan.progression_engine import get_rep_range_for_goal, EXPLOSIVE_EXERCISE_IDS
+from app.plan.progression_engine import get_rep_range_for_goal, EXPLOSIVE_EXERCISE_IDS, estimate_starting_weight, get_weight_step
 from app.plan.weekly_planner import (
     build_weekly_volume_plan,
     remaining_for_session,
@@ -1037,14 +1037,24 @@ def _build_coaching_prescription(
     is_minor: bool,
     is_first_compound: bool,
     reps_str: str,
+    recovery_score: int | None = None,
+    equipment: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Zbuduj profesjonalne zalecenia trenerskie (RIR, RPE, przerwa, tempo, zasada progresji)."""
+    """Zbuduj profesjonalne zalecenia trenerskie (RIR, RPE, przerwa, tempo, zasada progresji).
+
+    recovery_score (0-10) modyfikuje docelowy RIR/RPE:
+    - <=3 (bardzo niska): RIR 3 dla złożonych, submaksymalny wysiłek.
+    - 4-5 (niska): RIR 2-3 dla złożonych, lekko odciążone.
+    - >=6 (prawidłowa/wysoka): standardowe wartości zależne od celu i poziomu.
+    Brak danych (None) -> zachowanie standardowe bez korekty regeneracji.
+    """
     ex_type = getattr(ex_obj, "type", "compound") if ex_obj else "compound"
     is_compound = ex_type != "isolation"
     lowered_reps = str(reps_str or "").strip().lower()
     is_timed = lowered_reps.endswith(" s") or lowered_reps.endswith(" sek") or lowered_reps.endswith(" min")
     is_explosive = _is_explosive_exercise(ex_obj)
     is_beginner = str(strength_level or "").strip().casefold() in {"początkujący", "beginner"}
+    weight_step = get_weight_step(equipment) if equipment else 2.5
 
     if is_timed:
         rest_seconds = 60
@@ -1065,21 +1075,40 @@ def _build_coaching_prescription(
         rest_seconds = 90 if is_compound else 60
         tempo = "3-0-1-0" if is_beginner else "2-0-1-0"
 
+    # --- Korekta intensywności na podstawie regeneracji ---
+    recovery_low = recovery_score is not None and recovery_score <= 3
+    recovery_moderate = recovery_score is not None and 4 <= recovery_score <= 5
+
     if is_minor:
         target_rir = "2-3"
         target_rpe = "7.0-7.5"
+        recovery_note = ""
+    elif recovery_low:
+        # Bardzo niska regeneracja: duży zapas powtórzeń,特别是 na złożonych.
+        target_rir = "3" if is_compound else "2-3"
+        target_rpe = "7.0-7.5"
+        recovery_note = " Niska regeneracja – wysiłek submaksymalny, duży RIR."
+    elif recovery_moderate:
+        # Niska regeneracja: umiarkowany zapas, unikaj blisko-upadkowych serii złożonych.
+        target_rir = "2-3" if is_compound else "2"
+        target_rpe = "7.5-8.0"
+        recovery_note = " Umiarkowana regeneracja – unikaj wysiłku blisko upadku."
     elif is_beginner:
         target_rir = "2-3"
         target_rpe = "7.0-8.0"
+        recovery_note = ""
     elif goal_category == "explosiveness" or is_explosive:
         target_rir = "2-3"
         target_rpe = "7.0-8.0"
+        recovery_note = ""
     elif goal_category == "strength":
         target_rir = "1-2" if is_compound else "2"
         target_rpe = "8.0-8.5" if is_compound else "7.5-8.0"
+        recovery_note = ""
     else:
         target_rir = "1-2" if is_compound else "1"
         target_rpe = "8.0-8.5" if is_compound else "8.5-9.0"
+        recovery_note = ""
 
     if is_timed:
         progression_rule = (
@@ -1099,8 +1128,12 @@ def _build_coaching_prescription(
     else:
         progression_rule = (
             f"Podwójna progresja: gdy wykonasz górną granicę ({reps_str}) we wszystkich seriach "
-            f"przy zachowaniu RIR {target_rir}, zwiększ ciężar na kolejnym treningu."
+            f"przy zachowaniu RIR {target_rir}, zwiększ ciężar o {weight_step} kg na kolejnym treningu "
+            f"i wróć do dolnej granicy powtórzeń ({reps_str.split('-')[0] if '-' in str(reps_str) else reps_str}). "
+            f"Jeśli nie możesz ukończyć wszystkich serii z tym RIR, zachowaj obecny ciężar."
         )
+    if recovery_note:
+        progression_rule += recovery_note
 
     how_to = ""
     if ex_obj and getattr(ex_obj, "description", None):
@@ -3050,6 +3083,38 @@ def build_split_plan(
                 # Grupa z jedną podgrupą: sufit taki jak podgrupy.
                 _ceiling_by_group[grp] = max(_ceiling_by_group.get(grp, 0), ceiling)
 
+    # --- Priorytetowe przydzielanie objętości ---
+    # Grupy niskopriorytetowe (score < 5) otrzymują niższy sufit grupowy,
+    # zbliżony do podłogi, aby zwolnić budżet dla priorytetowych partii.
+    # Grupy wysokopriorytetowe (score >= 7) zachowują pełny sufit.
+    _GROUP_TO_VOLUME_KEYS: dict[str, list[str]] = {}
+    for _vk, _grp in _VOLUME_KEY_TO_GROUP.items():
+        _GROUP_TO_VOLUME_KEYS.setdefault(_grp, []).append(_vk)
+
+    for _grp, _cap in list(_ceiling_by_group.items()):
+        _score = priority_scores.get(_grp, 0)
+        _sub_keys = _GROUP_TO_VOLUME_KEYS.get(_grp, [])
+        _grp_floor = sum(volume_targets.get(_sk, (0, 0))[0] for _sk in _sub_keys)
+        _grp_target = sum(volume_targets.get(_sk, (0, 0))[1] for _sk in _sub_keys)
+        if _score < 5 and _grp in _GROUP_CEILING_CAPS:
+            # Niski priorytet: sufit bliżej podłogi (maximum 50% powyżej podłogi).
+            _new_cap = max(_grp_floor, int(_grp_floor * 1.5))
+            _ceiling_by_group[_grp] = min(_cap, _new_cap)
+        elif _score >= 7 and _grp in _GROUP_CEILING_CAPS:
+            # Wysoki priorytet: zachowaj oryginalny sufit (nie podnosz go).
+            pass
+
+    # Dostosuj indywidualne przydziały podgrup do priorytetów:
+    # niskopriorytetowe otrzymują tylko podłogę (z małym zapasem),
+    # wysokopriorytetowe zachowują obliczony przydział (nie podbijamy wyżej).
+    for _sg, _alloc in list(allocated_by_muscle.items()):
+        _grp = _VOLUME_KEY_TO_GROUP.get(_sg, "")
+        _score = priority_scores.get(_grp, 0) if _grp else 0
+        _low, _high = volume_targets.get(_sg, (0, 0))
+        if _score < 5 and _grp:
+            # Niski priorytet: obniż przydział do podłogi (z małym zapasem).
+            allocated_by_muscle[_sg] = max(_low, min(_alloc, _low + 2))
+
     # --- Tygodniowy plan objętości (warstwa decyzyjna przed wypełnianiem slotów) ---
     # Wyznaczamy budżet serii bezpośrednich per podgrupa i per sesję oraz
     # budżet łączny sesji (z limitu czasu), zanim pętla slotów zacznie dobierać
@@ -4078,6 +4143,8 @@ def build_split_plan(
                 is_minor,
                 is_first_comp,
                 reps_str,
+                recovery_score=recovery,
+                equipment=list(ex_obj.equipment) if ex_obj and getattr(ex_obj, "equipment", None) else None,
             )
             ex["reps_range"] = prescription["reps_range"]
             ex.setdefault("target_rir", prescription["target_rir"])
@@ -4091,6 +4158,68 @@ def build_split_plan(
                 ex["notes"] = ex["how_to"]
             if is_minor:
                 ex["effort"] = "submaximal"
+
+            # --- Ciężar początkowy i instrukcja doboru obciążenia ---
+            if ex_obj is not None and ex_obj.type != "isolation":
+                _user_weight = getattr(user, "weight", None) or 70.0
+                _user_gender = getattr(user, "gender", None) or ""
+                _user_level = strength_level or "beginner"
+                _user_equipment = list(equipment) if equipment else []
+                _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
+                _movement = getattr(ex_obj, "movement_pattern", "") or ""
+                _start_weight = estimate_starting_weight(
+                    user_weight_kg=float(_user_weight),
+                    exercise_type="compound",
+                    movement_pattern=_movement,
+                    gender=_user_gender,
+                    training_level=_user_level,
+                    equipment=_user_equipment,
+                    dumbbell_max_kg_per_dumbbell=_dumbbell_max,
+                    dumbbell_increment_kg=None,
+                )
+                if _start_weight > 0:
+                    ex["weight_kg"] = round(_start_weight, 1)
+                    ex["weight_basis"] = "estimated"
+                    ex["weight_instruction"] = (
+                        f"Startuj od {round(_start_weight, 1)} kg (szacunkowo, na podstawie masy ciała i poziomu). "
+                        f"Dobierz tak, by completing wszystkie serie z RIR {prescription['target_rir']}."
+                    )
+                else:
+                    ex["weight_kg"] = 0.0
+                    ex["weight_basis"] = "bodyweight"
+                    ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
+            elif ex_obj is not None and ex_obj.type == "isolation":
+                _user_weight = getattr(user, "weight", None) or 70.0
+                _user_gender = getattr(user, "gender", None) or ""
+                _user_level = strength_level or "beginner"
+                _user_equipment = list(equipment) if equipment else []
+                _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
+                _movement = getattr(ex_obj, "movement_pattern", "") or ""
+                _start_weight = estimate_starting_weight(
+                    user_weight_kg=float(_user_weight),
+                    exercise_type="isolation",
+                    movement_pattern=_movement,
+                    gender=_user_gender,
+                    training_level=_user_level,
+                    equipment=_user_equipment,
+                    dumbbell_max_kg_per_dumbbell=_dumbbell_max,
+                    dumbbell_increment_kg=None,
+                )
+                if _start_weight > 0:
+                    ex["weight_kg"] = round(_start_weight, 1)
+                    ex["weight_basis"] = "estimated"
+                    ex["weight_instruction"] = (
+                        f"Startuj od {round(_start_weight, 1)} kg (szacunkowo). "
+                        f"Dobierz tak, by completing wszystkie serie z RIR {prescription['target_rir']}."
+                    )
+                else:
+                    ex["weight_kg"] = 0.0
+                    ex["weight_basis"] = "bodyweight"
+                    ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
+            else:
+                ex["weight_kg"] = 0.0
+                ex["weight_basis"] = "unknown"
+                ex["weight_instruction"] = "Nie udało się oszacować wagi startowej — dobierz obciążenie w pierwszej sesji."
 
     # Egzekwowanie twardego sufitu objętości skutecznej. Najpierw usuń nadmiarową
     # Egzekwowanie twardego sufitu objętości skutecznej: usuń nadmiarową izolację

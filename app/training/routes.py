@@ -2707,6 +2707,44 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
                 whole_plan["reason_codes"].append("VOLUME_CEILING_REACHED")
             whole_plan["frequency_note"] = "osiągnięto sufit objętości – utrzymuj obecną objętość"
 
+    # --- Korekta intensywności (RIR/RPE) na podstawie decyzji całego planu ---
+    # Przy redukcji objętości/intensywności (deload, reduce_volume, niska regeneracja)
+    # podnieś docelowy RIR (obniż intensywność) dla ćwiczeń złożonych.
+    intensity_adjust = float(whole_plan.get("intensity_adjust") or 0.0)
+    if intensity_adjust < 0:
+        days_adapt = adapted.get("days") if isinstance(adapted, dict) else None
+        if isinstance(days_adapt, list):
+            for entry in days_adapt:
+                if not isinstance(entry, dict):
+                    continue
+                workout = entry.get("workout")
+                if not isinstance(workout, dict):
+                    continue
+                for item in workout.get("exercises") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    ex_obj = _resolve_exercise_obj(item)
+                    if ex_obj is None or ex_obj.type == "isolation":
+                        continue
+                    current_rir = str(item.get("target_rir") or "1-2")
+                    # Mapuj RIR na wyższą wartość (większy zapas = niższa intensywność).
+                    _rir_map = {
+                        "1-2": "2-3", "1": "2", "2-3": "3", "2": "2-3",
+                        "8.0-8.5": "7.5-8.0", "7.5-8.0": "7.0-7.5",
+                        "8.5-9.0": "8.0-8.5", "7.0-8.0": "7.0-7.5",
+                    }
+                    new_rir = _rir_map.get(current_rir)
+                    new_rpe = None
+                    if new_rir:
+                        item["target_rir"] = new_rir
+                    # Dostosuj RPE w parach z RIR.
+                    current_rpe = str(item.get("target_rpe") or "")
+                    if current_rpe in _rir_map:
+                        item["target_rpe"] = _rir_map[current_rpe]
+                    if new_rir or new_rpe:
+                        item["intensity_reduced"] = True
+                        item["reason_codes"] = list(item.get("reason_codes") or []) + ["LOW_RECOVERY_INTENSITY"]
+
     adapted["_evolve_adaptation"] = {
         "base_plan_fingerprint": _plan_fingerprint(plan),
         "source_session_ids": source_ids,

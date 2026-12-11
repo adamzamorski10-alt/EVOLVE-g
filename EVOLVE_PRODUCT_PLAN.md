@@ -3,8 +3,8 @@
 **Status:** Active — reliability and training-system quality focus  
 **Baseline:** EVOLVE-g / Training-coach  
 **Default branch:** main  
-**Product phase:** Stabilize the existing core loop → improve generator and whole-plan adaptation
-**Last reviewed:** 2026-12-10
+**Product phase:** Stabilize the existing core loop → improve generator and whole-plan adaptation → Training Quality 2.0 (volume, intensity, starting weights)  
+**Last reviewed:** 2026-12-11  
 **Current repository snapshot:** public `main` at `e1288362a92aff896fed7dca0dcb0927b11cfd40`
 
 > **Current checkpoint (2026-12-10):** The repository already contains generator v2, real training execution/history, progression, adaptive-plan revisions, recovery constraints, goals, Decision Engine and TODAY integration. The current public `main` CI is failing (run #845); the current-state report records exact failures. The local Training Intelligence Lab Phase 0 commit `d1b1753` was not present on public `main` during review, so it must be synchronized before agents rely on its evaluator/diagnostics. See [docs/EVOLVE_CURRENT_STATE.md](docs/EVOLVE_CURRENT_STATE.md) for the code map, confirmed status, blockers and next steps. Historical checkpoints below are retained as history, not as the current status ledger.
@@ -505,7 +505,19 @@ PROFILE → ASSESSMENT → PLAN → TODAY → TRAINING EXECUTION.
 
 ### NEXT
 - **Core Loop hardening:** connect assessment/profile constraints more deeply to plan selection (availability, equipment and basketball specialization) without breaking the existing deterministic generator.
+- **Training Quality 2.0 (dokończone):** poprawa jakości standardowych planów siłowych:
+  - Intensywność dostosowana do regeneracji — RIR/RPE zależne od `recovery_score` w generatorze i adaptacji całego planu.
+  - Priorytetowe zarządzanie objętością — grupy niskopriorytetowe obcinane do podłogi, wysokopriorytetowe zachowują pełny budżet.
+  - Ciężary początkowe — `weight_kg` wyliczone przez `estimate_starting_weight` na każdym ćwiczeniu z obciążeniem.
+  - Czytelna progresja — konkretny krok wagowy i reguła podwójnej progresji w outputcie planu.
 - Then continue with **History + Progress → rolling 1–2 week planning → basketball development → recovery → nutrition**.
+
+### Celowo odłożone (deferred)
+- Integracja koszykówki i innych sportów z planowaniem siłowym (brak automatycznej koordynacji obciążeń).
+- Treningi sportowe, motoryczne i specjalistyczne przygotowanie sportowe.
+- Nowy generator, nowy silnik progresji ani równoległy system adaptacji.
+- AI/LLM jako silnik decyzyjny.
+- Nowe bazy danych i infrastruktura produkcyjna poza tym, co już istnieje.
 
 ## 15. Current Delivery Checkpoint — 2026-10-25
 
