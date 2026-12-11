@@ -2,8 +2,15 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 import app.plan.deterministic as deterministic
 from app.exercises.data import get_exercise
+
+
+@pytest.fixture(autouse=True)
+def _plan_generator_v1(monkeypatch):
+    monkeypatch.setenv("PLAN_GENERATOR", "v1")
 
 
 def _user():

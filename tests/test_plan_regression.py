@@ -16,6 +16,11 @@ import pytest
 from app.plan.deterministic import build_deterministic_plan
 
 
+@pytest.fixture(autouse=True)
+def _plan_generator_v1(monkeypatch):
+    monkeypatch.setenv("PLAN_GENERATOR", "v1")
+
+
 def _first_int(value):
     m = re.search(r"\d+", str(value or ""))
     return int(m.group()) if m else None

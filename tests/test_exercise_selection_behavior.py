@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import json
-import os
 from types import SimpleNamespace
 
 import pytest
 
-os.environ["PLAN_GENERATOR"] = "v1"
-
 from app.plan.deterministic import build_deterministic_plan
+
+
+@pytest.fixture(autouse=True)
+def _plan_generator_v1(monkeypatch):
+    monkeypatch.setenv("PLAN_GENERATOR", "v1")
 
 
 def _make_user(*, frequency, days, level, equipment_list, focus, goal="masa mięśniowa"):
