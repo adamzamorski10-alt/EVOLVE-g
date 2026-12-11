@@ -24,9 +24,12 @@ from app.config import DATABASE_URL
 
 target_metadata = SQLModel.metadata
 
-# Set the sqlalchemy.url in the config
+# Set the sqlalchemy.url in the config.
+# Użyj znormalizowanego DATABASE_URL z app.config (schemat postgresql+psycopg://),
+# a nie surowej zmiennej środowiskowej (postgres:// od Render/Neon), aby Alembic
+# i aplikacja posługiwały się tym samym sterownikiem psycopg 3.
 current_url = config.get_main_option("sqlalchemy.url")
-live_url = os.getenv("DATABASE_URL") or DATABASE_URL
+live_url = DATABASE_URL
 if not current_url or "driver://user:pass" in current_url:
     config.set_main_option("sqlalchemy.url", live_url)
 

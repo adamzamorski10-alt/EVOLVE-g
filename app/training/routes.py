@@ -2568,7 +2568,7 @@ def _build_adaptive_plan(user_id: str, session: Session) -> tuple[dict, list[str
             rev_plan = json.loads(latest_rev.applied_plan_json or "{}")
             rev_meta = rev_plan.get("_evolve_adaptation") if isinstance(rev_plan, dict) else None
             if isinstance(rev_meta, dict):
-                previous_whole_decision = rev_meta.get("whole_plan_decision")
+                previous_whole_decision = (rev_meta.get("whole_plan_decision") or {}).get("decision")
     except Exception:
         previous_whole_decision = None
 

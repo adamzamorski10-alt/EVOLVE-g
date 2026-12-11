@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session, select
 
@@ -627,6 +627,405 @@ def app_get_plan(
     except Exception as exc:
         print(f"[FitAI][app_get_plan] ERROR user_id={user.id} - {type(exc).__name__}: {exc}")
         return {**_EMPTY, "source": "error"}
+
+
+def _export_value(value: object, empty: str = "—") -> str:
+    if value is None:
+        return empty
+    if isinstance(value, (list, tuple, set)):
+        items = [str(v) for v in value if v is not None]
+        return empty if not items else ", ".join(items)
+    text = str(value).strip()
+    return text if text else empty
+
+
+def _export_bool(value: object, true_label: str = "tak", false_label: str = "nie") -> str:
+    return true_label if bool(value) else false_label
+
+
+def _build_export_txt(plan: dict, user: UserDB) -> str:
+    """Buduje czytelną zawartość pliku .txt z eksportem planu treningowego.
+
+    Dane profilu pochodzą ze snapshotu `_evolve_core.profile_inputs` zapisanego
+    w momencie generowania planu — nie z bieżącego profilu, który mógł się
+    zmienić. Pola, których brak w snapshotcie (imię, płeć, wzrost), pokazano
+    jako bieżące dane konta z wyraźnym oznaczeniem.
+    """
+    lines: list[str] = []
+
+    core = plan.get("_evolve_core")
+    if not isinstance(core, dict):
+        core = {}
+    profile_inputs = core.get("profile_inputs")
+    if not isinstance(profile_inputs, dict):
+        profile_inputs = {}
+    assessment_inputs = core.get("assessment_inputs")
+    if not isinstance(assessment_inputs, dict):
+        assessment_inputs = {}
+    planner = plan.get("_planner")
+    if not isinstance(planner, dict):
+        planner = {}
+
+    days = plan.get("days")
+    if not isinstance(days, list):
+        days = []
+
+    generated_at = plan.get("generated_at")
+    plan_source = core.get("planning_source") or plan.get("source") or "nieznany"
+    schema_version = core.get("schema_version")
+
+    training_days = [
+        d for d in days
+        if isinstance(d, dict) and str(d.get("day_type", "")).lower() != "rest"
+    ]
+    rest_days = [
+        d for d in days
+        if isinstance(d, dict) and str(d.get("day_type", "")).lower() == "rest"
+    ]
+
+    # ----- Nagłówek -----
+    lines.append("EVOLVE — EKSPORT PLANU TRENINGOWEGO")
+    lines.append("=" * 44)
+    lines.append("")
+    lines.append(f"Data wygenerowania: {_export_value(generated_at)}")
+    lines.append(f"Źródło danych: zapisany plan użytkownika (weekly_plan_json)")
+    lines.append(f"Typ/źródło planu: {plan_source}")
+    lines.append(f"Wersja schematu planu: {_export_value(schema_version)}")
+    git_sha = core.get("git_sha")
+    if git_sha:
+        lines.append(f"Kod źródłowy (git): {str(git_sha)[:10]}")
+    lines.append("")
+    lines.append("Wygenerowane przez EVOLVE — determinanty treningowe i zestawienie ćwiczeń.")
+    lines.append("Plik zawiera wyłącznie dane planu i profilu; nie zawiera haseł ani innych poufnych danych dostępowych.")
+    lines.append("")
+
+    # ----- A. Informacje o użytkowniku -----
+    lines.append("-" * 44)
+    lines.append("A. INFORMACJE O UŻYTKOWNIKU")
+    lines.append("-" * 44)
+    lines.append("")
+    lines.append("Dane użyte do wygenerowania planu (snapshot z momentu generowania):")
+    lines.append(f"  Wiek: {_export_value(profile_inputs.get('age'))} lat")
+    lines.append(f"  Płeć: — (nie było w snapshotcie wejść generatora)")
+    lines.append(f"  Wzrost: — cm (nie było w snapshotcie wejść generatora)")
+    lines.append(f"  Masa ciała: {_export_value(profile_inputs.get('weight'))} kg")
+    lines.append(f"  Docelowa masa ciała: {_export_value(profile_inputs.get('target_weight'))} kg")
+    lines.append(f"  Cel treningowy: {_export_value(profile_inputs.get('goal'))}")
+    lines.append(f"  Częstotliwość treningów: {_export_value(profile_inputs.get('frequency'))}")
+    lines.append(f"  Poziom zaawansowania (trening_experience): {_export_value(profile_inputs.get('training_experience'))}")
+    lines.append(f"  Doświadczenie siłowe (strength_training_experience): {_export_value(profile_inputs.get('strength_training_experience'))}")
+    lines.append(f"  Priorytety mięśniowe: {_export_value(profile_inputs.get('training_focus'))}")
+    lines.append(f"  Obszary do poprawy: {_export_value(profile_inputs.get('improvement_areas'))}")
+    lines.append(f"  Dostępny sprzęt: {_export_value(profile_inputs.get('available_equipment'))}")
+    lines.append(f"  Sprzęt profilu (equipment): {_export_value(profile_inputs.get('equipment'))}")
+    lines.append(f"  Ćwiczenia do uniknięcia: {_export_value(profile_inputs.get('avoid_exercises'))}")
+    lines.append(f"  Lokalizacje treningowe: {_export_value(profile_inputs.get('training_locations'))}")
+    lines.append(f"  Dostępność treningowa (dni): {_export_value((profile_inputs.get('training_availability') or {}).get('days'))}")
+    avail = profile_inputs.get('training_availability')
+    if isinstance(avail, dict):
+        lines.append(f"  Czas sesji: {_export_value(avail.get('session_duration_minutes'))} min")
+        windows = avail.get('windows')
+        if isinstance(windows, dict) and windows:
+            lines.append("  Okna godzinowe:")
+            for day, win in sorted(windows.items()):
+                if isinstance(win, dict):
+                    lines.append(f"    - {day}: {_export_value(win.get('start'))} - {_export_value(win.get('end'))}")
+    lines.append(f"  Ograniczenia zdrowotne: {_export_value(profile_inputs.get('health_limitations'))}")
+    lines.append(f"  Kontuzje: {_export_value(profile_inputs.get('injuries'))}")
+    lines.append(f"  Sport: {_export_value(profile_inputs.get('sport_focus'))}")
+    lines.append(f"  Specjalizacja sportowa: {_export_value(profile_inputs.get('sport_specialization'))}")
+    lines.append(f"  Dni treningu sportowego: {_export_value(profile_inputs.get('sport_training_days'))}")
+    sched = profile_inputs.get('sport_training_schedule')
+    if isinstance(sched, dict):
+        lines.append("  Harmonogram treningu sportowego:")
+        for day, win in sorted(sched.items()):
+            if isinstance(win, dict):
+                lines.append(f"    - {day}: {_export_value(win.get('start'))} - {_export_value(win.get('end'))}")
+    lines.append(f"  Pozycja w koszykówce: {_export_value(profile_inputs.get('basketball_position'))}")
+    lines.append(f"  Typ hantli: {_export_value(profile_inputs.get('dumbbell_type'))}")
+    lines.append(f"  Maksymalna waga jednej hantli: {_export_value(profile_inputs.get('dumbbell_max_kg_per_dumbbell'))} kg")
+    lines.append(f"  Inkrement hantli: {_export_value(profile_inputs.get('dumbbell_increment_kg'))} kg")
+    lines.append("")
+    lines.append("Bieżące dane konta (imię, płeć i wzrost nie były częścią snapshotu wejść")
+    lines.append("generatora; pokazano aktualne wartości — mogą się różnić od stanu przy generowaniu):")
+    lines.append(f"  Imię: {_export_value(getattr(user, 'name', None))}")
+    lines.append(f"  Płeć: {_export_value(getattr(user, 'gender', None))}")
+    lines.append(f"  Wzrost: {_export_value(getattr(user, 'height', None))} cm")
+    lines.append("")
+
+    # ----- B. Informacje o planie -----
+    lines.append("-" * 44)
+    lines.append("B. INFORMACJE O PLANIE")
+    lines.append("-" * 44)
+    lines.append("")
+    lines.append(f"Nazwa/typ planu: {plan_source}")
+    lines.append(f"Data wygenerowania: {_export_value(generated_at)}")
+    lines.append(f"Liczba dni w planie: {len(days)}")
+    lines.append(f"Liczba dni treningowych: {len(training_days)}")
+    lines.append(f"Liczba dni regeneracji: {len(rest_days)}")
+    lines.append("")
+    lines.append("Podział treningowy (kolejność dni):")
+    for idx, day in enumerate(days, start=1):
+        if not isinstance(day, dict):
+            continue
+        day_name = _export_value(day.get("day"))
+        day_type = str(day.get("day_type", "")).lower()
+        workout = day.get("workout")
+        title = _export_value(workout.get("title")) if isinstance(workout, dict) else "—"
+        focus = _export_value(workout.get("focus")) if isinstance(workout, dict) else ""
+        label = "trening" if day_type != "rest" else "regeneracja / odpoczynek"
+        focus_text = f" — {focus}" if focus and focus != "—" else ""
+        lines.append(f"  {idx}. {day_name} ({label}): {title}{focus_text}")
+    lines.append("")
+
+    weekly_summary = planner.get("weekly_summary")
+    volume_budget = planner.get("volume_budget")
+    notes = planner.get("notes")
+    lines.append("Główne założenia planu:")
+    lines.append(f"  Cel treningowy: {_export_value(profile_inputs.get('goal'))}")
+    lines.append(f"  Częstotliwość: {_export_value(profile_inputs.get('frequency'))} treningów w tygodniu")
+    if isinstance(weekly_summary, dict) and weekly_summary:
+        lines.append(f"  Podsumowanie tygodnia: {weekly_summary}")
+    if isinstance(volume_budget, dict) and volume_budget:
+        lines.append(f"  Budżet objętości: {volume_budget}")
+    if isinstance(notes, list) and notes:
+        lines.append("  Uwagi generatora:")
+        for note in notes:
+            lines.append(f"    - {note}")
+    elif not weekly_summary and not volume_budget and not notes:
+        lines.append("  Brak dodatkowych założeń zapisanych w planie.")
+    lines.append("")
+
+    # ----- C. Szczegółowy plan treningowy -----
+    lines.append("-" * 44)
+    lines.append("C. SZCZEGÓŁOWY PLAN TRENINGOWY")
+    lines.append("-" * 44)
+    lines.append("")
+
+    day_index = 0
+    for day in days:
+        if not isinstance(day, dict):
+            continue
+        day_index += 1
+        day_name = _export_value(day.get("day"))
+        day_type = str(day.get("day_type", "")).lower()
+        is_sport = bool(day.get("is_sport_session"))
+        workout = day.get("workout")
+        if not isinstance(workout, dict):
+            workout = {}
+        title = _export_value(workout.get("title"))
+        focus = _export_value(workout.get("focus"))
+        estimated_minutes = _export_value(workout.get("estimated_minutes"))
+        locations = workout.get("locations")
+        if not isinstance(locations, list):
+            locations = []
+        location_names = ", ".join(
+            str(loc.get("name")) for loc in locations if isinstance(loc, dict) and loc.get("name")
+        ) if locations else ""
+
+        if day_type == "rest":
+            lines.append(f"Dzień {day_index} — {day_name}")
+            lines.append("  Typ: regeneracja / odpoczynek")
+            lines.append("")
+            continue
+
+        kind_label = "sesja sportowa / drille" if is_sport else "trening siłowy"
+        lines.append(f"Dzień {day_index} — {day_name} ({kind_label})")
+        lines.append(f"  Tytuł: {title}")
+        if focus and focus != "—":
+            lines.append(f"  Kierunek: {focus}")
+        if estimated_minutes and estimated_minutes != "—":
+            lines.append(f"  Szacowany czas: {estimated_minutes} min")
+        if location_names:
+            lines.append(f"  Lokalizacja/e: {location_names}")
+        lines.append("")
+
+        exercises = workout.get("exercises")
+        if not isinstance(exercises, list):
+            exercises = []
+        if not exercises:
+            lines.append("  Brak przypisanych ćwiczeń.")
+            lines.append("")
+            continue
+
+        lines.append("  Ćwiczenia (kolejność wykonania):")
+        for ex_idx, ex in enumerate(exercises, start=1):
+            if not isinstance(ex, dict):
+                continue
+            lines.append(f"    {ex_idx}. {_export_value(ex.get('name'))}")
+            key = _export_value(ex.get("exercise_key"))
+            if key and key != "—":
+                lines.append(f"       Klucz ćwiczenia: {key}")
+            sets = _export_value(ex.get("sets"))
+            reps = _export_value(ex.get("reps"))
+            reps_range = _export_value(ex.get("reps_range"))
+            lines.append(f"       Serie: {sets}")
+            rep_line = "       Zakres powtórzeń: "
+            if reps_range and reps_range != "—":
+                rep_line += reps_range
+            elif reps and reps != "—":
+                rep_line += reps
+            else:
+                rep_line += "—"
+            lines.append(rep_line)
+
+            weight_kg = ex.get("weight_kg")
+            weight_basis = _export_value(ex.get("weight_basis"))
+            weight_instruction = _export_value(ex.get("weight_instruction"))
+            if weight_kg is not None:
+                lines.append(f"       Sugerowany ciężar początkowy: {weight_kg} kg ({weight_basis})")
+            elif weight_basis and weight_basis != "—":
+                lines.append(f"       Ciężar początkowy: {weight_basis}")
+            else:
+                lines.append("       Sugerowany ciężar początkowy: —")
+            if weight_instruction and weight_instruction != "—":
+                lines.append(f"       Wskazówka doboru ciężaru: {weight_instruction}")
+
+            target_rir = _export_value(ex.get("target_rir"))
+            target_rpe = _export_value(ex.get("target_rpe"))
+            intensity_parts = []
+            if target_rir and target_rir != "—":
+                intensity_parts.append(f"RIR {target_rir}")
+            if target_rpe and target_rpe != "—":
+                intensity_parts.append(f"RPE {target_rpe}")
+            lines.append("       Docelowe wysiłek: " + (" / ".join(intensity_parts) if intensity_parts else "—"))
+
+            rest_seconds = ex.get("rest_seconds")
+            if rest_seconds is not None:
+                lines.append(f"       Przerwa między seriami: {rest_seconds} s")
+            else:
+                lines.append("       Przerwa między seriami: —")
+
+            tempo = _export_value(ex.get("tempo"))
+            if tempo and tempo != "—":
+                lines.append(f"       Tempo: {tempo}")
+
+            how_to = _export_value(ex.get("how_to"))
+            notes_ex = _export_value(ex.get("notes"))
+            if how_to and how_to != "—":
+                lines.append(f"       Wskazówki wykonania (how_to): {how_to}")
+            if notes_ex and notes_ex != "—" and notes_ex != how_to:
+                lines.append(f"       Uwagi (notes): {notes_ex}")
+
+            muscles = _export_value(ex.get("primary_muscles"))
+            if muscles and muscles != "—":
+                lines.append(f"       Partie mięśniowe: {muscles}")
+
+            progression_rule = _export_value(ex.get("progression_rule"))
+            if progression_rule and progression_rule != "—":
+                lines.append(f"       Zasada progresji: {progression_rule}")
+            effort = _export_value(ex.get("effort"))
+            if effort and effort != "—":
+                lines.append(f"       Wysiłek: {effort}")
+            calibration = ex.get("calibration_required")
+            if calibration is True:
+                lines.append("       Kalibracja: wymagana na pierwszej sesji")
+            lines.append("")
+        lines.append("")
+
+    # ----- D. Progresja i zalecenia -----
+    lines.append("-" * 44)
+    lines.append("D. PROGRESJA I ZALECENIA")
+    lines.append("-" * 44)
+    lines.append("")
+
+    progression_rules: list[str] = []
+    intensity_notes: list[str] = []
+    recovery_notes: list[str] = []
+    general_notes: list[str] = []
+
+    for day in days:
+        if not isinstance(day, dict):
+            continue
+        workout = day.get("workout")
+        if not isinstance(workout, dict):
+            continue
+        for ex in workout.get("exercises", []):
+            if not isinstance(ex, dict):
+                continue
+            rule = ex.get("progression_rule")
+            if rule and rule not in progression_rules:
+                progression_rules.append(str(rule))
+            note = ex.get("notes")
+            if note and note not in general_notes:
+                general_notes.append(str(note))
+
+    if isinstance(assessment_inputs, dict) and assessment_inputs:
+        rec = assessment_inputs.get("recovery_score")
+        if rec is not None:
+            recovery_notes.append(f"Wynik regeneracji z oceny: {rec} / 10")
+
+    lines.append("Zasady progresji:")
+    if progression_rules:
+        for rule in progression_rules:
+            lines.append(f"  - {rule}")
+    else:
+        lines.append("  Brak zapisanych zasad progresji dla ćwiczeń.")
+    lines.append("")
+
+    lines.append("Warunki zwiększania ciężaru lub liczby powtórzeń:")
+    if progression_rules:
+        lines.append("  Postępuj zgodnie z zasadą progresji przypisaną do każdego ćwiczenia powyżej.")
+        lines.append("  Zwiększaj ciężar lub liczbę powtórzeń tylko przy zachowaniu założonego RIR/RPE i techniki.")
+    else:
+        lines.append("  Brak szczegółowych warunków progresji w planie.")
+    lines.append("")
+
+    lines.append("Intensywność i regeneracja:")
+    if recovery_notes:
+        for note in recovery_notes:
+            lines.append(f"  - {note}")
+    if intensity_notes:
+        for note in intensity_notes:
+            lines.append(f"  - {note}")
+    if not recovery_notes and not intensity_notes:
+        lines.append("  Brak szczegółowych zapisów intensywności/regeneracji.")
+    lines.append("")
+
+    lines.append("Pozostałe zalecenia zapisane w planie:")
+    if general_notes:
+        for note in general_notes:
+            lines.append(f"  - {note}")
+    else:
+        lines.append("  Brak dodatkowych notatek.")
+    lines.append("")
+
+    lines.append("-" * 44)
+    lines.append("Koniec eksportu. Plik wygenerowany przez EVOLVE — nie zawiera poufnych danych dostępowych.")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+@router.get("/export-txt", tags=["plan"])
+def export_plan_txt(
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Eksportuje aktualny zapisany plan treningowy do pliku .txt (UTF-8).
+
+    Zawartość pochodzi z zapisanego planu (weekly_plan_json), w tym ze
+    snapshotu profilu użytego przy generowaniu (_evolve_core.profile_inputs),
+    a nie z bieżącego profilu użytkownika.
+    """
+    if not user.weekly_plan_json:
+        raise HTTPException(status_code=404, detail="Nie wygenerowano jeszcze planu treningowego.")
+    plan = user.get_dict("weekly_plan_json")
+    if not isinstance(plan, dict) or not plan.get("days"):
+        raise HTTPException(status_code=404, detail="Plan treningowy jest pusty lub uszkodzony.")
+
+    content = _build_export_txt(plan, user)
+    today = datetime.now().date().isoformat()
+    filename = f"EVOLVE_Training_Plan_{today}.txt"
+
+    return Response(
+        content=content.encode("utf-8"),
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
 
 
 @router.put("/current", tags=["plan"])

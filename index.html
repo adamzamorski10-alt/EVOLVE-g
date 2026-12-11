@@ -15060,6 +15060,46 @@
       }
     }
 
+    async function exportPlanTxt() {
+      const token = localStorage.getItem('fitai_token');
+      if (!token) {
+        if (typeof showToast === 'function') showToast('Zaloguj się, aby eksportować plan.', 'warning');
+        else alert('Zaloguj się, aby eksportować plan.');
+        return;
+      }
+      const hasPlan = _smartPlanState._backendPlan || (_smartPlanState.generatedPlan && Object.keys(_smartPlanState.generatedPlan).length > 0);
+      if (!hasPlan) {
+        if (typeof showToast === 'function') showToast('Najpierw wygeneruj plan, którego chcesz wyeksportować.', 'warning');
+        else alert('Najpierw wygeneruj plan, którego chcesz wyeksportować.');
+        return;
+      }
+      const base = (typeof window.API_BASE === 'string') ? window.API_BASE : '';
+      try {
+        const res = await fetch(base + '/app/plan/export-txt', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(function () { return {}; });
+          throw new Error(data.detail || 'Nie udało się wyeksportować planu.');
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const cd = res.headers.get('content-disposition') || '';
+        const m = cd.match(/filename="?([^";]+)"?/);
+        a.download = m ? m[1] : 'EVOLVE_Training_Plan.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        if (typeof showToast === 'function') showToast('✅ Plan wyeksportowany do pliku TXT.', 'success');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('⚠️ ' + String(err.message || err), 'warning');
+        else alert(String(err));
+      }
+    }
+
     function renderSmartPlanPreview(plan) {
       const container = document.getElementById('smartPlanPreviewArea');
       if (!container) return;
@@ -34620,6 +34660,11 @@
             class="px-4 py-1.5 rounded-xl text-xs font-bold transition-all"
             style="background:linear-gradient(135deg,rgba(0,229,255,0.2),rgba(124,58,237,0.25));border:1px solid rgba(0,229,255,0.45);color:#00e5ff;">
             ⚡ Przelicz i Odśwież Plan
+          </button>
+          <button type="button" onclick="exportPlanTxt()"
+            class="px-4 py-1.5 rounded-xl text-xs font-bold transition-all"
+            style="background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);color:#34d399;">
+            📄 Eksportuj plan do TXT
           </button>
         </div>
 

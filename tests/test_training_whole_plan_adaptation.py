@@ -22,6 +22,7 @@ from app.models import (
     TrainingSetResultDB,
     UserDB,
 )
+from app.plan.generator_v2 import build_split_plan
 from app.training.routes import (
     _analyze_exercise_stagnation,
     _apply_volume_adjustment,
@@ -929,3 +930,62 @@ def test_build_adaptive_plan_never_increases_volume_without_budget():
     if "BUDGET_HEADROOM_UNVERIFIED" in wp["reason_codes"]:
         assert wp["decision"] == "maintain"
         assert wp["volume_adjust"] == 0
+
+
+def test_build_adaptive_plan_hysteresis_with_previous_dict_decision():
+    """Regresja: previously applied whole_plan_decision jest dictem, nie stringiem.
+
+    Poprzednia rewizja adaptacji zapisuje cały whole_plan (dict) pod kluczem
+    ``whole_plan_decision``. Przy kolejnym wywołaniu _build_adaptive_plan wartość
+    ta była używana w ``in {"reduce_volume", "deload"}``, co rzucało
+    ``unhashable type: dict``. Poprawka wydobywa samo pole ``decision`` (string).
+    """
+    import json as _json
+
+    db = _make_session_db()
+    user = _make_user(db)
+    user.age = 28
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    plan = build_split_plan(user)
+    user.set_dict("weekly_plan_json", plan)
+    db.add(user)
+    db.commit()
+
+    exercise_keys = []
+    for day in plan["days"]:
+        if day.get("day_type") == "rest":
+            continue
+        for ex in day["workout"].get("exercises", []):
+            exercise_keys.append(ex.get("exercise_key") or ex.get("exercise_id") or ex["name"])
+
+    for key in exercise_keys:
+        _make_progression(db, user.id, key, sessions_without_progress=0)
+
+    base = date(2026, 10, 1)
+    for week in range(4):
+        _make_completed_session(db, user.id, base + timedelta(weeks=week), exercise_keys, final_rpe=6)
+
+    # Pierwsza adaptacja — zapisujemy rewizję (whole_plan_decision jako dict).
+    first, _, _ = _build_adaptive_plan(user.id, db)
+    revision = AdaptivePlanRevisionDB(
+        user_id=user.id,
+        source_session_ids_json=_json.dumps([]),
+        previous_plan_json=_json.dumps({}),
+        applied_plan_json=_json.dumps(first, ensure_ascii=False),
+        decision_summary_json=_json.dumps({}),
+        version=1,
+    )
+    db.add(revision)
+    db.commit()
+
+    # Druga adaptacja: histereza porównuje poprzednią decyzję (dict) ze stringami.
+    # Przed poprawką: TypeError cannot use 'dict' as a set element.
+    second, _, _ = _build_adaptive_plan(user.id, db)
+    wp = second["_evolve_adaptation"]["whole_plan_decision"]
+    assert "decision" in wp
+    assert wp["decision"] in (
+        "maintain", "increase_volume", "reduce_volume", "deload", "reduce_frequency",
+    )
