@@ -475,15 +475,16 @@ def _build_deterministic_plan_v1(
 
     raw_equipment = user.get_list("available_equipment_json")
     if not raw_equipment and getattr(user, "equipment", None):
-        preset_map = {
-            "gym_full": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"],
-            "gym_free": ["sztanga", "hantle", "ławka", "poręcze"],
-            "dumbbells": ["hantle", "ławka"],
-            "bodyweight": [],
-            "court": ["piłka", "kosz"],
-            "hybrid": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia", "piłka", "kosz"],
-        }
-        raw_equipment = preset_map.get(str(getattr(user, "equipment", "")), [])
+        equipment_preset = str(getattr(user, "equipment", "")).strip()
+        if equipment_preset and equipment_preset != "gym_full":
+            preset_map = {
+                "gym_free": ["sztanga", "hantle", "ławka", "poręcze"],
+                "dumbbells": ["hantle", "ławka"],
+                "bodyweight": [],
+                "court": ["piłka", "kosz"],
+                "hybrid": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia", "piłka", "kosz"],
+            }
+            raw_equipment = preset_map.get(equipment_preset, [])
     equipment = _equipment_aliases(raw_equipment)
 
     avoid_exercises = _normalized_constraints(user.get_list("avoid_exercises_json"))

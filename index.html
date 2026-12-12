@@ -14809,11 +14809,22 @@
           });
         }
 
+        // Pobierz aktualny profil użytkownika, aby przekazać kompletne ustawienia sprzętowe
+        // przed wygenerowaniem planu. Nie tworzymy drugiego źródła prawdy – czytamy
+        // te same wartości, które są już zapisane w profilu użytkownika.
+        var curProf = typeof getCurrentProfile === 'function' ? getCurrentProfile() : null;
+        var curEquip = curProf && Array.isArray(curProf.equipment) ? curProf.equipment.filter(Boolean) : [];
+        var curDumbbellMax = curProf && curProf.dumbbellMaxKg != null ? Number(curProf.dumbbellMaxKg) : null;
+        var curDumbbellInc = curProf && curProf.dumbbellIncKg != null ? Number(curProf.dumbbellIncKg) : null;
+
         var profilePayload = {
           frequency: fullDays.length + ' razy w tygodniu',
           training_focus: trainingFocus,
-          improvement_areas: improvementAreas
+          improvement_areas: improvementAreas,
+          available_equipment: curEquip
         };
+        if (curDumbbellMax != null && Number.isFinite(curDumbbellMax) && curDumbbellMax >= 0) profilePayload.dumbbell_max_kg_per_dumbbell = curDumbbellMax;
+        if (curDumbbellInc != null && Number.isFinite(curDumbbellInc) && curDumbbellInc >= 0) profilePayload.dumbbell_increment_kg = curDumbbellInc;
         if (sport) profilePayload.sport_focus = sport;
         if (updatedLocations) profilePayload.training_locations = updatedLocations;
 

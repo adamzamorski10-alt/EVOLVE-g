@@ -130,7 +130,7 @@ def estimate_starting_weight(
         "horizontal_push": 0.55,
         "vertical_push": 0.35,
         "horizontal_pull": 0.50,
-        "vertical_pull": 0.00,  # najczęściej podciąganie lub wyciąg
+        "vertical_pull": 0.20,  # wyciąg/podciąganie – 0.0 tylko dla ćwiczeń własnym ciałem (wcześniejszy return)
         "lunge": 0.30,
         "core": 0.00,
         "isolation": 0.12,

@@ -1172,6 +1172,15 @@ def _priority_weight_for_muscle(volume_key: str, priority_scores: dict[str, int]
     """
     polish = _VOLUME_KEY_TO_POLISH.get(volume_key, "")
     score = priority_scores.get(polish, 0)
+    # Jeśli użytkownik podał ocenę dla konkretnej podgrupy nóg (uda, pośladki,
+    # łydki), użyj jej zamiast ogólnego "nogi". W przeciwnym razie "nogi" działa
+    # jako fallback dla wszystkich podgrup nóg (wsteczna kompatybilność).
+    _LEG_SPECIFIC = {"quads": "uda", "hamstrings": "uda", "glutes": "pośladki", "calves": "łydki"}
+    specific_polish = _LEG_SPECIFIC.get(volume_key)
+    if specific_polish:
+        specific_score = priority_scores.get(specific_polish, 0)
+        if specific_score > 0:
+            score = specific_score
     return max(0.0, min(1.0, score / 10.0))
 
 
@@ -2934,15 +2943,19 @@ def build_split_plan(
 
     raw_equipment = user.get_list("available_equipment_json")
     if not raw_equipment and getattr(user, "equipment", None):
-        preset_map = {
-            "gym_full": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"],
-            "gym_free": ["sztanga", "hantle", "ławka", "poręcze"],
-            "dumbbells": ["hantle", "ławka"],
-            "bodyweight": [],
-            "court": ["piłka", "kosz"],
-            "hybrid": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia", "piłka", "kosz"],
-        }
-        raw_equipment = preset_map.get(str(getattr(user, "equipment", "")), [])
+        equipment_preset = str(getattr(user, "equipment", "")).strip()
+        # Nie używaj domyślnego "gym_full" jako źródła sprzętu – odblokowałoby
+        # to cały sprzęt dla użytkowników, którzy nie skonfigurowali wyposażenia.
+        # Preset używany tylko gdy użytkownik jawnie wybrał wartość inną niż domyślna.
+        if equipment_preset and equipment_preset != "gym_full":
+            preset_map = {
+                "gym_free": ["sztanga", "hantle", "ławka", "poręcze"],
+                "dumbbells": ["hantle", "ławka"],
+                "bodyweight": [],
+                "court": ["piłka", "kosz"],
+                "hybrid": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia", "piłka", "kosz"],
+            }
+            raw_equipment = preset_map.get(equipment_preset, [])
     equipment = _equipment_aliases(raw_equipment)
     has_equipment_preset = ("gym" in equipment) or ("dumbbell" in equipment)
 
@@ -4160,62 +4173,79 @@ def build_split_plan(
                 ex["effort"] = "submaximal"
 
             # --- Ciężar początkowy i instrukcja doboru obciążenia ---
+            _BODYWEIGHT_EQ = {"bodyweight", "pullup_bar", "table_or_low_bar", "mat"}
             if ex_obj is not None and ex_obj.type != "isolation":
-                _user_weight = getattr(user, "weight", None) or 70.0
-                _user_gender = getattr(user, "gender", None) or ""
-                _user_level = strength_level or "beginner"
-                _user_equipment = list(equipment) if equipment else []
-                _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
-                _movement = getattr(ex_obj, "movement_pattern", "") or ""
-                _start_weight = estimate_starting_weight(
-                    user_weight_kg=float(_user_weight),
-                    exercise_type="compound",
-                    movement_pattern=_movement,
-                    gender=_user_gender,
-                    training_level=_user_level,
-                    equipment=_user_equipment,
-                    dumbbell_max_kg_per_dumbbell=_dumbbell_max,
-                    dumbbell_increment_kg=None,
-                )
-                if _start_weight > 0:
-                    ex["weight_kg"] = round(_start_weight, 1)
-                    ex["weight_basis"] = "estimated"
-                    ex["weight_instruction"] = (
-                        f"Startuj od {round(_start_weight, 1)} kg (szacunkowo, na podstawie masy ciała i poziomu). "
-                        f"Dobierz tak, by completing wszystkie serie z RIR {prescription['target_rir']}."
-                    )
-                else:
+                _ex_eq = set(getattr(ex_obj, "equipment", []) or [])
+                _is_bodyweight_ex = _ex_eq <= _BODYWEIGHT_EQ
+                if _is_bodyweight_ex:
                     ex["weight_kg"] = 0.0
                     ex["weight_basis"] = "bodyweight"
                     ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
+                else:
+                    _user_weight = getattr(user, "weight", None) or 70.0
+                    _user_gender = getattr(user, "gender", None) or ""
+                    _user_level = strength_level or "beginner"
+                    _user_equipment = list(equipment) if equipment else []
+                    _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
+                    _dumbbell_inc = getattr(user, "dumbbell_increment_kg", None)
+                    _movement = getattr(ex_obj, "movement_pattern", "") or ""
+                    _start_weight = estimate_starting_weight(
+                        user_weight_kg=float(_user_weight),
+                        exercise_type="compound",
+                        movement_pattern=_movement,
+                        gender=_user_gender,
+                        training_level=_user_level,
+                        equipment=_user_equipment,
+                        dumbbell_max_kg_per_dumbbell=_dumbbell_max,
+                        dumbbell_increment_kg=_dumbbell_inc,
+                    )
+                    if _start_weight > 0:
+                        ex["weight_kg"] = round(_start_weight, 1)
+                        ex["weight_basis"] = "estimated"
+                        ex["weight_instruction"] = (
+                            f"Startuj od {round(_start_weight, 1)} kg (szacunkowo, na podstawie masy ciała i poziomu). "
+                            f"Dobierz tak, by completing wszystkie serie z RIR {prescription['target_rir']}."
+                        )
+                    else:
+                        ex["weight_kg"] = 0.0
+                        ex["weight_basis"] = "bodyweight"
+                        ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
             elif ex_obj is not None and ex_obj.type == "isolation":
-                _user_weight = getattr(user, "weight", None) or 70.0
-                _user_gender = getattr(user, "gender", None) or ""
-                _user_level = strength_level or "beginner"
-                _user_equipment = list(equipment) if equipment else []
-                _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
-                _movement = getattr(ex_obj, "movement_pattern", "") or ""
-                _start_weight = estimate_starting_weight(
-                    user_weight_kg=float(_user_weight),
-                    exercise_type="isolation",
-                    movement_pattern=_movement,
-                    gender=_user_gender,
-                    training_level=_user_level,
-                    equipment=_user_equipment,
-                    dumbbell_max_kg_per_dumbbell=_dumbbell_max,
-                    dumbbell_increment_kg=None,
-                )
-                if _start_weight > 0:
-                    ex["weight_kg"] = round(_start_weight, 1)
-                    ex["weight_basis"] = "estimated"
-                    ex["weight_instruction"] = (
-                        f"Startuj od {round(_start_weight, 1)} kg (szacunkowo). "
-                        f"Dobierz tak, by completing wszystkie serie z RIR {prescription['target_rir']}."
-                    )
-                else:
+                _ex_eq = set(getattr(ex_obj, "equipment", []) or [])
+                _is_bodyweight_ex = _ex_eq <= _BODYWEIGHT_EQ
+                if _is_bodyweight_ex:
                     ex["weight_kg"] = 0.0
                     ex["weight_basis"] = "bodyweight"
                     ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
+                else:
+                    _user_weight = getattr(user, "weight", None) or 70.0
+                    _user_gender = getattr(user, "gender", None) or ""
+                    _user_level = strength_level or "beginner"
+                    _user_equipment = list(equipment) if equipment else []
+                    _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
+                    _dumbbell_inc = getattr(user, "dumbbell_increment_kg", None)
+                    _movement = getattr(ex_obj, "movement_pattern", "") or ""
+                    _start_weight = estimate_starting_weight(
+                        user_weight_kg=float(_user_weight),
+                        exercise_type="isolation",
+                        movement_pattern=_movement,
+                        gender=_user_gender,
+                        training_level=_user_level,
+                        equipment=_user_equipment,
+                        dumbbell_max_kg_per_dumbbell=_dumbbell_max,
+                        dumbbell_increment_kg=_dumbbell_inc,
+                    )
+                    if _start_weight > 0:
+                        ex["weight_kg"] = round(_start_weight, 1)
+                        ex["weight_basis"] = "estimated"
+                        ex["weight_instruction"] = (
+                            f"Startuj od {round(_start_weight, 1)} kg (szacunkowo). "
+                            f"Dobierz tak, by completing wszystkie serie z RIR {prescription['target_rir']}."
+                        )
+                    else:
+                        ex["weight_kg"] = 0.0
+                        ex["weight_basis"] = "bodyweight"
+                        ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
             else:
                 ex["weight_kg"] = 0.0
                 ex["weight_basis"] = "unknown"

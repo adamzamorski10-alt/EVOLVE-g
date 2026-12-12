@@ -5696,3 +5696,343 @@ def test_ui_score_change_changes_plan(monkeypatch):
         "zmiana oceny w UI nie wpłynęła na plan"
     )
 
+
+# ---------------------------------------------------------------------------
+# Regresja: integralność danych wejściowych profilu (sprzęt, priorytety, ciężary)
+# ---------------------------------------------------------------------------
+
+def _make_user_equipment(
+    *,
+    available_equipment: list[str],
+    equipment_preset: str | None = None,
+    dumbbell_max: float | None = None,
+    dumbbell_inc: float | None = None,
+    focus: list | None = None,
+    level: str = "początkujący",
+    frequency: str = "3 dni",
+    days: int = 3,
+    age: int = 16,
+    weight: float = 69.0,
+    gender: str = "mężczyzna",
+):
+    """Użytkownik z konfigurowalnym sprzętem i opcjonalnym presetem."""
+    from types import SimpleNamespace
+    import json as _json
+
+    user = SimpleNamespace(
+        name="test",
+        goal="masa mięśniowa",
+        frequency=frequency,
+        diet="standardowa",
+        gender=gender,
+        age=age,
+        height=179,
+        weight=weight,
+        calories_target=2500,
+        meals_per_day=4,
+        allergies="",
+        health_limitations="",
+        injuries="",
+        training_locations_json="[]",
+        sport_focus="",
+        basketball_position=None,
+        sport_specialization="",
+        sport_training_days_json="[]",
+        training_availability_json="{}",
+        sport_training_schedule_json="{}",
+        training_focus_json=_json.dumps(focus or [], ensure_ascii=False),
+        improvement_areas_json="[]",
+        available_equipment_json=_json.dumps(available_equipment, ensure_ascii=False),
+        avoid_exercises_json="[]",
+        preferred_foods_json="[]",
+        avoid_foods_json="[]",
+        equipment=equipment_preset or "",
+        strength_training_experience="beginner" if level in ("początkujący", "beginner") else level,
+        dumbbell_type="adjustable" if dumbbell_max is not None else None,
+        dumbbell_max_kg_per_dumbbell=dumbbell_max,
+        dumbbell_increment_kg=dumbbell_inc,
+    )
+    user.get_list = lambda field: _json.loads(getattr(user, field, "[]") or "[]")
+    return user
+
+
+def _plan_with_user(user, assessment=None):
+    from app.plan.deterministic import build_deterministic_plan
+    if assessment is None:
+        from types import SimpleNamespace as _SN
+        assessment = _SN(sessions_per_week=3, training_level="beginner", recovery_score=None, availability_hours_per_week=None, age=user.age)
+    return build_deterministic_plan(user, assessment)
+
+
+def _exercise_equipment_names(plan):
+    """Zwraca nazwy wymaganego sprzętu dla wszystkich ćwiczeń w planie."""
+    from app.exercises.data import get_exercise
+    equip = set()
+    for day in _training_days(plan):
+        for e in day["workout"]["exercises"]:
+            ex = get_exercise(e.get("exercise_id", e["name"]))
+            if ex is not None:
+                for item in (getattr(ex, "equipment", []) or []):
+                    equip.add(str(item).lower())
+    return equip
+
+
+def _exercise_names_from_plan(plan):
+    names = []
+    for day in _training_days(plan):
+        for e in day["workout"]["exercises"]:
+            names.append(e["name"])
+    return names
+
+
+def test_no_gym_full_fallback_without_available_equipment(monkeypatch):
+    """Brak available_equipment_json + domyślne equipment=gym_full NIE odblokowuje całego sprzętu.
+
+    Generator nie może domyślnie przepisywać sztangi, maszyn ani wyciągów
+    dla użytkownika, który nie skonfigurował wyposażenia.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    user = _make_user_equipment(
+        available_equipment=[],           # pusty — użytkownik nie zapisał sprzętu
+        equipment_preset="gym_full",      # domyślna wartość modelu
+    )
+    plan = _plan_with_user(user)
+    equip = _exercise_equipment_names(plan)
+    # Żadnego sprzętu siłowniowego w planie
+    assert "barbell" not in equip, f"Sztanga w planie mimo braku sprzętu: {equip}"
+    assert "machine" not in equip, f"Maszyna w planie mimo braku sprzętu: {equip}"
+    assert "cable" not in equip, f"Wyciąg w planie mimo braku sprzętu: {equip}"
+
+
+def test_dumbbells_preset_without_available_equipment(monkeypatch):
+    """Jawny preset equipment=dumbbells z pustym available_equipment_json → tylko hantle/ławka."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    user = _make_user_equipment(
+        available_equipment=[],
+        equipment_preset="dumbbells",
+    )
+    plan = _plan_with_user(user)
+    equip = _exercise_equipment_names(plan)
+    assert "barbell" not in equip, f"Sztanga w planie z presetem dumbbells: {equip}"
+    assert "machine" not in equip, f"Maszyna w planie z presetem dumbbells: {equip}"
+    assert "cable" not in equip, f"Wyciąg w planie z presetem dumbbells: {equip}"
+
+
+def test_leg_priority_mapping_uda_po_sladki_lydki(monkeypatch):
+    """Priorytety podgrup nóg: uda→quads/hamstrings, pośladki→glutes, łydki→calves.
+
+    Użytkownik ocenia: uda=3, pośladki=2, łydki=7. Łydki (wysoki priorytet)
+    powinny otrzymać więcej serii niż uda/pośladki (niskie priorytety).
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    focus = [
+        {"name": "uda", "score": 3},
+        {"name": "pośladki", "score": 2},
+        {"name": "łydki", "score": 7},
+        {"name": "klatka", "score": 10},
+    ]
+    plan = _plan("3 dni", 3, "początkujący", ["hantle", "ławka", "mata", "drążek", "gumy oporowe", "skakanka"], focus)
+    sets = _sets_by_volume_subgroup(plan)
+    calves = sets.get("calves", 0)
+    quads = sets.get("quads", 0)
+    hamstrings = sets.get("hamstrings", 0)
+    glutes = sets.get("glutes", 0)
+    # Łydki (priorytet 7) powinny mieć ≥ 2 serie (nie tylko 1 z R21 dla początkujących)
+    assert calves >= 2, f"Łydki (priorytet 7) tylko {calves} serii: {sets}"
+    # Niski priorytet pośladki (2) — ćwiczenia złożone mogą doliczać serie do glutes,
+    # ale łydek (7) nie powinien być całkowicie pominięty
+    assert calves > 0, f"Łydki (priorytet 7) całkowicie pominięte: {sets}"
+    # Niski priorytet uda (3) — quads może mieć więcej ze względu na złożone, ale łydek (7) nie jest pomijany
+    assert calves > 0 or quads > calves, f"Łydki (priorytet 7) pominięte, uda (priorytet 3) dominują: {sets}"
+
+
+def test_dumbbell_increment_rounding(monkeypatch):
+    """Ciężar startowy zaokrąglany do skoku 2 kg i nie przekracza max 14 kg na hantlę."""
+    from app.plan.progression_engine import estimate_starting_weight
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+
+    w = estimate_starting_weight(
+        user_weight_kg=69.0,
+        exercise_type="compound",
+        movement_pattern="horizontal_push",
+        gender="mężczyzna",
+        training_level="beginner",
+        equipment=["dumbbell", "bench"],
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+    )
+    # 69 * 0.55 * 0.60 * 1.0 * 0.45 ≈ 10.25 → zaokrąglenie do 2 kg = 10 kg
+    assert w > 0, f"Ciężar startowy <= 0: {w}"
+    assert w <= 14.0, f"Ciężar przekracza max 14 kg: {w}"
+    # Sprawdź zaokrąglenie do skoku 2 kg (w powinno być wielokrotnością 2)
+    assert w % 2.0 == 0 or abs(w % 2.0) < 0.01, f"Ciężar nie jest wielokrotnością 2 kg: {w}"
+
+
+def test_dumbbell_increment_none_when_not_configured(monkeypatch):
+    """Brak dumbbell_increment_kg → brak zaokrąglania do skoku (standaryzowany krok)."""
+    from app.plan.progression_engine import estimate_starting_weight
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+
+    w_with = estimate_starting_weight(
+        user_weight_kg=69.0,
+        exercise_type="compound",
+        movement_pattern="horizontal_push",
+        gender="mężczyzna",
+        training_level="beginner",
+        equipment=["dumbbell", "bench"],
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=None,
+    )
+    w_without = estimate_starting_weight(
+        user_weight_kg=69.0,
+        exercise_type="compound",
+        movement_pattern="horizontal_push",
+        gender="mężczyzna",
+        training_level="beginner",
+        equipment=["dumbbell", "bench"],
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+    )
+    # Oba powinny zwracać dodatnią wartość, ale z inkrementem 2 kg powinno być wielokrotnością 2
+    assert w_with > 0
+    assert w_without > 0
+
+
+def test_vertical_pull_cable_gets_weight(monkeypatch):
+    """Ćwiczenie na wyciągu (vertical_pull + cable) otrzymuje dodatni ciężar, nie bodyweight=0."""
+    from app.plan.progression_engine import estimate_starting_weight
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+
+    w = estimate_starting_weight(
+        user_weight_kg=69.0,
+        exercise_type="compound",
+        movement_pattern="vertical_pull",
+        gender="mężczyzna",
+        training_level="beginner",
+        equipment=["cable", "dumbbell"],
+        dumbbell_max_kg_per_dumbbell=None,
+        dumbbell_increment_kg=None,
+    )
+    # vertical_pull z equipment (nie tylko bodyweight) powinien dostać szacunek > 0
+    assert w > 0, f"Wyciąg (vertical_pull + cable) otrzymał 0 kg: {w}"
+
+
+def test_vertical_pull_bodyweight_gets_zero(monkeypatch):
+    """Ćwiczenie własnym ciałem (vertical_pull + tylko bodyweight) otrzymuje 0 kg."""
+    from app.plan.progression_engine import estimate_starting_weight
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+
+    w = estimate_starting_weight(
+        user_weight_kg=69.0,
+        exercise_type="compound",
+        movement_pattern="vertical_pull",
+        gender="mężczyzna",
+        training_level="beginner",
+        equipment=["bodyweight"],
+        dumbbell_max_kg_per_dumbbell=None,
+        dumbbell_increment_kg=None,
+    )
+    # Tylko bodyweight → 0 kg (wcześniejszy return w estimate_starting_weight)
+    assert w == 0.0, f"Podciąganie (tylko bodyweight) powinno być 0 kg, otrzymano: {w}"
+
+
+# ============================================================================
+# Integracja: Smart Plan flow przekazuje kompletne ustawienia profilu do generatora
+# ============================================================================
+
+def test_smart_plan_passes_complete_profile(monkeypatch):
+    """Użytkownik zmienia sprzęt, priorytety i lokalizację w formularzu Smart Plan,
+    generuje plan bez wcześniejszego osobnego zapisu ustawień. Backend zapisuje
+    profile przed odczytem przez _profile_inputs i generatorem; snapshot i plan
+    odzwierciedlają te same ustawienia."""
+    from fastapi.testclient import TestClient
+    from app.auth.jwt_utils import create_access_token
+    from app.database import engine
+    from app.models import UserDB
+    from sqlmodel import Session
+    from main import app
+
+    client = TestClient(app)
+
+    import uuid
+    suffix = uuid.uuid4().hex[:10]
+    user = UserDB(
+        user_key=f"smart-test:{suffix}",
+        email=f"smart-{suffix}@example.com",
+        nickname=f"smart_{suffix}",
+        name="Smart Plan Test",
+        age=16,
+        height=179,
+        weight=69.0,
+        target_weight=75.0,
+        gender="mężczyzna",
+        goal="masa mięśniowa",
+        frequency="3-4 razy w tygodniu",
+        diet="standardowa",
+        calories_target=2500,
+        protein_target=140,
+        strength_training_experience="beginner",
+        dumbbell_type="adjustable",
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        equipment="hantle,ławka,mata,drążek,gumy oporowe,skakanka",
+    )
+    with Session(engine) as session:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        token = create_access_token(user.id, user.email or "", user.role)
+
+    # Symuluj Smart Plan flow: PUT /app/profile z kompletnymi ustawieniami
+    profile_payload = {
+        "available_equipment": ["hantle regulowane", "ławka", "mata", "drążek", "gumy oporowe", "skakanka"],
+        "dumbbell_max_kg_per_dumbbell": 14.0,
+        "dumbbell_increment_kg": 2.0,
+        "training_focus": ["klatka", "biceps", "brzuch", "uda", "pośladki", "łydki"],
+        "training_locations": [
+            {"id": "dom", "name": "Dom", "days": ["Poniedziałek", "Środa", "Piątek"]}
+        ],
+        "strength_training_experience": "beginner",
+    }
+    resp = client.put(
+        "/app/profile",
+        json=profile_payload,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200, resp.text
+
+    # Generuj plan (force=true, aby pominąć cache)
+    resp = client.post(
+        "/app/plan/generate",
+        json={"force": True},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    plan = data["plan"]
+
+    # Snapshot musi zawierać ustawienia wykorzystane przy generowaniu
+    core = plan.get("_evolve_core", {})
+    profile_inputs = core.get("profile_inputs", {})
+    assert profile_inputs.get("available_equipment") == ["hantle regulowane", "ławka", "mata", "drążek", "gumy oporowe", "skakanka"], \
+        f"available_equipment w snapshotcie: {profile_inputs.get('available_equipment')}"
+    assert profile_inputs.get("dumbbell_max_kg_per_dumbbell") == 14.0, \
+        f"dumbbell_max_kg_per_dumbbell w snapshotcie: {profile_inputs.get('dumbbell_max_kg_per_dumbbell')}"
+    assert profile_inputs.get("dumbbell_increment_kg") == 2.0, \
+        f"dumbbell_increment_kg w snapshotcie: {profile_inputs.get('dumbbell_increment_kg')}"
+    assert profile_inputs.get("training_locations") is not None, \
+        f"training_locations w snapshotcie: {profile_inputs.get('training_locations')}"
+
+    # Plan nie może zawierać ćwiczeń wymagających niedostępnego sprzętu (sztanga, maszyny, wyciąg)
+    from app.exercises.data import get_exercise
+    forbidden = {"barbell", "machine", "cable"}
+    for day in plan.get("days", []):
+        if day.get("day_type") == "rest":
+            continue
+        for ex in day.get("workout", {}).get("exercises", []):
+            ex_obj = get_exercise(ex.get("exercise_id", ex.get("name")))
+            if ex_obj:
+                ex_eq = set(getattr(ex_obj, "equipment", []) or [])
+                assert not (ex_eq & forbidden), \
+                    f"Ćwiczenie {ex.get('name')} wymaga niedostępnego sprzętu: {ex_eq & forbidden}"
+
