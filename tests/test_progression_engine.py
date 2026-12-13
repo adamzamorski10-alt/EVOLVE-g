@@ -178,6 +178,24 @@ def test_decide_next_step_maintain_on_high_rpe():
     assert res["next_weight"] == 50.0
 
 
+def test_decide_next_step_no_evidence_no_load_increase_at_top():
+    """Na górze zakresu bez dowodu powtórzeń przy tym ciężarze -> maintain,
+    nie progress_load. Brak dowodu nie powoduje automatycznej progresji obciążenia."""
+    res = decide_next_step(
+        current_weight=40.0,
+        current_reps=12,
+        reps_min=6,
+        reps_max=12,
+        average_rpe=7.0,
+        completion_pct=100.0,
+        equipment=["barbell"],
+        reps_at_current_weight=0,
+    )
+    assert res["action"] == "maintain"
+    assert res["next_weight"] == 40.0
+    assert res["next_reps"] == 12
+
+
 def test_decide_next_step_bodyweight():
     # Pure bodyweight exercise reached max reps (15) -> increment reps to 16
     res = decide_next_step(

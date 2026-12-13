@@ -349,6 +349,46 @@ def _apply_recovery_constraint(
                 else:
                     for exercise, sets, _ in indexed:
                         exercise["sets"] = max(1, round(sets * factor))
+
+                if constraint != "none" and has_catalog_meta:
+                    _rir_steps = 1 if constraint == "reduce_volume_25" else 2
+                    _rir_map = {
+                        "1-2": "2-3", "1": "2", "2-3": "3", "2": "2-3",
+                        "8.0-8.5": "7.5-8.0", "7.5-8.0": "7.0-7.5",
+                        "8.5-9.0": "8.0-8.5", "7.0-8.0": "7.0-7.5",
+                    }
+                    for exercise, _, ex_type in indexed:
+                        if not isinstance(exercise, dict):
+                            continue
+                        if ex_type == "isolation":
+                            continue
+                        is_compound = ex_type == "compound"
+                        if not is_compound:
+                            ex_obj = _resolve_exercise_obj(exercise)
+                            is_compound = (
+                                ex_obj is not None
+                                and str(getattr(ex_obj, "type", "") or "").lower()
+                                == "compound"
+                            )
+                        if not is_compound:
+                            continue
+                        current_rir = exercise.get("target_rir")
+                        if not current_rir:
+                            continue
+                        current_rir = str(current_rir)
+                        new_rir = current_rir
+                        for _ in range(_rir_steps):
+                            nxt = _rir_map.get(new_rir)
+                            if nxt is None:
+                                break
+                            new_rir = nxt
+                        if new_rir != current_rir:
+                            exercise["target_rir"] = new_rir
+                            exercise["intensity_reduced"] = True
+                            _rc = list(exercise.get("reason_codes") or [])
+                            if "LOW_RECOVERY_INTENSITY" not in _rc:
+                                _rc.append("LOW_RECOVERY_INTENSITY")
+                            exercise["reason_codes"] = _rc
     return constrained, constraint
 
 

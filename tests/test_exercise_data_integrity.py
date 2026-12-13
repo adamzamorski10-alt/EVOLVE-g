@@ -105,6 +105,49 @@ def test_every_exercise_is_valid_pydantic_model():
         assert e.name_pl and e.name_en
 
 
+def test_conventional_deadlift_description_is_deadlift_not_goblet():
+    """conventional_deadlift musi mieć opis martwego ciągu, nie przysiadu goblet."""
+    ex = EXERCISES["conventional_deadlift"]
+    summary = (ex.description.summary or "").lower()
+    assert "martwy ciąg" in summary or "deadlift" in summary, summary
+    assert "przysiad goblet" not in summary, summary
+    assert "hantel" not in summary, summary
+
+
+def test_weighted_wide_pushups_description_is_pushups_not_press():
+    """weighted_wide_pushups musi mieć opis pompki, nie wyciskania żołnierskiego."""
+    ex = EXERCISES["weighted_wide_pushups"]
+    summary = (ex.description.summary or "").lower()
+    assert "pompki" in summary or "push-up" in summary, summary
+    assert "żołnierskie" not in summary, summary
+    assert "sztangą" not in summary, summary
+
+
+def test_lat_pulldown_description_is_pulldown_not_row():
+    """lat_pulldown musi mieć opis ściągania wyciągu, nie wiosłowania hantlem."""
+    ex = EXERCISES["lat_pulldown"]
+    summary = (ex.description.summary or "").lower()
+    assert "ściąganie" in summary or "pulldown" in summary or "wyciąg" in summary, summary
+    assert "wiosłowanie" not in summary, summary
+    assert "hantel" not in summary, summary
+
+
+def test_get_how_to_matches_catalog_for_all_exercises():
+    """get_how_to (używane przez v1) musi zwracać ten sam opis co katalog exercises.data (używane przez v2),
+    aby to samo ćwiczenie nie otrzymywało sprzecznych instrukcji zależnie od ścieżki generowania."""
+    from app.exercise_descriptions import get_how_to
+
+    mismatches = []
+    for ex in EXERCISES.values():
+        catalog_summary = (ex.description.summary or "").strip()
+        if not catalog_summary:
+            continue
+        how_to = (get_how_to(ex.name_pl) or "").strip()
+        if how_to != catalog_summary:
+            mismatches.append((ex.id, how_to, catalog_summary))
+    assert not mismatches, f"Niespójne how_to vs katalog: {mismatches}"
+
+
 if __name__ == "__main__":
     import traceback
 
@@ -119,6 +162,10 @@ if __name__ == "__main__":
         test_weighted_wide_pushups_equipment_is_weight_plate,
         test_build_exercise_pool_covers_all_classifiable_exercises,
         test_every_exercise_is_valid_pydantic_model,
+        test_conventional_deadlift_description_is_deadlift_not_goblet,
+        test_weighted_wide_pushups_description_is_pushups_not_press,
+        test_lat_pulldown_description_is_pulldown_not_row,
+        test_get_how_to_matches_catalog_for_all_exercises,
     ]
     failed = 0
     for t in tests:

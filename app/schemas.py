@@ -4,7 +4,7 @@ FitAI Schemas — Pydantic request/response models for FastAPI
 
 import re  # kept for potential future validators
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -140,6 +140,17 @@ class UserProfile(BaseModel):
     notes: str = ""
 
 
+class MusclePriority(BaseModel):
+    """Priorytet partii mięśniowej z oceną 0-10.
+
+    Akceptuje zarówno obiekty {name, score} (nowy format) jak i zwykłe stringi
+    (wsteczna kompatybilność ze starszymi profilami).
+    """
+
+    name: str = Field(min_length=1, max_length=80)
+    score: int = Field(default=0, ge=0, le=10)
+
+
 class ProfileUpdateRequest(BaseModel):
     """Edycja profilu użytkownika — tylko zmienne pola."""
     name: Optional[str] = Field(default=None, min_length=1, max_length=120)
@@ -155,8 +166,8 @@ class ProfileUpdateRequest(BaseModel):
     meals_per_day: Optional[int] = Field(default=None, ge=1, le=12)
     notes: Optional[str] = Field(default=None, max_length=3000)
     sports: Optional[list[str]] = None
-    training_focus: Optional[list[str]] = None
-    improvement_areas: Optional[list[str]] = None
+    training_focus: Optional[list[Union["MusclePriority", str]]] = None
+    improvement_areas: Optional[list[Union["MusclePriority", str]]] = None
     available_equipment: Optional[list[str]] = None
     avoid_exercises: Optional[list[str]] = None
     sport_focus: Optional[str] = Field(default=None, max_length=80)

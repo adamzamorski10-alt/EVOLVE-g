@@ -1,0 +1,12 @@
+import sqlite3
+conn = sqlite3.connect('fitai.db')
+cur = conn.cursor()
+cur.execute('SELECT COUNT(*) FROM users')
+print('Total users:', cur.fetchone()[0])
+cur.execute("SELECT id, name, age, weight, equipment FROM users WHERE age IS NOT NULL AND age < 18")
+rows = cur.fetchall()
+print('Users under 18:', rows)
+cur.execute("SELECT id, name, age, weight, equipment FROM users WHERE weight = 69 OR weight = 69.0")
+rows = cur.fetchall()
+print('Users with weight=69:', rows)
+conn.close()

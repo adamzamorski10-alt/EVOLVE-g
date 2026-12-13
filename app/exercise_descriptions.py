@@ -561,16 +561,9 @@ def get_how_to(name: str, is_drill: bool = False) -> str:
 
     key = name.strip().lower()
 
-    # Fallback do starego słownika EXERCISE_HOW_TO jest sprawdzany jako pierwszy
-    # (zachowuje dokładne zachowanie testów i starszych wywołań); jeśli brak wpisu,
-    # czytamy z jednolitego źródła app.exercises.
-    if key in EXERCISE_HOW_TO:
-        return EXERCISE_HOW_TO[key]
-    for dict_key, description in EXERCISE_HOW_TO.items():
-        if dict_key in key:
-            return description
-
-    # Ćwiczenia – jednolite źródło danych (app.exercises).
+    # Ćwiczenia – jednolite źródło danych (app.exercises) jest źródłem prawdy
+    # dla obu generatorów (v1 i v2), aby to samo ćwiczenie zawsze otrzymywało
+    # tę samą instrukcję how_to niezależnie od ścieżki generowania.
     from app.exercises.data import get_exercise, list_exercises
 
     ex = get_exercise(key)  # po id (slug)
@@ -593,5 +586,13 @@ def get_how_to(name: str, is_drill: bool = False) -> str:
         for a in candidate.aliases:
             if a.strip().lower() and a.strip().lower() in key:
                 return candidate.description.summary or ""
+
+    # Fallback do starego słownika EXERCISE_HOW_TO tylko gdy brak w katalogu
+    # (zachowuje wsteczną kompatybilność dla ćwiczeń nieobecnych w nowej bazie).
+    if key in EXERCISE_HOW_TO:
+        return EXERCISE_HOW_TO[key]
+    for dict_key, description in EXERCISE_HOW_TO.items():
+        if dict_key in key:
+            return description
 
     return ""

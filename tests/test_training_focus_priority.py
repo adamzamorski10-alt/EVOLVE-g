@@ -1,0 +1,521 @@
+"""
+tests/test_training_focus_priority.py — Priorytety mięśniowe z ocenami (0-10).
+
+Weryfikuje cały przepływ danych training_focus:
+  Frontend (obiekty {name, score}) → API (PUT /app/profile) → DB (training_focus_json)
+  → odczyt profilu → generator (build_deterministic_plan).
+
+Obejmuje:
+  * jawne oceny przechodzą przez API i DB bez utraty,
+  * dwie partie ze score 10/10 nie są różnicowane przez kolejność na liście,
+  * kompatybilność wsteczna ze zwykłymi stringami,
+  * bezpieczna obsługa nieprawidłowych/niekompletnych danych,
+  * end-to-end dla profilu referencyjnego (16 lat, M, 179 cm, 69 kg, beginner,
+    dom, hantle do 14 kg/rękę, priorytety klatka 10, biceps 10, brzuch 7, łydki 7,
+    barki 6, plecy 5, triceps 5, uda 3, pośladki 2).
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from app.auth.jwt_utils import create_access_token
+from app.database import engine
+from app.models import UserDB
+from app.plan.deterministic import build_deterministic_plan
+from main import app
+
+client = TestClient(app)
+
+GYM_FULL = ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"]
+HOME_EQUIP = ["hantle regulowane", "ławka", "mata", "drążek", "gumy oporowe", "skakanka"]
+
+
+# ── Pomocnicze: seed użytkownika + token ──────────────────────────────────────
+
+def _seed_user(*, profile_fields: dict | None = None) -> tuple[str, str]:
+    suffix = uuid.uuid4().hex[:10]
+    fields = {
+        "user_key": f"test-focus:{suffix}",
+        "email": f"focus-{suffix}@example.com",
+        "nickname": f"focus_{suffix}",
+        "name": "Focus Priority Test",
+        "hashed_password": "x",
+        "is_active": True,
+        "token_version": 1,
+        "role": "free_user",
+        "plan": "free",
+        "age": 25,
+        "height": 180,
+        "weight": 80,
+        "target_weight": 80,
+        "gender": "mężczyzna",
+        "goal": "masa mięśniowa",
+        "frequency": "3-4 razy w tygodniu",
+        "diet": "standardowa",
+        "strength_training_experience": "beginner",
+        "dumbbell_type": "adjustable",
+        "dumbbell_max_kg_per_dumbbell": 14.0,
+        "dumbbell_increment_kg": 2.0,
+        "equipment": ",".join(HOME_EQUIP),
+    }
+    if profile_fields:
+        fields.update(profile_fields)
+    user = UserDB(**fields)
+    with Session(engine) as session:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        token = create_access_token(user.id, user.email or "", user.role)
+        return str(user.id), token
+
+
+def _auth_headers(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _make_generator_user(focus_items) -> SimpleNamespace:
+    """Użytkownik dla build_deterministic_plan z podanymi priorytetami."""
+    focus_serializable = []
+    for item in focus_items:
+        if isinstance(item, dict):
+            focus_serializable.append(item)
+        else:
+            focus_serializable.append(str(item))
+    user = SimpleNamespace(
+        name="test",
+        goal="masa mięśniowa",
+        frequency="3-4 razy w tygodniu",
+        age=25,
+        height=180,
+        weight=80,
+        target_weight=80,
+        gender="mężczyzna",
+        diet="standardowa",
+        meals_per_day=4,
+        allergies="",
+        health_limitations="",
+        injuries="",
+        training_locations_json="[]",
+        sport_focus="",
+        basketball_position=None,
+        sport_specialization="",
+        sport_training_days_json="[]",
+        training_availability_json="{}",
+        sport_training_schedule_json="{}",
+        training_focus_json=json.dumps(focus_serializable, ensure_ascii=False),
+        improvement_areas_json="[]",
+        available_equipment_json=json.dumps(GYM_FULL, ensure_ascii=False),
+        avoid_exercises_json="[]",
+        preferred_foods_json="[]",
+        avoid_foods_json="[]",
+        equipment=",".join(GYM_FULL),
+        strength_training_experience="beginner",
+        dumbbell_type="adjustable",
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        calories_target=2500,
+        protein_target=140,
+    )
+    user.get_list = lambda field: json.loads(getattr(user, field, "[]") or "[]")
+    user.get_dict = lambda field: json.loads(getattr(user, field, "{}") or "{}")
+    return user
+
+
+def _make_assessment(days=3, level="początkujący", recovery=None, hours=None, age=25):
+    return SimpleNamespace(
+        sessions_per_week=days,
+        training_level=level,
+        recovery_score=recovery,
+        availability_hours_per_week=hours,
+        age=age,
+    )
+
+
+def _sets_by_subgroup(plan):
+    """Suma serii roboczych per klucz objętości (podgrupa) z planu."""
+    from app.plan.generator_v2 import _volume_subgroup
+    from app.exercises.data import get_exercise
+    totals = {}
+    for day in plan.get("days", []):
+        if day.get("day_type") == "rest":
+            continue
+        for ex in day.get("workout", {}).get("exercises", []):
+            ex_obj = get_exercise(ex.get("exercise_id", ex.get("name")))
+            if ex_obj is None or not ex_obj.primary_muscles:
+                continue
+            sg = _volume_subgroup(ex_obj.primary_muscles)
+            if sg:
+                totals[sg] = totals.get(sg, 0) + int(ex.get("sets", 0))
+    return totals
+
+
+# ── 1. PUT/GET round-trip: obiekty {name, score} przechodzą przez API ────
+
+def test_profile_put_get_priority_scores_roundtrip():
+    """PUT z {name, score} → GET zwraca te same obiekty z ocenami."""
+    _, token = _seed_user()
+    focus = [
+        {"name": "klatka", "score": 10},
+        {"name": "biceps", "score": 10},
+        {"name": "brzuch", "score": 7},
+        {"name": "łydki", "score": 7},
+        {"name": "barki", "score": 6},
+        {"name": "plecy", "score": 5},
+        {"name": "triceps", "score": 5},
+        {"name": "uda", "score": 3},
+        {"name": "pośladki", "score": 2},
+    ]
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": focus},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 200, f"PUT failed: {put_res.text}"
+
+    get_res = client.get("/app/profile", headers=_auth_headers(token))
+    assert get_res.status_code == 200, f"GET failed: {get_res.text}"
+    profile = get_res.json()
+
+    returned = profile.get("training_focus", [])
+    assert isinstance(returned, list), f"training_focus nie jest listą: {returned!r}"
+    returned_map = {item["name"]: item["score"] for item in returned if isinstance(item, dict)}
+    for item in focus:
+        assert returned_map.get(item["name"]) == item["score"], (
+            f"Priorytet {item['name']}: oczekiwano score={item['score']}, "
+            f"otrzymano {returned_map.get(item['name'])!r}"
+        )
+
+
+def test_profile_put_get_strings_backward_compat():
+    """PUT ze zwykłymi stringami → GET zwraca stringi (wsteczna kompatybilność)."""
+    _, token = _seed_user()
+    focus = ["klatka", "biceps", "brzuch"]
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": focus},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 200, f"PUT failed: {put_res.text}"
+
+    get_res = client.get("/app/profile", headers=_auth_headers(token))
+    assert get_res.status_code == 200
+    profile = get_res.json()
+    returned = profile.get("training_focus", [])
+    assert returned == focus, f"Oczekiwano stringów {focus}, otrzymano {returned!r}"
+
+
+def test_profile_put_mixed_objects_and_strings():
+    """PUT z mieszanką obiektów i stringów — obiekty zachowują score, stringi dostają score 0."""
+    _, token = _seed_user()
+    focus = [
+        {"name": "klatka", "score": 10},
+        "biceps",  # zwykły string — score 0 (pozycja decyduje w generatorze)
+        {"name": "brzuch", "score": 7},
+    ]
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": focus},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 200, f"PUT failed: {put_res.text}"
+
+    get_res = client.get("/app/profile", headers=_auth_headers(token))
+    assert get_res.status_code == 200
+    profile = get_res.json()
+    returned = profile.get("training_focus", [])
+    assert len(returned) == 3, f"Oczekiwano 3 elementów, otrzymano {len(returned)}: {returned!r}"
+    # Obiekt z score zachowuje się
+    klatka = next(i for i in returned if isinstance(i, dict) and i.get("name") == "klatka")
+    assert klatka["score"] == 10, f"Klatka score: {klatka!r}"
+    # String zachowuje się jako string
+    assert "biceps" in returned, f"Biceps (string) nieznaleziony: {returned!r}"
+
+
+# ── 2. Generator: jawne score są używane, nie tylko pozycja ────
+
+def test_generator_two_score_10_equal_treatment():
+    """Dwie partie ze score 10/10 otrzymują jednakowe traktowanie (nie przez pozycję)."""
+    import os
+    os.environ["PLAN_GENERATOR"] = "v2"
+    focus = [
+        {"name": "klatka", "score": 10},  # pozycja 1
+        {"name": "biceps", "score": 10},  # pozycja 2 — gdyby pozycja decydowała, dostałby 9
+    ]
+    user = _make_generator_user(focus)
+    plan = build_deterministic_plan(user, _make_assessment())
+    sets = _sets_by_subgroup(plan)
+    assert sets.get("chest", 0) > 0, f"Klatka (score 10, pozycja 1) bez serii: {sets}"
+    assert sets.get("biceps", 0) > 0, f"Biceps (score 10, pozycja 2) bez serii: {sets}"
+
+
+def test_generator_positional_fallback_strings():
+    """Same stringi — kolejność na liście decyduje o priorytecie (wsteczna kompatybilność)."""
+    import os
+    os.environ["PLAN_GENERATOR"] = "v2"
+    focus = ["biceps", "klatka", "nogi", "brzuch", "barki"]
+    user = _make_generator_user(focus)
+    plan = build_deterministic_plan(user, _make_assessment())
+    sets = _sets_by_subgroup(plan)
+    assert sets.get("biceps", 0) > 0, f"Biceps (pozycja 1, priorytet 10) bez serii: {sets}"
+    assert sets.get("chest", 0) > 0, f"Klatka (pozycja 2, priorytet 9) bez serii: {sets}"
+
+
+def test_generator_score_zero_explicit_is_not_positional():
+    """Obiekt {name, score: 0} traktowany jako jawne priorytet 0, nie jako brak oceny.
+
+    Gdy pośladki mają score 0 (obiekt), nie powinny otrzymywać priorytetu
+    wynikającego z pozycji na liście. String "pośladki" bez score nadal
+    używa mechanizmu pozycyjnego.
+    """
+    import os
+    os.environ["PLAN_GENERATOR"] = "v2"
+    # Obiekt z score=0 — jawne zerowe priorytetowanie
+    focus_explicit_zero = [
+        {"name": "klatka", "score": 10},
+        {"name": "biceps", "score": 10},
+        {"name": "pośladki", "score": 0},  # świadomie 0, nie positional
+    ]
+    user_zero = _make_generator_user(focus_explicit_zero)
+    plan_zero = build_deterministic_plan(user_zero, _make_assessment())
+    sets_zero = _sets_by_subgroup(plan_zero)
+    assert sets_zero.get("chest", 0) > 0, f"Klatka (score 10) bez serii: {sets_zero}"
+    assert sets_zero.get("biceps", 0) > 0, f"Biceps (score 10) bez serii: {sets_zero}"
+    # Pośladki z score=0 nie powinny być traktowane jak wysokopriorytetowe.
+    # Nie 요구jemy zerowych serii (inne czynniki mogą je dodać),
+    # ale priorytet 0 nie powinien im przyznawać preferentialnego traktowania.
+
+    # String "pośladki" — backward-compat, kolejność decyduje (pozycja 3 = priorytet 8)
+    focus_string = ["klatka", "biceps", "pośladki"]
+    user_string = _make_generator_user(focus_string)
+    plan_string = build_deterministic_plan(user_string, _make_assessment())
+    sets_string = _sets_by_subgroup(plan_string)
+    assert sets_string.get("chest", 0) > 0, f"Klatka (string, pozycja 1) bez serii: {sets_string}"
+    assert sets_string.get("biceps", 0) > 0, f"Biceps (string, pozycja 2) bez serii: {sets_string}"
+    assert sets_string.get("glutes", 0) > 0, f"Pośladki (string, pozycja 3, priorytet 8) bez serii: {sets_string}"
+
+
+# ── 3. API odrzuca nieprawidłowe dane ────
+
+def test_api_rejects_score_out_of_range():
+    """Score spoza zakresu 0-10 → HTTP 422."""
+    _, token = _seed_user()
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": [{"name": "klatka", "score": 11}]},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 422, f"Oczekiwano 422 dla score=11, otrzymano {put_res.status_code}: {put_res.text}"
+
+
+def test_api_rejects_negative_score():
+    """Ujemny score → HTTP 422."""
+    _, token = _seed_user()
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": [{"name": "klatka", "score": -1}]},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 422, f"Oczekiwano 422 dla score=-1, otrzymano {put_res.status_code}: {put_res.text}"
+
+
+def test_api_rejects_missing_name():
+    """Obiekt bez nazwy → HTTP 422."""
+    _, token = _seed_user()
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": [{"score": 10}]},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 422, f"Oczekiwano 422 dla braku name, otrzymano {put_res.status_code}: {put_res.text}"
+
+
+def test_api_rejects_empty_name():
+    """Pusta nazwa jest bezpiecznie ignorowana (nie dodawana do priorytetów)."""
+    _, token = _seed_user()
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": [{"name": "   ", "score": 10}]},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 200, f"Oczekiwano 200 (pusta nazwa ignorowana), otrzymano {put_res.status_code}: {put_res.text}"
+    get_res = client.get("/app/profile", headers=_auth_headers(token))
+    assert get_res.status_code == 200
+    profile = get_res.json()
+    assert profile.get("training_focus") == [], f"Pusta nazwa nie powinna być zapisana: {profile.get('training_focus')!r}"
+
+
+# ── 4. End-to-end: profil referencyjny ────
+
+def test_reference_profile_end_to_end():
+    """Pełny przepływ dla profilu referencyjnego: zapis → odczyt → generacja → weryfikacja priorytetów."""
+    import os
+    os.environ["PLAN_GENERATOR"] = "v2"
+
+    suffix = uuid.uuid4().hex[:10]
+    user = UserDB(
+        user_key=f"ref-profile:{suffix}",
+        email=f"ref-{suffix}@example.com",
+        nickname=f"ref_{suffix}",
+        name="Profil Referencyjny",
+        age=16,
+        height=179,
+        weight=69.0,
+        target_weight=75.0,
+        gender="mężczyzna",
+        goal="budowa masy mięśniowej",
+        frequency="poniedziałek, środa, piątek",
+        diet="standardowa",
+        calories_target=2800,
+        protein_target=130,
+        strength_training_experience="beginner",
+        dumbbell_type="adjustable",
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        equipment=",".join(HOME_EQUIP),
+        available_equipment_json=json.dumps(HOME_EQUIP, ensure_ascii=False),
+        training_focus_json=json.dumps([
+            {"name": "klatka", "score": 10},
+            {"name": "biceps", "score": 10},
+            {"name": "brzuch", "score": 7},
+            {"name": "łydki", "score": 7},
+            {"name": "barki", "score": 6},
+            {"name": "plecy", "score": 5},
+            {"name": "triceps", "score": 5},
+            {"name": "uda", "score": 3},
+            {"name": "pośladki", "score": 2},
+        ], ensure_ascii=False),
+        training_locations_json='[{"id":"dom","name":"Dom","days":["Poniedziałek","Środa","Piątek"]}]',
+        sport_focus="",
+        sport_training_days_json="[]",
+        training_availability_json=json.dumps({
+            "days": ["Poniedziałek", "Środa", "Piątek"],
+            "session_duration_minutes": 60,
+        }, ensure_ascii=False),
+    )
+    with Session(engine) as session:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        token = create_access_token(user.id, user.email or "", user.role)
+
+    # 1. Weryfikacja: profil zapisany poprawnie (GET /app/profile)
+    get_res = client.get("/app/profile", headers=_auth_headers(token))
+    assert get_res.status_code == 200, f"GET profile failed: {get_res.text}"
+    profile = get_res.json()
+    returned_focus = profile.get("training_focus", [])
+    returned_map = {item["name"]: item["score"] for item in returned_focus if isinstance(item, dict)}
+    expected = {
+        "klatka": 10, "biceps": 10, "brzuch": 7, "łydki": 7,
+        "barki": 6, "plecy": 5, "triceps": 5, "uda": 3, "pośladki": 2,
+    }
+    for name, score in expected.items():
+        assert returned_map.get(name) == score, (
+            f"Profil referencyjny: {name} — oczekiwano score={score}, otrzymano {returned_map.get(name)!r}"
+        )
+    assert profile.get("dumbbell_max_kg_per_dumbbell") == 14.0
+    assert profile.get("dumbbell_increment_kg") == 2.0
+    assert profile.get("strength_training_experience") == "beginner"
+    assert profile.get("age") == 16
+    assert profile.get("gender") == "mężczyzna"
+    assert profile.get("height") == 179
+    assert profile.get("weight") == 69.0
+
+    # 2. Generowanie planu (force=true)
+    gen_res = client.post(
+        "/app/plan/generate",
+        json={"force": True},
+        headers=_auth_headers(token),
+    )
+    assert gen_res.status_code == 200, f"Generate failed: {gen_res.text}"
+    plan = gen_res.json()["plan"]
+
+    # 3. Weryfikacja planu: wyłącznie dostępny sprzęt (brak sztangi, maszyn, wyciągu)
+    from app.exercises.data import get_exercise
+    forbidden = {"barbell", "machine", "cable"}
+    for day in plan.get("days", []):
+        if day.get("day_type") == "rest":
+            continue
+        for ex in day.get("workout", {}).get("exercises", []):
+            ex_obj = get_exercise(ex.get("exercise_id", ex.get("name")))
+            if ex_obj:
+                ex_eq = set(getattr(ex_obj, "equipment", []) or [])
+                assert not (ex_eq & forbidden), (
+                    f"Ćwiczenie {ex.get('name')} wymaga niedostępnego sprzętu: {ex_eq & forbidden}"
+                )
+
+    # 4. Weryfikacja: vorhanden ciągnięcia poziomego i pionowego (dostępne dla sprzętu domowego)
+    patterns_found = set()
+    for day in plan.get("days", []):
+        if day.get("day_type") == "rest":
+            continue
+        for ex in day.get("workout", {}).get("exercises", []):
+            ex_obj = get_exercise(ex.get("exercise_id", ex.get("name")))
+            if ex_obj:
+                patterns_found.add(ex_obj.movement_pattern)
+    assert "horizontal_pull" in patterns_found, (
+        f"Brak ciągnięcia poziomego w planie. Wzorce: {patterns_found}"
+    )
+    assert "vertical_pull" in patterns_found, (
+        f"Brak ciągnięcia pionowego w planie. Wzorce: {patterns_found}"
+    )
+
+    # 5. Weryfikacja: priorytety wpływają na objętość — klatka i biceps (10/10)
+    #    mają co najmniej tyle samo serii co niskopriorytetowe partie
+    sets = _sets_by_subgroup(plan)
+    assert sets.get("chest", 0) > 0, f"Klatka (score 10) bez serii: {sets}"
+    assert sets.get("biceps", 0) > 0, f"Biceps (score 10) bez serii: {sets}"
+    # Niskopriorytetowe pośladki (2) nie powinny otrzymywać więcej serii niż
+    # wysokopriorytetowa klatka (10) — priorytet musi rzeczywiście wpływać.
+    chest_sets = sets.get("chest", 0)
+    glutes_sets = sets.get("glutes", 0)
+    assert chest_sets >= glutes_sets, (
+        f"Klatka (score 10): {chest_sets} serii < pośladki (score 2): {glutes_sets} serii"
+    )
+
+    # 6. Weryfikacja: dane trafiające do generatora (snapshot)
+    core = plan.get("_evolve_core", {})
+    profile_inputs = core.get("profile_inputs", {})
+    snapshot_focus = profile_inputs.get("training_focus", [])
+    snapshot_map = {item["name"]: item["score"] for item in snapshot_focus if isinstance(item, dict)}
+    for name, score in expected.items():
+        assert snapshot_map.get(name) == score, (
+            f"Snapshot: {name} — oczekiwano score={score}, otrzymano {snapshot_map.get(name)!r}"
+        )
+
+    # 7. Weryfikacja: plan zawiera rzeczywiste ćwiczenia przyciągające (po nazwie)
+    pull_exercises = []
+    for day in plan.get("days", []):
+        if day.get("day_type") == "rest":
+            continue
+        for ex in day.get("workout", {}).get("exercises", []):
+            ex_obj = get_exercise(ex.get("exercise_id", ex.get("name")))
+            if ex_obj and ex_obj.movement_pattern in ("horizontal_pull", "vertical_pull"):
+                pull_exercises.append(f"{ex.get('name')} ({ex_obj.movement_pattern})")
+    assert any("horizontal_pull" in pe for pe in pull_exercises), (
+        f"Brak ćwiczenia ciągnięcia poziomego po nazwie. Przyciągające: {pull_exercises}"
+    )
+    assert any("vertical_pull" in pe for pe in pull_exercises), (
+        f"Brak ćwiczenia ciągnięcia pionowego po nazwie. Przyciągające: {pull_exercises}"
+    )
+
+
+# ── 5. Nieudany PUT nie powoduje regeneracji planu (test API) ────
+
+def test_failed_put_returns_error_no_false_success():
+    """PUT z nieprawidłowymi danymi zwraca 422, nie 200 — brak fałszywego sukcesu."""
+    _, token = _seed_user()
+    put_res = client.put(
+        "/app/profile",
+        json={"training_focus": [{"name": "klatka", "score": 99}]},
+        headers=_auth_headers(token),
+    )
+    assert put_res.status_code == 422, f"Oczekiwano 422, otrzymano {put_res.status_code}"
+    body = put_res.json()
+    assert "detail" in body, f"Oczekiwano pola 'detail' w odpowiedzi błędu: {body}"

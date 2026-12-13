@@ -262,7 +262,6 @@ _MUSCLE_TO_VOLUME_SUBGROUP: dict[str, str] = {
     "lats": "back",
     "upper_back": "back",
     "mid_back": "back",
-    "lower_back": "back",
     "traps": "back",
     "side_delts": "side_delts",
     "front_delts": "front_delts",
@@ -283,7 +282,6 @@ _MUSCLE_TO_SUMMARY_GROUP: dict[str, str] = {
     "lats": "plecy",
     "upper_back": "plecy",
     "mid_back": "plecy",
-    "lower_back": "plecy",
     "traps": "plecy",
     "front_delts": "barki",
     "side_delts": "barki",
@@ -509,22 +507,27 @@ def _equipment_aliases(items: list[str]) -> set[str]:
         "sztanga": "barbell", "sztanga olimpijska": "barbell",
         "hantle": "dumbbell", "hantle regulowane": "dumbbell", "dumbbells": "dumbbell",
         "kettlebell": "kettlebell", "maszyny": "machine", "maszyna": "machine",
-        "wyciąg": "cable", "kabel": "cable", "ławka": "bench", "ławce": "bench", "bench": "bench",
+        "wyciąg": "cable", "wyciag": "cable", "kabel": "cable",
+        "ławka": "bench", "lawka": "bench", "ławce": "bench", "lawce": "bench", "bench": "bench",
         "barbell": "barbell", "cable": "cable", "mat": "mat", "mata": "mat",
-        "cones": "cones", "pachołki": "cones", "basketball": "basketball", "piłka": "basketball",
+        "cones": "cones", "pachołki": "cones", "pacholki": "cones", "basketball": "basketball",
+        "piłka": "basketball", "pilka": "basketball",
         "basketball-hoop": "basketball_hoop", "kosz": "basketball_hoop",
-        "drążek": "pullup_bar", "drążek do podciągania": "pullup_bar",
-        "poręcz": "dip_station", "poręcze": "dip_station",
+        "drążek": "pullup_bar", "drazek": "pullup_bar", "drążek do podciągania": "pullup_bar",
+        "poręcz": "dip_station", "porecz": "dip_station", "porecze": "dip_station", "poręcze": "dip_station",
         "dip_station": "dip_station", "pullup_bar": "pullup_bar", "pull-up-bar": "pullup_bar",
-        "bands": "bands", "taśmy": "bands", "guma": "bands", "gumy": "bands",
+        "bands": "bands", "taśmy": "bands", "tasmy": "bands", "guma": "bands", "gumy": "bands",
         "guma oporowa": "bands", "gumy oporowe": "bands", "resistance-band": "bands",
         "bodyweight": "bodyweight", "masa własna": "bodyweight",
         "talerz": "weight_plate", "talerze": "weight_plate",
-        "koło brzuszkowe": "ab_wheel", "koło": "ab_wheel", "kółko brzuszkowe": "ab_wheel",
-        "stół": "table_or_low_bar", "niski drążek": "table_or_low_bar",
-        "drążek niski": "table_or_low_bar", "stół lub niska poręcz": "table_or_low_bar",
-        "stół lub niski drążek": "table_or_low_bar", "table_or_low_bar": "table_or_low_bar",
-        "siłownia": "gym", "gym": "gym", "full": "gym",
+        "koło brzuszkowe": "ab_wheel", "kolo brzuszkowe": "ab_wheel",
+        "koło": "ab_wheel", "kolo": "ab_wheel", "kółko brzuszkowe": "ab_wheel",
+        "stół": "table_or_low_bar", "stol": "table_or_low_bar",
+        "niski drążek": "table_or_low_bar", "niski drazek": "table_or_low_bar",
+        "stół lub niska poręcz": "table_or_low_bar",
+        "stół lub niski drążek": "table_or_low_bar",
+        "table_or_low_bar": "table_or_low_bar",
+        "siłownia": "gym", "silownia": "gym", "gym": "gym", "full": "gym",
     }
     for item in items:
         if not item or not item.strip():
@@ -555,9 +558,12 @@ def _goal_suitability(ex_obj: Any, goal_category: str) -> int:
             return 2
         return 0
     if goal_category == "hypertrophy":
-        # Hipertrofia: złożone jako baza, izolacje jako uzupełnienie  -  zbalansowane,
-        # żeby nie faworyzować jednego typu kosztem drugiego.
-        return 2
+        # Hipertrofia: złożone są fundamentem (wyższy bonus), izolacje są
+        # cennym uzupełnieniem (średni bonus), żeby nie faworyzować jednego
+        # typu kosztem drugiego, ale rozróżnić je w remisie.
+        if ex_obj.type == "compound":
+            return 4
+        return 3
     if goal_category == "reduction":
         # Redukcja: izolacje finiszujące i złożone o wyższym zakresie reps.
         if ex_obj.type == "isolation":
@@ -565,6 +571,17 @@ def _goal_suitability(ex_obj: Any, goal_category: str) -> int:
         return 2
     # other / nieznany: neutralny dobór.
     return 2
+
+
+def _priority_bonus_for_rank(priority_score: int) -> float:
+    """Zwraca wagę priorytetu mięśnia dla doboru ćwiczeń (0.0 - 1.0).
+
+    0.0 = brak priorytetu, 1.0 = maksymalny priorytet (10/10).
+    Waga może obniżać effective rank w _selection_rank_key, umożliwiając
+    wyższopriorytetowym partiom konkurencję z nieco słabiej sklasyfikowanymi
+    ćwiczeniami (maksymalnie o 5 pozycji rangi przy priorytecie 10/10).
+    """
+    return min(1.0, max(0.0, priority_score) / 10.0)
 
 
 def _selection_rank_key(
@@ -615,10 +632,13 @@ def _selection_rank_key(
         if ex_id.lower() in continuity_keys or ex.name_pl.lower() in continuity_keys:
             continuity_bonus = -1
 
-    # Kolejność kluczy: selection_rank (jakość/bezpieczeństwo), potem
-    # priorytet użytkownika, potem dopasowanie do celu (silniejszy remisitant),
+    # Kolejność kluczy: effective_rank (selection_rank zoffsetowany przez priorytet),
+    # potem priorytet użytkownika, potem dopasowanie do celu (silniejszy remisitant),
     # potem opis, ciągłość, id.
-    return (rank, -priority_score, -goal_suitability * 2, desc_bonus, continuity_bonus, ex_id)
+    priority_weight = _priority_bonus_for_rank(priority_score)
+    # Priorytet może obniżyć effective rank o maksymalnie 5 pozycji (priorytet 10/10).
+    effective_rank = rank - int(priority_weight * 5)
+    return (effective_rank, -priority_score, -goal_suitability * 2, desc_bonus, continuity_bonus, ex_id)
 
 
 def _cross_session_repeat_penalty(
@@ -818,9 +838,9 @@ SLOT_TEMPLATES: dict[str, list[dict[str, Any]]] = {
     ],
     "upper_a": [
         {"pattern": "horizontal_push", "group": "klatka", "kind": "compound"},
-        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound"},
+        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "vertical_pull"},
         {"pattern": "vertical_push", "group": "barki", "kind": "compound"},
-        {"pattern": "vertical_pull", "group": "plecy", "kind": "compound"},
+        {"pattern": "vertical_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "horizontal_pull"},
         {"pattern": "isolation", "group": "barki", "kind": "isolation", "prefer_ids": ["lateral_raise"], "sets": 4},
         {"pattern": "isolation", "group": "barki", "kind": "isolation", "prefer_ids": ["face_pull"], "sets": 3},
         {"pattern": "isolation", "group": "biceps", "kind": "isolation", "prefer_ids": ["cable_curl", "barbell_curl"], "sets": 3},
@@ -828,8 +848,8 @@ SLOT_TEMPLATES: dict[str, list[dict[str, Any]]] = {
     ],
     "upper_b": [
         {"pattern": "horizontal_push", "group": "klatka", "kind": "compound"},
-        {"pattern": "vertical_pull", "group": "plecy", "kind": "compound"},
-        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound"},
+        {"pattern": "vertical_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "horizontal_pull"},
+        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "vertical_pull"},
         {"pattern": "isolation", "group": "klatka", "kind": "isolation", "prefer_ids": ["cable_crossover", "pec_deck"], "sets": 3},
         {"pattern": "isolation", "group": "barki", "kind": "isolation", "prefer_ids": ["lateral_raise"], "sets": 4},
         {"pattern": "isolation", "group": "barki", "kind": "isolation", "prefer_ids": ["rear_delt_fly"], "sets": 3},
@@ -885,8 +905,8 @@ SLOT_TEMPLATES: dict[str, list[dict[str, Any]]] = {
     ],
     "upper_a_beginner": [
         {"pattern": "horizontal_push", "group": "klatka", "kind": "compound"},
-        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound"},
-        {"pattern": "vertical_pull", "group": "plecy", "kind": "compound"},
+        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "vertical_pull"},
+        {"pattern": "vertical_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "horizontal_pull"},
         {"pattern": "isolation", "group": "barki", "kind": "isolation", "prefer_ids": ["lateral_raise"], "sets": 3},
         {"pattern": "isolation", "group": "biceps", "kind": "isolation", "prefer_ids": ["cable_curl", "barbell_curl"], "sets": 3},
         {"pattern": "isolation", "group": "triceps", "kind": "isolation", "prefer_ids": ["triceps_pushdown", "band_pushdown"], "sets": 3},
@@ -894,7 +914,8 @@ SLOT_TEMPLATES: dict[str, list[dict[str, Any]]] = {
     "upper_b_beginner": [
         {"pattern": "horizontal_push", "group": "klatka", "kind": "compound"},
         {"pattern": "vertical_push", "group": "barki", "kind": "compound"},
-        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound"},
+        {"pattern": "vertical_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "horizontal_pull"},
+        {"pattern": "horizontal_pull", "group": "plecy", "kind": "compound", "fallback_pattern": "vertical_pull"},
         {"pattern": "isolation", "group": "barki", "kind": "isolation", "prefer_ids": ["face_pull", "rear_delt_fly", "lateral_raise"], "sets": 3},
         {"pattern": "isolation", "group": "biceps", "kind": "isolation", "prefer_ids": ["hammer_curl", "alternating_dumbbell_curl"], "sets": 3},
         {"pattern": "isolation", "group": "triceps", "kind": "isolation", "prefer_ids": ["french_press", "french_press_db_two_hand", "triceps_kickback"], "sets": 3},
@@ -1583,62 +1604,34 @@ def _fill_slot(
         )
 
     # R24: Masa własna bez sprzętu ciągnącego
+    # Superman i prone_cobra to ćwiczenia posturalne (prostowniki grzbietu),
+    # nie ćwiczenia ciągające. Nie podstawiaj ich w miejsce wiosłowania ani
+    # podciągania -_slot pozostaje niewypełniony i ograniczenie jest zgłaszane
+    # w diagnostyce (już wyżej w build_split_plan).
     if not candidates and pattern in ("horizontal_pull", "vertical_pull"):
-        _pull_eq = {"pullup_bar", "table_or_low_bar", "bands", "barbell", "dumbbell", "cable", "machine"}
-        if not (equipment & _pull_eq):
-            used_glob = used_names_global or set()
-            # Wybierz tylko nieużyte jeszcze w całym tygodniu (najpierw superman, potem prone_cobra)
-            for pid in ("superman", "prone_cobra"):
-                for og, exs in pool.items():
-                    for ex in exs:
-                        ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
-                        if ex_obj and ex_obj.id == pid and ex["name"] not in used_names and ex["name"] not in used_glob:
-                            _ranking = [
-                                {
-                                    "exercise_id": e.get("exercise_id"),
-                                    "exercise_name": e.get("name"),
-                                    "rank_position": i,
-                                }
-                                for i, e in enumerate(candidates)
-                            ]
-                            record_slot_selection(
-                                day=_diag_day_name,
-                                slot_idx=_diag_slot_idx,
-                                pattern=pattern,
-                                group=group,
-                                kind=kind,
-                                candidates_total=0,
-                                chosen=ex,
-                                rejections=list(_diag_rejections),
-                                ranking=_ranking,
-                                slot_sets=slot.get("sets"),
-                                fallback_used=bool(fallback_pattern),
-                                is_repeat_template=is_repeat_template,
-                            )
-                            return ex
-            _ranking = [
-                {
-                    "exercise_id": e.get("exercise_id"),
-                    "exercise_name": e.get("name"),
-                    "rank_position": i,
-                }
-                for i, e in enumerate(candidates)
-            ]
-            record_slot_selection(
-                day=_diag_day_name,
-                slot_idx=_diag_slot_idx,
-                pattern=pattern,
-                group=group,
-                kind=kind,
-                candidates_total=0,
-                chosen=None,
-                rejections=list(_diag_rejections),
-                ranking=_ranking,
-                slot_sets=slot.get("sets"),
-                fallback_used=bool(fallback_pattern),
-                is_repeat_template=is_repeat_template,
-            )
-            return None
+        _ranking = [
+            {
+                "exercise_id": e.get("exercise_id"),
+                "exercise_name": e.get("name"),
+                "rank_position": i,
+            }
+            for i, e in enumerate(candidates)
+        ]
+        record_slot_selection(
+            day=_diag_day_name,
+            slot_idx=_diag_slot_idx,
+            pattern=pattern,
+            group=group,
+            kind=kind,
+            candidates_total=0,
+            chosen=None,
+            rejections=list(_diag_rejections),
+            ranking=_ranking,
+            slot_sets=slot.get("sets"),
+            fallback_used=bool(fallback_pattern),
+            is_repeat_template=is_repeat_template,
+        )
+        return None
 
     if not candidates and prefer_ids:
         for pid in prefer_ids:
@@ -2068,15 +2061,20 @@ def _ensure_bodyweight_minimums(
     tl = (training_level or "").strip().casefold()
     beginner = tl in {"początkujący", "beginner"}
 
-    back_candidates = ["superman", "prone_ytw_raises", "reverse_snow_angel"]
+    back_candidates = []
+    # Brak ćwiczeń pleców (lats/upper_back/mid_back/back/traps) dostępnych
+    # wyłącznie własnym ciałem. Superman (lower_back), prone_ytw_raises i
+    # reverse_snow_angel (rear_delts) to ćwiczenia posturalne/tył barku,
+    # nie ciągnięcie pleców – nie można ich użyć jako substitute_back.
     shoulder_candidates = ["pike_pushup"] if not beginner else []
     triceps_candidates = ["pushups_narrow", "pushups_diamond_knee"]
-    pull_candidates = ["australian_pullup", "superman", "prone_ytw_raises"]
+    pull_candidates = ["australian_pullup"]
 
     # Sprawdź co już jest w tygodniu.
     week_groups: set[str] = set()
     week_has_classic_pushups = False
     week_has_knee_pushups = False
+    week_has_real_pull = False
     for day in days:
         if day["day_type"] == "rest":
             continue
@@ -2090,11 +2088,13 @@ def _ensure_bodyweight_minimums(
                 week_has_knee_pushups = True
             if ex_obj.primary_muscles:
                 week_groups.add(_summary_group(ex_obj.primary_muscles))
+            if ex_obj.movement_pattern in ("horizontal_pull", "vertical_pull"):
+                week_has_real_pull = True
 
     missing_back = "plecy" not in week_groups
     missing_shoulder = "barki" not in week_groups and shoulder_candidates
     missing_triceps = "triceps" not in week_groups
-    missing_pull = "plecy" not in week_groups  # ciągnące = plecy
+    missing_pull = not week_has_real_pull  # ciągające to horizontal_pull/vertical_pull, nie posturalne
 
     if not (missing_back or missing_shoulder or missing_triceps or missing_pull):
         return
@@ -2733,6 +2733,314 @@ def _recompute_plan_volumes(
     return volume_sets, secondary_volume, weekly_sets, weekly_sessions
 
 
+# ---------------------------------------------------------------------------
+# Final prescription validation (EVOLVE 2.2B1).
+# Wykrywa problemy integralności gotowego planu i rozróżnia:
+# - błąd generatora (error) — naruszenie zasad, których generator powinien przestrzegać;
+# - ograniczenie sprzętowe (equipment_limit) — brak sprzętu uniemożliwiający wzorzec;
+# - decyzję programistyczną (programming_decision) — świadome pominięcie (np. poziom, czas);
+# - ostrzeżenie (warning) — sytuacja wymagająca uwagi, ale nie błędu.
+# ---------------------------------------------------------------------------
+
+_POSTURAL_EXERCISE_IDS: frozenset[str] = frozenset(
+    {"superman", "prone_cobra", "prone_ytw_raises", "reverse_snow_angel"}
+)
+
+_PULL_EQUIPMENT_HORIZONTAL: frozenset[str] = frozenset(
+    {"pullup_bar", "table_or_low_bar", "bands", "barbell", "dumbbell", "cable", "machine"}
+)
+_PULL_EQUIPMENT_VERTICAL: frozenset[str] = frozenset(
+    {"pullup_bar", "table_or_low_bar", "bands", "cable", "machine"}
+)
+
+
+def validate_final_plan(
+    days: list[dict],
+    user: Any,
+    equipment: set[str],
+    priority_scores: dict[str, int],
+    volume_sets: dict[str, int],
+    secondary_volume: dict[str, float],
+    allocated_by_muscle: dict[str, int],
+    ceiling_by_muscle: dict[str, int],
+    weekly_summary: dict[str, Any],
+    diagnostics: list[str] | None = None,
+) -> dict[str, Any]:
+    """Walidacja końcowa kompletnego planu treningowego.
+
+    Rozróżnia błąd generatora, ograniczenie sprzętowe, świadomą decyzję
+    programistyczną oraz sytuację wymagającą ostrzeżenia. Nie odrzuca
+    planów bezwarunkowo — zwraca clasificację i szczegóły.
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+    info_list: list[str] = []
+    diagnostics = diagnostics or []
+
+    # Zbierz wszystkie ćwiczenia z planu.
+    all_exercises: list[tuple[str, dict, Any]] = []
+    patterns_used: set[str] = set()
+    has_real_pull = False
+    has_horizontal_push = False
+    has_vertical_push = False
+    has_horizontal_pull = False
+    has_vertical_pull = False
+    has_squat = False
+    has_hinge = False
+    has_unilateral_leg = False
+    has_core = False
+    postural_as_pull: list[tuple[str, str]] = []
+    equipment_issues: list[tuple[str, str, list[str]]] = []
+
+    for day in days:
+        if day.get("day_type") == "rest":
+            continue
+        day_name = day.get("day", "")
+        for ex in day.get("workout", {}).get("exercises", []):
+            ex_obj = get_exercise(ex.get("exercise_id", ex.get("name", "")))
+            if ex_obj is None:
+                continue
+            all_exercises.append((day_name, ex, ex_obj))
+            mp = ex_obj.movement_pattern
+            patterns_used.add(mp)
+
+            if mp == "horizontal_push":
+                has_horizontal_push = True
+            elif mp == "vertical_push":
+                has_vertical_push = True
+            elif mp == "horizontal_pull":
+                has_horizontal_pull = True
+                has_real_pull = True
+            elif mp == "vertical_pull":
+                has_vertical_pull = True
+                has_real_pull = True
+            elif mp == "squat":
+                has_squat = True
+            elif mp == "hinge":
+                has_hinge = True
+            elif mp == "lunge":
+                has_unilateral_leg = True
+            elif mp == "core":
+                has_core = True
+
+            # Ćwiczenia jednostronne nogi (wykroki, przysiad bułgarski itp.)
+            if _is_unilateral_exercise(ex_obj) and mp in ("squat", "hinge", "lunge"):
+                has_unilateral_leg = True
+
+            # Ćwiczenia posturalne błędnie zaklasyfikowane jako ciągające
+            if mp in ("horizontal_pull", "vertical_pull") and ex_obj.primary_muscles and ex_obj.primary_muscles[0] == "lower_back":
+                postural_as_pull.append((day_name, ex_obj.name_pl))
+
+            # Sprawdź zgodność ze sprzętem profilu.
+            req = _exercise_equipment_en(ex_obj.name_pl)
+            if req is not None and not (req <= {"bodyweight"}):
+                missing = sorted(req - equipment)
+                if missing:
+                    equipment_issues.append((day_name, ex_obj.name_pl, missing))
+
+    push_sets, pull_sets = calculate_push_pull_sets(days)
+
+    # --- 1. Brak istotnych wzorców ruchowych ---
+    essential_patterns = {
+        "horizontal_push": has_horizontal_push,
+        "vertical_push": has_vertical_push,
+        "horizontal_pull": has_horizontal_pull,
+        "vertical_pull": has_vertical_pull,
+        "squat": has_squat,
+        "hinge": has_hinge,
+    }
+    missing_patterns = [p for p, present in essential_patterns.items() if not present]
+    if missing_patterns:
+        equipment_limited = []
+        for p in missing_patterns:
+            if p == "horizontal_pull":
+                if not (equipment & _PULL_EQUIPMENT_HORIZONTAL):
+                    equipment_limited.append(p)
+            elif p == "vertical_pull":
+                if not (equipment & _PULL_EQUIPMENT_VERTICAL):
+                    equipment_limited.append(p)
+        if equipment_limited:
+            warnings.append(
+                "Brak wzorców ciągających (" + ", ".join(equipment_limited) + ") z powodu braku sprzętu ciągnącego. "
+                "Dodaj drążek, stół, gumę lub sztangę w profilu."
+            )
+        else:
+            errors.append(
+                "Brak kluczowych wzorców ruchowych w planie: " + ", ".join(missing_patterns) + "."
+            )
+
+    if not has_unilateral_leg:
+        info_list.append("Plan nie zawiera wyraźnej pracy jednostronnej nóg (wykroki, przysiad bułgarski itp.).")
+    if not has_core:
+        info_list.append("Plan nie zawiera ćwiczeń core (brzuch, stabilizacja tułowia).")
+
+    # --- 2. Brak rzeczywistego ciągnięcia ---
+    if not has_real_pull:
+        if not (equipment & _PULL_EQUIPMENT_HORIZONTAL) and not (equipment & _PULL_EQUIPMENT_VERTICAL):
+            warnings.append(
+                "Plan nie zawiera prawdziwych ćwiczeń ciągających (wiosłowanie, podciąganie, ściąganie wyciągu). "
+                "Brak sprzętu ciągnącego w profilu."
+            )
+        else:
+            errors.append(
+                "Plan nie zawiera ćwiczeń ciągających pomimo dostępnego sprzętu. "
+                "Generator nie powinien pominąć całego wzorca ciągnięcia."
+            )
+
+    # --- 3. Nieuzasadniona dominacja push nad pull ---
+    if push_sets > 0 and pull_sets == 0:
+        errors.append(
+            f"Plan zawiera {push_sets} serii push i 0 serii pull. Dominacja push bez pull jest nieuzasadniona."
+        )
+    elif push_sets > 0 and pull_sets > 0 and push_sets > pull_sets * 2:
+        warnings.append(
+            f"Plan ma znaczną dominację push nad pull ({push_sets} vs {pull_sets} serii). "
+            f"Zalecane zwiększenie objętości ciągnięcia."
+        )
+
+    # --- 4. Ćwiczenia niezgodne ze sprzętem ---
+    for day_name, ex_name, missing in equipment_issues:
+        errors.append(
+            f"Ćwiczenie '{ex_name}' (dzień {day_name}) wymaga niedostępnego sprzętu: {', '.join(missing)}."
+        )
+
+    # --- 5. Brak realizacji wysokich priorytetów ---
+    unfulfilled_priorities: list[tuple[str, int, int, int]] = []
+    for polish, score in priority_scores.items():
+        if score >= 7:
+            volume_key = None
+            for vk, pl in _VOLUME_KEY_TO_POLISH.items():
+                if pl == polish:
+                    volume_key = vk
+                    break
+            if volume_key:
+                direct = volume_sets.get(volume_key, 0)
+                allocated = allocated_by_muscle.get(volume_key, 0)
+                if direct == 0 and allocated > 0:
+                    unfulfilled_priorities.append((polish, score, direct, allocated))
+    for polish, score, direct, allocated in unfulfilled_priorities:
+        errors.append(
+            f"Wysoki priorytet ({score}/10): '{polish}' — brak pracy bezpośredniej "
+            f"({direct} serii, przydzielono {allocated})."
+        )
+
+    # --- 6. Rozbieżności między objętością pomocniczą a bezpośrednią ---
+    secondary_masking: list[tuple[str, int, float, int]] = []
+    for volume_key in volume_sets:
+        direct = volume_sets.get(volume_key, 0)
+        secondary = secondary_volume.get(volume_key, 0.0)
+        allocated = allocated_by_muscle.get(volume_key, 0)
+        if direct == 0 and secondary > 0 and allocated > 0:
+            secondary_masking.append((volume_key, direct, secondary, allocated))
+    for vk, direct, secondary, allocated in secondary_masking:
+        warnings.append(
+            f"Grupa {vk}: praca bezpośrednia = 0, ale pomocnicza {secondary:.0f} "
+            f"(przydzielono {allocated}). Objętość pomocnicza nie zastępuje pracy bezpośredniej."
+        )
+
+    # --- 7. Ćwiczenia błędnie sklasyfikowane (posturalne jako ciągające) ---
+    for day_name, ex_name in postural_as_pull:
+        errors.append(
+            f"Ćwiczenie '{ex_name}' (dzień {day_name}) zaklasyfikowane jako ciągające, "
+            f"ale to ćwiczenie posturalne (prostowniki grzbietu), nie ciągnięcie."
+        )
+
+    # --- 8. Niepotrzebna redundancja ćwiczeń ---
+    exercise_counts: dict[str, int] = {}
+    for day_name, _, ex_obj in all_exercises:
+        exercise_counts[ex_obj.name_pl] = exercise_counts.get(ex_obj.name_pl, 0) + 1
+    redundant_exercises = [
+        (name, count) for name, count in sorted(exercise_counts.items()) if count > 2
+    ]
+    for name, count in redundant_exercises:
+        warnings.append(
+            f"Ćwiczenie '{name}' pojawia się {count} razy w tygodniu. "
+            f"Rozważ zastąpienie części sesji alternatywą."
+        )
+
+    # --- 9. Odpowiedniość doboru ćwiczeń względem celu ---
+    goal_cat = _goal_category(getattr(user, "goal", None))
+    compound_count = 0
+    isolation_count = 0
+    for _, _, ex_obj in all_exercises:
+        if ex_obj.type == "compound":
+            compound_count += 1
+        elif ex_obj.type == "isolation":
+            isolation_count += 1
+    if goal_cat == "strength" and compound_count > 0:
+        compound_ratio = compound_count / (compound_count + isolation_count) if (compound_count + isolation_count) > 0 else 0
+        if compound_ratio < 0.6:
+            warnings.append(
+                f"Cel siły, ale ćwiczenia złożone stanowią tylko {compound_ratio:.0%} "
+                f"wszystkich ćwiczeń. Siła wymaga dominacji ruchów wielostawowych."
+            )
+    if goal_cat == "hypertrophy" and compound_count > 0 and isolation_count > 0:
+        # Hipertrofia powinna mieć zarówno złożone, jak i izolacje
+        pass  # neutralne, oba typy są wskazane
+    if goal_cat == "explosiveness":
+        explosive_count = sum(
+            1 for _, _, ex_obj in all_exercises if _is_explosive_exercise(ex_obj)
+        )
+        if explosive_count == 0 and compound_count > 0:
+            warnings.append(
+                "Cel eksplozywności, ale plan nie zawiera ćwiczeń plyometrycznych/balistycznych."
+            )
+
+    # --- 10. Częściowa realizacja wysokich priorytetów ---
+    partial_priorities: list[tuple[str, int, int, int]] = []
+    for polish, score in priority_scores.items():
+        if score >= 7:
+            volume_key = None
+            for vk, pl in _VOLUME_KEY_TO_POLISH.items():
+                if pl == polish:
+                    volume_key = vk
+                    break
+            if volume_key:
+                direct = volume_sets.get(volume_key, 0)
+                allocated = allocated_by_muscle.get(volume_key, 0)
+                if 0 < direct < allocated:
+                    partial_priorities.append((polish, score, direct, allocated))
+    for polish, score, direct, allocated in partial_priorities:
+        warnings.append(
+            f"Wysoki priorytet ({score}/10): '{polish}' — częściowa realizacja "
+            f"({direct} z {allocated} przydzielonych serii bezpośrednich)."
+        )
+
+    # --- Klasyfikacja ogólna ---
+    if errors:
+        classification = "error"
+        passed = False
+    elif warnings:
+        classification = "warning"
+        passed = True
+    elif equipment_issues:
+        classification = "equipment_limit"
+        passed = True
+    else:
+        classification = "programming_decision"
+        passed = True
+
+    return {
+        "passed": passed,
+        "classification": classification,
+        "errors": errors,
+        "warnings": warnings,
+        "info": info_list,
+        "details": {
+            "push_sets": push_sets,
+            "pull_sets": pull_sets,
+            "patterns_used": sorted(patterns_used),
+            "has_real_pull": has_real_pull,
+            "postural_as_pull": postural_as_pull,
+            "equipment_issues": equipment_issues,
+            "missing_patterns": missing_patterns,
+            "unfulfilled_priorities": unfulfilled_priorities,
+            "partial_priorities": partial_priorities,
+            "secondary_masking": secondary_masking,
+        },
+    }
+
+
 def build_split_plan(
     user: Any,
     assessment: Any = None,
@@ -2855,15 +3163,17 @@ def build_split_plan(
     def _parse_priority_items(items: list) -> list[tuple[str, int]]:
         """Parsuje elementy priorytetów: stringi lub obiekty z name/score lub area/priority.
 
-        Zwraca listę par (nazwa_polska, score_0_10). Gdy score == 0, ocena
-        zostanie wyliczona z pozycji na liście (zachowanie wsteczne).
+        Zwraca listę par (nazwa_polska, score_0_10). Zwykły string (brak jawnej oceny)
+        otrzymuje score = -1, co oznacza "użyj priorytetu pozycyjnego". Obiekt z
+        score = 0 oznacza świadomie ustawiony priorytet zerowy (nie jest traktowany
+        jak brak oceny).
         """
         out: list[tuple[str, int]] = []
         for item in items:
             if isinstance(item, str):
                 name = item.strip().lower()
                 if name:
-                    out.append((name, 0))
+                    out.append((name, -1))
             elif isinstance(item, dict):
                 name = str(item.get("name") or item.get("area") or "").strip().lower()
                 score = item.get("score", item.get("priority", 0))
@@ -2884,7 +3194,7 @@ def build_split_plan(
     for name, score in focus_items + improve_items:
         if name not in priority_map:
             focus_areas.append(name)
-        if score > 0:
+        if score >= 0:
             priority_map[name] = max(priority_map.get(name, 0), score)
 
     user_declared_focus = bool(focus_items or improve_raw)
@@ -2899,10 +3209,10 @@ def build_split_plan(
     if user_declared_focus:
         n = len(focus_areas)
         for i, area in enumerate(focus_areas):
-            if area in priority_map and priority_map[area] > 0:
+            if area in priority_map:
                 priority_scores[area] = priority_map[area]
             else:
-                # Pierwszy na liście = 10, ostatni = 1 (spośród wymienionych).
+                # Pierwszy na liście = 10, ostatni = 1 (spośród wymienionych, tylko dla stringów bez jawnej oceny).
                 priority_scores[area] = max(1, 10 - i)
 
     sport_days_raw = user.get_list("sport_training_days_json")
@@ -3678,13 +3988,57 @@ def build_split_plan(
                             _hard_cap = min(_hard_cap, 2)
                 # Dla planu czysto z masą własną bez restrykcji czasu:
                 # zachowaj ćwiczenia strukturalne i core mimo ciasnego budżetu.
+                _skip_hard_cap = False
                 if _hard_cap <= 0 and is_bodyweight_plan and not _tight_time_budget:
                     _hard_cap = 2 if sets_val >= 2 else 1
                 if _hard_cap <= 0:
-                    continue
-                sets_val = min(sets_val, _hard_cap)
-                if sets_val <= 0:
-                    continue
+                    # Przed porzuceniem slotu spróbuj wzorca zastępczego
+                    # (np. vertical_pull → horizontal_pull), jeśli slot go deklaruje
+                    # i jeszcze nie próbowałem fallbacku.
+                    fallback = slot.get("fallback_pattern")
+                    if (
+                        fallback
+                        and fallback != slot.get("pattern")
+                        and not slot.get("_fallback_tried")
+                    ):
+                        slot["_fallback_tried"] = True
+                        _saved_pattern = slot["pattern"]
+                        slot["pattern"] = fallback
+                        slot.pop("fallback_pattern", None)
+                        _ex_fb = _fill_slot(
+                            slot, pool, day_equipment, avoid_exercises, strength_level,
+                            used_names_session, used_patterns_in_session,
+                            used_primary_muscles_in_session, used_families_in_session,
+                            exclude_names, day_has_equipment_preset,
+                            session_isolation_ids, template_name, used_names_global,
+                            weekly_pattern_muscle_usage,
+                            volume_sets, secondary_volume,
+                            allocated_by_muscle, ceiling_by_muscle,
+                            weekly_remaining=weekly_plan.weekly_remaining,
+                            priority_scores=priority_scores,
+                            goal_category=goal_category,
+                            is_repeat_template=is_repeat_template,
+                            is_minor=is_minor,
+                            blocked_contraindications=blocked_contraindications,
+                            continuity_keys=continuity_keys,
+                            _diag_day_name=day_name,
+                            _diag_slot_idx=slot_idx,
+                        )
+                        slot["pattern"] = _saved_pattern
+                        if _ex_fb is not None:
+                            ex = _ex_fb
+                            ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+                            # Fallback udany - przeskocz sprawdzenie hard_cap
+                            # i przejdź bezpośrednio do przydziału serii.
+                            _skip_hard_cap = True
+                        else:
+                            continue
+                    else:
+                        continue
+                if not _skip_hard_cap:
+                    sets_val = min(sets_val, _hard_cap)
+                    if sets_val <= 0:
+                        continue
                 # Nie twórz bezwartościowych 1-seryjnych izolacji w normalnych sesjach
                 # (wyjątek: skrajnie krótkie sesje / ciasny budżet, core dla niepełnoletnich lub masa własna).
                 if (
@@ -4478,6 +4832,20 @@ def build_split_plan(
         },
     )
 
+    # --- Walidacja końcowa kompletnego planu (EVOLVE 2.2B1) ---
+    plan_validation = validate_final_plan(
+        days=days,
+        user=user,
+        equipment=equipment,
+        priority_scores=priority_scores,
+        volume_sets=volume_sets,
+        secondary_volume=secondary_volume,
+        allocated_by_muscle=allocated_by_muscle,
+        ceiling_by_muscle=ceiling_by_muscle,
+        weekly_summary=weekly_summary,
+        diagnostics=diagnostics,
+    )
+
     return {
         "generated_at": None,
         "weekly_goal": user.goal,
@@ -4499,6 +4867,7 @@ def build_split_plan(
             "weekly_summary": weekly_summary,
             "split_key": split_key,
             "minor": is_minor,
+            "plan_validation": plan_validation,
         },
     }
 

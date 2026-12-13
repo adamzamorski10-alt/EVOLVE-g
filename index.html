@@ -13890,7 +13890,11 @@
       if (exList.length) payload.avoid_exercises = exList;
       if (typeof p.injuries === 'string' && p.injuries) payload.health_limitations = p.injuries;
       const goalList = asStrList(p.goals);
-      if (goalList.length) payload.training_focus = goalList;
+      const focusSource = (p.muscleFocus && p.muscleFocus.length) ? p.muscleFocus : goalList;
+      if (focusSource.length) payload.training_focus = focusSource.map(id => ({
+        name: id,
+        score: (p.muscleFocusScores && p.muscleFocusScores[id] != null) ? p.muscleFocusScores[id] : 10
+      }));
       if (typeof p.sportFocus === 'string' && p.sportFocus) payload.sport_focus = p.sportFocus;
       if (typeof p.sportSpecialization === 'string' && p.sportSpecialization) payload.sport_specialization = p.sportSpecialization;
       addIf('strength_training_experience', p.strengthTrainingExperience);
@@ -15147,6 +15151,7 @@
           const unitLabel = /[a-zA-Z]$/.test(repsText.trim()) ? '' : ' powt.';
           const coachMeta = [
             ex.target_rir != null ? `RIR ${ex.target_rir}` : '',
+            ex.target_rpe != null ? `RPE ${ex.target_rpe}` : '',
             ex.rest_seconds ? `przerwa ${ex.rest_seconds}s` : '',
             ex.calibration_required ? 'ciężar: kalibracja na 1. sesji' : (ex.weight_kg ? `${ex.weight_kg} kg` : '')
           ].filter(Boolean).join(' · ');
@@ -18986,6 +18991,7 @@
         };
         document.getElementById('muscleGrid').innerHTML = MUSCLE_FOCUS.map(m => {
           const active = (p.muscleFocus || []).includes(m.id);
+          const score = active ? (p.muscleFocusScores && p.muscleFocusScores[m.id]) || 10 : null;
           const col = MUSCLE_COLORS[m.id] || '#64748b';
           return `<div class="muscle-tile glass rounded-xl p-3 cursor-pointer flex items-center gap-3 transition-all border ${active ? '' : 'border-white/5 hover:border-white/20'}"
         style="${active ? `border-color:${col}55;background:${col}11;box-shadow:0 0 18px ${col}22` : ''}"
@@ -18993,9 +18999,9 @@
         <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-lg" style="${active ? `background:${col}22` : 'background:rgba(255,255,255,0.04)'}">
           ${m.emoji}
         </div>
-        <div class="min-w-0">
+        <div class="min-w-0 flex flex-col gap-1">
           <p class="text-sm font-semibold leading-tight" style="color:${active ? col : '#e2e8f0'}">${m.label}</p>
-          ${active ? `<p class="text-[10px] font-bold mt-0.5" style="color:${col}">\u2713 Aktywny</p>` : '<p class="text-[10px] text-gray-600 mt-0.5">Kliknij</p>'}
+          ${active ? `<div class="flex items-center gap-2"><span class="text-[10px] text-gray-400">Priorytet</span><input type="number" min="0" max="10" value="${score}" class="w-10 h-6 text-[10px] rounded border border-gray-600 bg-gray-800 text-white focus:border-cyan-500" onchange="setMuscleScore('${m.id}', this.value)"><span class="text-[10px] font-bold mt-0.5" style="color:${col}">/10</span></div>` : '<p class="text-[10px] text-gray-600 mt-0.5">Kliknij</p>'}
         </div>
       </div>`;
         }).join('');
@@ -19024,8 +19030,24 @@
     function toggleMuscleTile(id, el) {
       const p = getCurrentProfile();
       if (!p.muscleFocus) p.muscleFocus = [];
-      if (p.muscleFocus.includes(id)) p.muscleFocus = p.muscleFocus.filter(m => m !== id);
-      else p.muscleFocus.push(id);
+      if (!p.muscleFocusScores) p.muscleFocusScores = {};
+      if (p.muscleFocus.includes(id)) {
+        p.muscleFocus = p.muscleFocus.filter(m => m !== id);
+        delete p.muscleFocusScores[id];
+      } else {
+        p.muscleFocus.push(id);
+        p.muscleFocusScores[id] = 10;
+      }
+      saveState();
+      renderGoalsGrid();
+    }
+
+    function setMuscleScore(id, value) {
+      const p = getCurrentProfile();
+      if (!p.muscleFocusScores) p.muscleFocusScores = {};
+      const score = Math.max(0, Math.min(10, parseInt(value, 10) || 0));
+      if (!Number.isFinite(score)) return;
+      p.muscleFocusScores[id] = score;
       saveState();
       renderGoalsGrid();
     }
@@ -19069,8 +19091,14 @@
       const normId = id;
       const p = getCurrentProfile();
       if (!p.muscleFocus) p.muscleFocus = [];
-      if (p.muscleFocus.includes(normId)) p.muscleFocus = p.muscleFocus.filter(m => m !== normId);
-      else p.muscleFocus.push(normId);
+      if (!p.muscleFocusScores) p.muscleFocusScores = {};
+      if (p.muscleFocus.includes(normId)) {
+        p.muscleFocus = p.muscleFocus.filter(m => m !== normId);
+        delete p.muscleFocusScores[normId];
+      } else {
+        p.muscleFocus.push(normId);
+        p.muscleFocusScores[normId] = 10;
+      }
       saveState();
       renderGoalsGrid();
       const tip = document.getElementById('muscleMapTooltip');
@@ -19089,21 +19117,39 @@
       const token = localStorage.getItem('fitai_token');
       if (token && window.API_BASE) {
         try {
-          await fetch(window.API_BASE + '/app/profile', {
+          const focusList = (p.muscleFocus || p.goals || []).map(id => ({
+            name: String(id),
+            score: (p.muscleFocusScores && p.muscleFocusScores[id] != null) ? p.muscleFocusScores[id] : 10
+          }));
+          const res = await fetch(window.API_BASE + '/app/profile', {
             method: 'PUT',
             headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ training_focus: p.muscleFocus || p.goals || [] })
+            body: JSON.stringify({ training_focus: focusList }),
           });
+          if (!res.ok) {
+            let detail = '';
+            try { const d = await res.json(); detail = d.detail || ''; } catch { /* ignore */ }
+            showToast('❌ Nie udało się zapisać celów: ' + (detail || res.status), 'error');
+            window._suppressPlanPersist = true;
+            try { saveState(); } finally { window._suppressPlanPersist = false; }
+            return;
+          }
           if (typeof fetchAndRenderPlan === 'function') await fetchAndRenderPlan(true);
-        } catch (e) { console.warn('[saveGoals]', e); }
+        } catch (e) {
+          showToast('❌ Brak połączenia z serwerem. Cele zapisane lokalnie.', 'error');
+          window._suppressPlanPersist = true;
+          try { saveState(); } finally { window._suppressPlanPersist = false; }
+          return;
+        }
         window._suppressPlanPersist = true;
         try { saveState(); } finally { window._suppressPlanPersist = false; }
+        showToast('✅ Cele zapisane! Plan przebudowany.');
       } else {
         const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
         p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
         saveState();
+        showToast('✅ Cele zapisane! Plan przebudowany.');
       }
-      showToast('✅ Cele zapisane! Plan przebudowany.');
     }
 
     function renderExclusionChips() {
@@ -19160,22 +19206,37 @@
       const token = localStorage.getItem('fitai_token');
       if (token && window.API_BASE) {
         try {
-          await fetch(window.API_BASE + '/app/profile', {
+          const res = await fetch(window.API_BASE + '/app/profile', {
             method: 'PUT',
             headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
             body: JSON.stringify({ avoid_exercises: p.exclusions || [] })
           });
+          if (!res.ok) {
+            let detail = '';
+            try { const d = await res.json(); detail = d.detail || ''; } catch { /* ignore */ }
+            showToast('❌ Nie udało się zapisać wykluczeń: ' + (detail || res.status), 'error');
+            window._suppressPlanPersist = true;
+            try { saveState(); } finally { window._suppressPlanPersist = false; }
+            return;
+          }
           if (typeof fetchAndRenderPlan === 'function') await fetchAndRenderPlan(true);
-        } catch (e) { console.warn('[saveExclusions]', e); }
+        } catch (e) {
+          showToast('❌ Brak połączenia z serwerem. Wykluczenia zapisane lokalnie.', 'error');
+          window._suppressPlanPersist = true;
+          try { saveState(); } finally { window._suppressPlanPersist = false; }
+          return;
+        }
         window._suppressPlanPersist = true;
         try { saveState(); } finally { window._suppressPlanPersist = false; }
+        showToast('✅ Wykluczenia zapisane! Plan przebudowany.');
+        if (state.view === 'dashboard') loadPlanForDay();
       } else {
         const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
         p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
         saveState();
+        showToast('✅ Wykluczenia zapisane! Plan przebudowany.');
+        if (state.view === 'dashboard') loadPlanForDay();
       }
-      showToast('✅ Wykluczenia zapisane! Plan przebudowany.');
-      if (state.view === 'dashboard') loadPlanForDay();
     }
 
     function renderEquipmentGrid() {
@@ -19194,21 +19255,35 @@
       const token = localStorage.getItem('fitai_token');
       if (token && window.API_BASE) {
         try {
-          await fetch(window.API_BASE + '/app/profile', {
+          const res = await fetch(window.API_BASE + '/app/profile', {
             method: 'PUT',
             headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
             body: JSON.stringify({ available_equipment: p.equipment || [] })
           });
+          if (!res.ok) {
+            let detail = '';
+            try { const d = await res.json(); detail = d.detail || ''; } catch { /* ignore */ }
+            showToast('❌ Nie udało się zapisać preferencji: ' + (detail || res.status), 'error');
+            window._suppressPlanPersist = true;
+            try { saveState(); } finally { window._suppressPlanPersist = false; }
+            return;
+          }
           if (typeof fetchAndRenderPlan === 'function') await fetchAndRenderPlan(true);
-        } catch (e) { console.warn('[savePreferences]', e); }
+        } catch (e) {
+          showToast('❌ Brak połączenia z serwerem. Preferencje zapisane lokalnie.', 'error');
+          window._suppressPlanPersist = true;
+          try { saveState(); } finally { window._suppressPlanPersist = false; }
+          return;
+        }
         window._suppressPlanPersist = true;
         try { saveState(); } finally { window._suppressPlanPersist = false; }
+        showToast('✅ Preferencje zapisane! Plan przebudowany.');
       } else {
         const { dietPlan, trainingPlan } = generateFullPlanForProfile(getEnrichedProfile());
         p.dietPlan = dietPlan; p.trainingPlan = trainingPlan;
         saveState();
+        showToast('✅ Preferencje zapisane! Plan przebudowany.');
       }
-      showToast('✅ Preferencje zapisane! Plan przebudowany.');
     }
 
     // ========== PLAN ==========
@@ -33128,8 +33203,22 @@
         // Preferencje (tablice)
         if (Array.isArray(api.sports) && api.sports.length)
           p.sports = api.sports;
-        if (Array.isArray(api.training_focus) && api.training_focus.length)
-          p.goals = api.training_focus;
+        if (Array.isArray(api.training_focus) && api.training_focus.length) {
+          // Restore muscle focus IDs and per-muscle priority scores from backend.
+          p.muscleFocus = api.training_focus.map(function (item) {
+            return typeof item === 'string' ? item : item.name;
+          });
+          if (!p.muscleFocusScores) p.muscleFocusScores = {};
+          api.training_focus.forEach(function (item) {
+            if (typeof item === 'object' && item !== null && item.name) {
+              p.muscleFocusScores[item.name] = item.score != null ? item.score : 10;
+            }
+          });
+          // Backward-compat: also expose as goals (plain names).
+          p.goals = api.training_focus.map(function (item) {
+            return typeof item === 'string' ? item : item.name;
+          });
+        }
         if (Array.isArray(api.available_equipment) && api.available_equipment.length)
           p.equipment = api.available_equipment;
         if (Array.isArray(api.avoid_exercises) && api.avoid_exercises.length)

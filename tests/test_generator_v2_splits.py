@@ -483,7 +483,7 @@ def test_weekly_summary_persona3_exact(monkeypatch):
     # Każda grupa występuje na 2 z 4 dni treningowych (split upper/lower A/B)
     # jako primary lub secondary.
     assert sessions["klatka"] == 2, f"klatka sessions={sessions['klatka']}"
-    assert sessions["plecy"] == 4, f"plecy sessions={sessions['plecy']}"
+    assert sessions["plecy"] == 2, f"plecy sessions={sessions['plecy']}"
     assert sessions["barki"] == 2, f"barki sessions={sessions['barki']}"
     assert sessions["biceps"] == 2, f"biceps sessions={sessions['biceps']}"
     assert sessions["triceps"] == 2, f"triceps sessions={sessions['triceps']}"
@@ -491,12 +491,12 @@ def test_weekly_summary_persona3_exact(monkeypatch):
     assert sessions["brzuch"] == 2, f"brzuch sessions={sessions['brzuch']}"
     # sets_per_week (efektywna suma serii roboczych per grupa).
     assert sets["klatka"] == 12, f"klatka sets={sets['klatka']}"
-    assert sets["plecy"] == 18, f"plecy sets={sets['plecy']}"
+    assert sets["plecy"] == 19, f"plecy sets={sets['plecy']}"
     # barki obejmuje teraz również pracę przednich i tylnych barków
     # (overhead press, face pull, reverse fly) — spójna objętość barków.
-    assert sets["barki"] == 21, f"barki sets={sets['barki']}"
-    assert sets["biceps"] == 6, f"biceps sets={sets['biceps']}"
-    assert sets["triceps"] == 9, f"triceps sets={sets['triceps']}"
+    assert sets["barki"] == 22, f"barki sets={sets['barki']}"
+    assert sets["biceps"] == 7, f"biceps sets={sets['biceps']}"
+    assert sets["triceps"] == 8, f"triceps sets={sets['triceps']}"
     # nogi obejmuje teraz również pośrednią pracę glutes (przysiady, RDL, wykroki).
     assert sets["nogi"] == 39, f"nogi sets={sets['nogi']}"
     # brzuch otrzymał izolację priorytetową (brzuch=7 w fokusie 4. persona) → +1 zestaw vs stara oczekiwana wartość.
@@ -1451,22 +1451,31 @@ def test_R23_single_day_plan_contains_hinge_and_vertical(monkeypatch):
 # ============================================================================
 
 def test_R24_bodyweight_pulling_minimums_and_diagnostics(monkeypatch):
-    """R24: masa własna: >= 6 serii ciągnących, superman i prone_cobra, komunikat w diagnostics."""
+    """R24: masa własna: brak ciągnięcia bez sprzętu, komunikat w diagnostics,
+    żadne ćwiczenie posturalne nie podszywa się pod ciągnięcie."""
     monkeypatch.setenv("PLAN_GENERATOR", "v2")
     from app.exercises.data import get_exercise
     plan = _plan("3 dni", 3, "początkujący", [], ["klatka", "plecy", "nogi", "brzuch", "barki"])
     all_ex_ids = []
     pulling_sets = 0
+    postural_as_pull = []
     for day in _training_days(plan):
         for e in day["workout"]["exercises"]:
             all_ex_ids.append(e.get("exercise_id"))
             eo = get_exercise(e.get("exercise_id", e["name"]))
             if eo:
-                if eo.movement_pattern in ("horizontal_pull", "vertical_pull") or any(m in (eo.primary_muscles or []) for m in ("back", "lats", "upper_back", "mid_back", "lower_back", "traps")):
+                if eo.movement_pattern in ("horizontal_pull", "vertical_pull"):
                     pulling_sets += e["sets"]
-    assert pulling_sets >= 6, f"persona7: tylko {pulling_sets} serii ciągnących (wymagane >= 6)"
-    assert "superman" in all_ex_ids, "persona7: brak superman w planie"
-    assert "prone_cobra" in all_ex_ids, "persona7: brak prone_cobra w planie"
+                # Superman/prone_cobra/prone_ytw/reverse_snow_angel to posturalne,
+                # nie ciągające – nie mogą być klasyfikowane jako pull.
+                if eo.movement_pattern in ("horizontal_pull", "vertical_pull") and eo.id in (
+                    "superman", "prone_cobra", "prone_ytw_raises", "reverse_snow_angel"
+                ):
+                    postural_as_pull.append(eo.id)
+    assert pulling_sets == 0, f"persona7: {pulling_sets} serii ciągających bez sprzętu (oczekiwano 0)"
+    assert not postural_as_pull, f"persona7: ćwiczenia posturalne jako ciągające: {postural_as_pull}"
+    assert "superman" not in all_ex_ids, "persona7: superman nie powinien być w planie bez sprzętu"
+    assert "prone_cobra" not in all_ex_ids, "persona7: prone_cobra nie powinien być w planie bez sprzętu"
     notes = " ".join(plan["_planner"].get("schedule_diagnostics", {}).get("notes", []))
     expected_msg = "Brak ćwiczeń ciągnących bez drążka, stołu lub gum. Dodaj sprzęt w profilu, aby plan zawierał wiosłowanie i podciąganie."
     assert expected_msg in notes, f"persona7: brak oczekiwanego komunikatu w diagnostics: {notes}"
@@ -1966,20 +1975,24 @@ def test_selection_rank_key_priority_tier(monkeypatch):
     # Bez priorytetów: oba priority_score=0 -> drugi klucz = 0.
     assert _selection_rank_key(pullup_wide)[:2] == (2, 0)
     assert _selection_rank_key(barbell_row)[:2] == (2, 0)
-    # Priorytet plecy (score=10): oba primary=plecy -> priority_score=10 -> drugi klucz = -10.
+    # Priorytet plecy (score=10): oba primary=plecy -> priority_score=10 ->
+    # effective_rank = 2 - 5 = -3, drugi klucz = -10.
     key_pw = _selection_rank_key(pullup_wide, priority_scores={"plecy": 10})
     key_br = _selection_rank_key(barbell_row, priority_scores={"plecy": 10})
-    assert key_pw[:2] == (2, -10), key_pw
-    assert key_br[:2] == (2, -10), key_br
-    # Priorytet biceps: pullup_wide ma biceps w secondary -> score = 10//2 = 5 -> -5.
+    assert key_pw[:2] == (-3, -10), key_pw
+    assert key_br[:2] == (-3, -10), key_br
+    # Priorytet biceps: pullup_wide ma biceps w secondary -> score = 10//2 = 5 ->
+    # effective_rank = 2 - int(0.5*5) = 2 - 2 = 0, drugi klucz = -5.
     key_pw_biceps = _selection_rank_key(pullup_wide, priority_scores={"biceps": 10})
     key_br_biceps = _selection_rank_key(barbell_row, priority_scores={"biceps": 10})
-    assert key_pw_biceps[:2] == (2, -5), key_pw_biceps
+    assert key_pw_biceps[:2] == (0, -5), key_pw_biceps
     assert key_br_biceps[:2] == (2, 0), key_br_biceps  # barbell_row ma lats(plecy) w secondary, nie biceps
     assert key_pw_biceps < key_br_biceps, "priorytet secondary powinien wywindować ćwiczenie wyżej w rankingu"
     # Priorytet nie przewyższa wyraźnie lepszego selection_rank (brak dominacji).
     weak = get_exercise("band_row")                # horizontal_pull, rank=8, primary=back(plecy)
     assert weak is not None
+    # pullup_wide z priorytetem plecy: effective_rank = -3; band_row z priorytetem biceps:
+    # secondary biceps nie dotyczy (primary=back, nie biceps) -> priority_score=0 -> effective_rank=8.
     assert _selection_rank_key(pullup_wide, priority_scores={"plecy": 10}) < _selection_rank_key(weak, priority_scores={"biceps": 10})
 
 
@@ -4238,6 +4251,116 @@ def test_b353_recovery_not_applied_twice():
     assert all(e["sets"] >= 1 for e in pon["workout"]["exercises"]), (
         f"Serie nie powinny spaść poniżej 1: {[e['sets'] for e in pon['workout']['exercises']]}"
     )
+
+
+def test_b353_recovery_reduces_intensity_for_compounds():
+    """Niska regeneracja (25%) podwyższa RIR — obniża intensywność — dla złożonych."""
+    from app.training.routes import _apply_recovery_constraint
+
+    plan = {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "workout": {
+                    "exercises": [
+                        {
+                            "exercise_id": "barbell_bench_press",
+                            "type": "compound",
+                            "sets": 4,
+                            "target_rir": "1-2",
+                        },
+                        {
+                            "exercise_id": "leg_curl",
+                            "type": "isolation",
+                            "sets": 3,
+                            "target_rir": "2",
+                        },
+                    ]
+                },
+            }
+        ]
+    }
+    rec25 = {
+        "status": "caution",
+        "constraint": "reduce_volume_25",
+        "readiness_score": 60.0,
+    }
+    constrained, _ = _apply_recovery_constraint(plan, rec25, target_day="Poniedziałek")
+    ex = constrained["days"][0]["workout"]["exercises"]
+    bench = ex[0]
+    curl = ex[1]
+    assert bench["target_rir"] == "2-3", bench
+    assert bench.get("intensity_reduced") is True
+    assert "LOW_RECOVERY_INTENSITY" in bench.get("reason_codes", [])
+    # Izolacja: target_rir bez zmian (obcinamy tylko objętościowo)
+    assert curl["target_rir"] == "2", curl
+
+
+def test_b353_recovery_reduces_intensity_more_at_50():
+    """Przy redukcji 50% intensywność obniżona o dwa kroki RIR dla złożonych."""
+    from app.training.routes import _apply_recovery_constraint
+
+    plan = {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "workout": {
+                    "exercises": [
+                        {
+                            "exercise_id": "barbell_bench_press",
+                            "type": "compound",
+                            "sets": 4,
+                            "target_rir": "1-2",
+                        },
+                    ]
+                },
+            }
+        ]
+    }
+    rec50 = {
+        "status": "recovery",
+        "constraint": "reduce_volume_50",
+        "readiness_score": 30.0,
+    }
+    constrained, _ = _apply_recovery_constraint(plan, rec50, target_day="Poniedziałek")
+    bench = constrained["days"][0]["workout"]["exercises"][0]
+    # Dwa kroki: 1-2 -> 2-3 -> 3
+    assert bench["target_rir"] == "3", bench
+
+
+def test_b353_recovery_no_intensity_change_when_ready():
+    """Przy braku ograniczenia regeneracji target_rir nie jest zmieniany."""
+    from app.training.routes import _apply_recovery_constraint
+
+    plan = {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "workout": {
+                    "exercises": [
+                        {
+                            "exercise_id": "barbell_bench_press",
+                            "type": "compound",
+                            "sets": 4,
+                            "target_rir": "1-2",
+                        },
+                    ]
+                },
+            }
+        ]
+    }
+    rec_ready = {
+        "status": "ready",
+        "constraint": "none",
+        "readiness_score": 80.0,
+    }
+    constrained, constraint = _apply_recovery_constraint(
+        plan, rec_ready, target_day="Poniedziałek"
+    )
+    assert constraint == "none"
+    bench = constrained["days"][0]["workout"]["exercises"][0]
+    assert bench["target_rir"] == "1-2"
+    assert bench.get("intensity_reduced") is not True
 
 
 # ============================================================================

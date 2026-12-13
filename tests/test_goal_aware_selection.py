@@ -231,7 +231,8 @@ def test_goal_suitability_values():
 
     assert _goal_suitability(bench, "strength") == 6
     assert _goal_suitability(lateral, "strength") == 1
-    assert _goal_suitability(bench, "hypertrophy") == 2
+    assert _goal_suitability(bench, "hypertrophy") == 4
+    assert _goal_suitability(lateral, "hypertrophy") == 3
     assert _goal_suitability(bench, "other") == 2
 
     # Eksplozywność: plyometric/eksplozywne = 9, pozostałe compound = 2, isolation = 0

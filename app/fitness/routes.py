@@ -985,7 +985,40 @@ def update_profile(
         for field in list_fields:
             value = getattr(payload, field, None)
             if value is not None:
-                cleaned = [str(item).strip() for item in value if str(item).strip()]
+                if field in ("training_focus", "improvement_areas"):
+                    # Zachowaj strukturę obiektów {name, score} dla priorytetów
+                    # oraz kompatybilność ze starszymi profilami (zwykłe stringi).
+                    # Pydantic konwertuje obiekty {name, score} na MusclePriority,
+                    # więc obsługujemy zarówno dict, jak i instancje modelu.
+                    # Zwykłe stringi pozostają stringami (wsteczna kompatybilność).
+                    cleaned = []
+                    for item in value:
+                        if isinstance(item, str):
+                            name = item.strip().lower()
+                            if name:
+                                cleaned.append(name)
+                        elif isinstance(item, dict):
+                            name = str(item.get("name") or item.get("area") or "").strip().lower()
+                            score = item.get("score", item.get("priority", 0))
+                            try:
+                                score = int(score)
+                            except (TypeError, ValueError):
+                                score = 0
+                            score = max(0, min(10, score))
+                            if name:
+                                cleaned.append({"name": name, "score": score})
+                        elif hasattr(item, "name") and hasattr(item, "score"):
+                            name = str(item.name or "").strip().lower()
+                            score = item.score
+                            try:
+                                score = int(score)
+                            except (TypeError, ValueError):
+                                score = 0
+                            score = max(0, min(10, score))
+                            if name:
+                                cleaned.append({"name": name, "score": score})
+                else:
+                    cleaned = [str(item).strip() for item in value if str(item).strip()]
                 db_user.set_list(json_field_map[field], cleaned)
                 changed = True
 
