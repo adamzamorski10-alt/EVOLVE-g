@@ -155,6 +155,7 @@ def _profile_inputs(user: UserDB) -> dict:
         "age": user.age,
         "weight": user.weight,
         "target_weight": user.target_weight,
+        "gender": user.gender,
         "sports": user.get_list("sports_json"),
         "training_focus": user.get_list("training_focus_json"),
         "improvement_areas": user.get_list("improvement_areas_json"),

@@ -14782,12 +14782,31 @@
       var durations = days.map(function (d) { return Number(_smartPlanState.dayDurations[d] || _smartPlanState.duration || 60); });
       var sessionDuration = durations.length ? Math.round(durations.reduce(function (a, b) { return a + b; }, 0) / durations.length) : 60;
 
-      try {
-        await fetch(base + '/app/plan/availability', {
-          method: 'PUT',
-          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ days: fullDays, windows: {}, session_duration_minutes: sessionDuration })
-        });
+        try {
+          var availRes = await fetch(base + '/app/plan/availability', {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ days: fullDays, windows: {}, session_duration_minutes: sessionDuration })
+          });
+          if (!availRes.ok) {
+            var availDetail = '';
+            try { var availD = await availRes.json(); availDetail = availD.detail || ''; } catch {}
+            var availMsg = 'Nie udało się zapisać dostępności treningowej: ' + (availDetail || availRes.status);
+            if (container) {
+              container.innerHTML = '<div class="p-4 rounded-xl text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10">'
+                + '<p class="font-bold mb-1">⚠️ ' + availMsg + '</p>'
+                + '</div>';
+            }
+            if (showToastMsg && typeof showToast === 'function') showToast('⚠️ ' + availMsg, 'warning');
+            return false;
+          }
+        } catch (err) {
+          console.error('[EVOLVE Smart] Błąd dostępności:', err);
+          if (container) {
+            container.innerHTML = '<div class="p-4 rounded-xl text-xs text-red-300 border border-red-500/30 bg-red-500/10">❌ Błąd połączenia z serwerem podczas zapisywania dostępności treningowej.</div>';
+          }
+          return false;
+        }
 
         var sortedPriorities = Object.entries(_smartPlanState.musclePriorities || {}).sort(function (a, b) { return b[1] - a[1]; });
         // Przekazuj obiekty {name, score} zamiast samych nazw, aby backend mógł
@@ -14832,11 +14851,31 @@
         if (sport) profilePayload.sport_focus = sport;
         if (updatedLocations) profilePayload.training_locations = updatedLocations;
 
-        await fetch(base + '/app/profile', {
-          method: 'PUT',
-          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify(profilePayload)
-        });
+        try {
+          var profRes = await fetch(base + '/app/profile', {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify(profilePayload)
+          });
+          if (!profRes.ok) {
+            var profDetail = '';
+            try { var profD = await profRes.json(); profDetail = profD.detail || ''; } catch {}
+            var profMsg = 'Nie udało się zapisać profilu: ' + (profDetail || profRes.status);
+            if (container) {
+              container.innerHTML = '<div class="p-4 rounded-xl text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10">'
+                + '<p class="font-bold mb-1">⚠️ ' + profMsg + '</p>'
+                + '</div>';
+            }
+            if (showToastMsg && typeof showToast === 'function') showToast('⚠️ ' + profMsg, 'warning');
+            return false;
+          }
+        } catch (err) {
+          console.error('[EVOLVE Smart] Błąd profilu:', err);
+          if (container) {
+            container.innerHTML = '<div class="p-4 rounded-xl text-xs text-red-300 border border-red-500/30 bg-red-500/10">❌ Błąd połączenia z serwerem podczas zapisywania profilu.</div>';
+          }
+          return false;
+        }
 
         var res = await fetch(base + '/app/plan/generate', {
           method: 'POST',
