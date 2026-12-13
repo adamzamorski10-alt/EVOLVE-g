@@ -2352,12 +2352,12 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "10-15",
         "description": {
-            "summary": "Wiosłowanie hantlami w opadzie tułowia angażuje środkowe i górne partie pleców oraz bicepsy. Wymaga stabilizacji dolnego odcinka kręgosłupa  -  wykonuj z prostymi plecami i napiętym brzuchem.",
-            "setup": "Stój w rozkroku na szerokość bioder, hantle w dłoniach, pochyl tułów do ok. 45 stopni do podłogi, plecy proste, kolana lekko ugięte, hantle zwisają w dół na wyprostowanych ramionach.",
-            "execution": ["Przyciągnij hantle do brzucha, uginając łokcie i ściskając łopatki razem.", "Łokcie blisko tułowia, nie rozchylaj ich na boki.", "Opuść hantle kontrolowanie do wyprostu ramion."],
-            "cues": ["Plecy proste, brzuch napięty", "Łokcie blisko ciała", "Ściskaj łopatki na szczycie ruchu"],
-            "common_mistakes": ["Zaokrąglanie pleców", "Bujanie tułowiem (użycie pędu)", "Łokcie rozstawiane na boki"],
-            "breathing": "Wdech przy opuszczaniu, wydech przy ciągnięciu do brzucha."
+            "summary": "Pompki diamentowe na kolanach to wariant pompki kładący większy nacisk na triceps i wewnętrzną część klatki. Wykonywane na kolanach zmniejszają obciążenie, co czyni je bezpiecznym wyborem dla początkujących.",
+            "setup": "Przyjmij pozycję podporu leżącego na kolanach, dłonie blisko siebie pod klatką tak by kciuki i palce wskazujące tworzyły diament, ciało w prostej linii od głowy do kolan, brzuch i pośladki napięte.",
+            "execution": ["Opuść klatkę ku podłodze między dłonie, gięć łokcie w stronę tułowia (nie na boki).", "Zejdź tak nisko, jak pozwala zakres ruchu i komfort nadgarstków.", "Wyciśnij się do pozycji wyjściowej, prostując ramiona bez blokowania łokci na szczycie."],
+            "cues": ["Dłonie w diamentzie pod klatką", "Łokcie blisko tułowia, nie na boki", "Ciało w prostej linii, biodra nie zapadają", "Wdech przy opuszczaniu, wydech przy wyciskaniu"],
+            "common_mistakes": ["Łokcie rozstawiane na boki (przeciążenie barków)", "Zapadanie bioder lub wypinanie pośladków", "Zbyt głębokie zejście nadgarstków (ból nadgarstków)", "Blokowanie łokci na szczycie ruchu"],
+            "breathing": "Wdech przy opuszczaniu, wydech przy wyciskaniu."
         },
 "description_status": "reviewed",
         },
@@ -2400,12 +2400,12 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "10-15",
         "description": {
-            "summary": "Floor pullover to ćwiczenie łączące pracę klatki i szerokich mięśni grzbietu. Leżąc na podłodze, masz ograniczony zakres ruchu, co chroni stawy barkowe.",
-            "setup": "Leż na plecach na podłodze, kolana ugięte, stopy na podłodze, trzymaj jeden hantel oburącz nad klatką na wyprostowanych ramionach, dłonie skierowane do siebie.",
-            "execution": ["Opuść hantel za głowę w łuku, łokcie lekko ugięte i nieruchome.", "Zatrzymaj się gdy poczujesz rozciągnięcie w klatce i łapciach (nie opuszczaj za nisko).", "Zwróć hantel do pozycji wyjściowej nad klatkę, angażując klatkę i łopatki."],
-            "cues": ["Łokcie lekko ugięte przez cały ruch", "Ruch w łuku za głowę, nie w dół do tułowia", "Nie opuszczaj hantla za nisko  -  chroni barki"],
-            "common_mistakes": ["Prostowanie łokci (zamienia się w wyciskanie)", "Opuszczanie hantla zbyt nisko za głowę", "Użycie pędu tułowia"],
-            "breathing": "Wdech przy opuszczaniu za głowę, wydech przy powrocie do klatki."
+            "summary": "Prone Y-T-W raises to ćwiczenie izolujące tylne delty i górną część pleców. Wykonywane leżąc na brzuchu, angażuje łopatki i poprawia postawę sylwetki bez obciążenia kręgosłupa.",
+            "setup": "Leż na brzuchu na podłodze, czoło oparte o podłokietek lub zwinięty ręcznik, ramiona wyprostowane przed siebie w kształt litery Y, kciuki skierowane do góry, brzuch napięty, stopy lekko rozstawione.",
+            "execution": ["Unieś ramiona i klatkę ku górze, ściskając łopatki (pozycja Y).", "Opuszczając ramiona do boków, tworząc literę T, nadal ściągając łopatki.", "Zgiń łokcie i przyciągnij łokcie do tułowia, maksymalnie ściągając plecy górne (pozycja W).", "Powoli wróć do pozycji Y i powtarzaj płynnie."],
+            "cues": ["Kciuki skierowane do góry (rotacja zewnętrzna barków)", "Ściskaj łopatki, nie unosząc ramion do uszu", "Płynny ruch Y-T-W, bez pędu", "Szyja w przedłużeniu kręgosłupa, nie zadzieraj głowy"],
+            "common_mistakes": ["Unoszenie ramion zbyt wysoko (przeciążenie szyi)", "Rozchylanie łokci w pozycji Y", "Użycie pędu tułowia", "Zadzieranie głowy i napięcie karku"],
+            "breathing": "Wdech przy powrocie ramion do przodu, wydech przy unoszeniu i ściąganiu łopatek."
         },
 "description_status": "reviewed",
         },
@@ -2544,12 +2544,12 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "30-45 s",
         "description": {
-            "summary": "Bird dog wzmacnia core, dolną część pleców i pośladki. Na czworakach unosisz naprzemiennie przeciwną rękę i nogę, utrzymując stabilny tułów i neutralny kręgosłup.",
-            "setup": "Pozycja na czworakach: dłonie pod barkami, kolana pod biodrami, plecy w neutralnej pozycji, brzuch napięty.",
-            "execution": ["Jednocześnie unieś prawą rękę i lewą nogę do poziomu tułowia, utrzymując prostą linię od dłoni do pięty.", "Zatrzymaj na 1-2 sekundy, napinając brzuch i pośladki.", "Opuść kończyny i powtórz na drugą stronę (lewa ręka, noga prawa)."],
-            "cues": ["Plecy w neutralnej pozycji, nie zapadaj w lędźwiach", "Brzuch i pośladki napięte", "Ramię i noga w jednej linii z tułowiem"],
-            "common_mistakes": ["Zapadanie w lędźwiach (przeprostowanie)", "Unoszenie kończyn zbyt wysoko (traci stabilność)", "Rotacja miednicy podczas unoszenia nogi"],
-            "breathing": "Wdech przy opuszczaniu kończyn, wydech przy unoszeniu."
+            "summary": "Wall sit (izometryczny przysiad przy ścianie) to ćwiczenie wzmacniające mięśnie czworogłowe ud i pośladki. Wykonywane w statyce, bez ruchu stawowego, bezpieczne dla stawów kolanowych przy prawidłowej technice.",
+            "setup": "Oprzyj plecy o ścianę, stopy na szerokość bioder, około 30-60 cm od ściany, kolana lekko ugięte, plecy i łopatki ściśle przy ścianie, brzuch napięty.",
+            "execution": ["Powoli zsuwaj się wzdłuż ściany, uginając kolana do kąta ok. 90 stopni (lub mniej, jeśli czujesz dyskomfort w kolanach).", "Utrzymuj plecy i łopatki przy ścianie przez cały czas trwania ćwiczenia.", "Zatrzymaj się w wybranej pozycji na 30-45 sekund, nie prostując całkowicie kolan na końcu.", "Powoli wróć do pozycji wyjściowej, wypychając się przez pięty."],
+            "cues": ["Plecy i łopatki przy ścianie", "Kolana nad kostkami, nie wysuwaj kolan przed palce stóp", "Brzuch napięty, oddychaj równomiernie, nie wstrzymuj oddechu", "Ciężar ciała na piętach, nie na palcach"],
+            "common_mistakes": ["Kolana wysunięte zbyt daleko przed palce stóp", "Odpinanie pleców od ściany (łamanie w lędźwiach)", "Prostowanie całkowite kolan w spoczynku (obciąża stawy)", "Wstrzymywanie oddechu podczas podtrzymywania pozycji"],
+            "breathing": "Oddychaj równomiernie przez nos, nie wstrzymuj oddechu podczas trzymania pozycji."
         },
 "description_status": "reviewed",
         },
@@ -2717,12 +2717,12 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "10-15",
         "description": {
-            "summary": "Wiosłowanie z gumą oporową angażuje środek i górną część pleców oraz bicepsy. Guma zapewnia rosnące napięcie w miarę ciągnięcia  -  im mocniej ściągniesz, tym większy opór.",
-            "setup": "Załóż gumę pod stopy lub opar o stabilny punkt na wysokości klatki. Chwyć końcówki gumy, stopy na szerokość bioder, kolana lekko ugięte, tułów wyprostowany lub lekko pochylony do przodu, brzuch napięty.",
-            "execution": ["Przyciągnij końcówki gumy do brzucha, uginając łokcie i ściskając łopatki razem.", "Łokcie blisko tułowia, nie rozchylaj ich na boki.", "Opuść końcówki kontrolowanie do pozycji wyjściowej, pozwalając gumie powoli rozciągnąć ramiona."],
-            "cues": ["Łokcie blisko ciała", "Ściskaj łopatki na szczycie ruchu", "Kontrolowana faza opuszczania (nie pozwól gumi gwałtownie pociągnąć ramion)"],
-            "common_mistakes": ["Bujanie tułowiem (użycie pędu)", "Łokcie rozstawiane na boki", "Puszczanie gumi zbyt szybko w fazie ekscentrycznej"],
-            "breathing": "Wdech przy opuszczaniu, wydech przy ciągnięciu do brzucha."
+            "summary": "Prone cobra (cobra w leżeniu przodem) to ćwiczenie wzmacniające dolną część pleców, tylne delty i pośladki. Leżąc na brzuchu unoszysz klatkę i ramiona, ściągając łopatki, co poprawia postawę sylwetki.",
+            "setup": "Leż na brzuchu na podłodze, ramiona wzdłuż ciała lub lekko odprowadzone do tyłu, dłonie skierowane do podłogi lub do góry, czoło oparte o podłokietek lub zwinięty ręcznik, brzuch napięty, stopy razem lub na szerokość bioder.",
+            "execution": ["Unieś klatkę piersiową i ramiona z podłogi, ściskając łopatki razem i opuszczając łopatki w kierunku bioder.", "Zachowaj głowę w przedłużeniu kręgosłupa, nie zadzieraj szyi do góry.", "Zatrzymaj na 1-2 sekundy na szczycie skurczu dolnej części pleców i pośladków.", "Powoli opuść klatkę i ramiona z powrotem na podłogę."],
+            "cues": ["Ściskaj łopatki i opuszczaj je w dół (z dala od uszu)", "Szyja w przedłużeniu kręgosłupa, wzrok skierowany ku podłodze", "Unoszenie klatki, nie tylko głowy", "Brzuch i pośladki napięte przez cały ruch"],
+            "common_mistakes": ["Zadzieranie głowy i napięcie karku", "Unoszenie bioder z podłogi", "Ściąganie barków do uszu zamiast ściąganie łopatek w dół", "Gwałtowne opadanie klatki do podłogi"],
+            "breathing": "Wdech przed unoszeniem, wydech podczas unoszenia klatki i ramion, wdech przy opuszczaniu."
         },
 "description_status": "reviewed",
         },

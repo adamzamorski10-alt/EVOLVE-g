@@ -148,6 +148,70 @@ def test_get_how_to_matches_catalog_for_all_exercises():
     assert not mismatches, f"Niespójne how_to vs katalog: {mismatches}"
 
 
+# ── Regression: opis ćwiczenia musi odpowiadać jego nazwie i rzeczywistemu ruchowi ──
+
+def _desc_text(ex) -> str:
+    """Zwraca wszystkie pola opisu złączone do jednego tekstu (do wykrywania resztek obcego opisu)."""
+    d = ex.description
+    parts = [d.summary or "", d.setup or "", d.breathing or ""]
+    parts.extend(d.execution or [])
+    parts.extend(d.cues or [])
+    parts.extend(d.common_mistakes or [])
+    return " ".join(parts).lower()
+
+
+def test_pushups_diamond_knee_description_matches_pushup_not_row():
+    """pushups_diamond_knee musi być opisem pompki diamentowej na kolanach, nie wiosłowania hantlami."""
+    ex = EXERCISES["pushups_diamond_knee"]
+    text = _desc_text(ex)
+    assert "pompki diamentowe" in text or "diamond" in text, text
+    assert "kolan" in text, text
+    # resztki błędnego opisu wiosłowania hantlami
+    assert "wiosłowanie" not in text, text
+    assert "hantel" not in text, text
+    assert "opadzie tułowia" not in text, text
+    assert ex.description_status == "reviewed", ex.description_status
+
+
+def test_prone_ytw_raises_description_matches_ytw_not_pullover():
+    """prone_ytw_raises musi być opisem unoszenia Y-T-W, nie floor pullovera z hantlem."""
+    ex = EXERCISES["prone_ytw_raises"]
+    text = _desc_text(ex)
+    assert "y-t-w" in text or "ytw" in text, text
+    assert "brzuchu" in text or "leż" in text, text
+    # resztki błędnego opisu floor pullovera
+    assert "pullover" not in text, text
+    assert "hantel" not in text, text
+    assert "za głowę" not in text, text
+    assert ex.description_status == "reviewed", ex.description_status
+
+
+def test_wall_sit_description_matches_wall_sit_not_bird_dog():
+    """wall_sit musi być opisem izometrycznego przysiadu przy ścianie, nie bird doga."""
+    ex = EXERCISES["wall_sit"]
+    text = _desc_text(ex)
+    assert "ścian" in text or "wall" in text, text
+    assert "izometr" in text or "staty" in text or "30-45" in text or "30 - 45" in text, text
+    # resztki błędnego opisu bird doga
+    assert "bird dog" not in text, text
+    assert "czworak" not in text, text
+    assert "przeciwną rękę" not in text, text
+    assert ex.description_status == "reviewed", ex.description_status
+
+
+def test_prone_cobra_description_matches_cobra_not_band_row():
+    """prone_cobra musi być opisem cobry w leżeniu przodem, nie wiosłowania z gumą."""
+    ex = EXERCISES["prone_cobra"]
+    text = _desc_text(ex)
+    assert "cobra" in text, text
+    assert "brzuch" in text or "leż" in text, text
+    # resztki błędnego opisu wiosłowania z gumą
+    assert "wiosłowanie" not in text, text
+    assert "gum" not in text, text
+    assert "końcówki gumy" not in text, text
+    assert ex.description_status == "reviewed", ex.description_status
+
+
 if __name__ == "__main__":
     import traceback
 
@@ -166,6 +230,10 @@ if __name__ == "__main__":
         test_weighted_wide_pushups_description_is_pushups_not_press,
         test_lat_pulldown_description_is_pulldown_not_row,
         test_get_how_to_matches_catalog_for_all_exercises,
+        test_pushups_diamond_knee_description_matches_pushup_not_row,
+        test_prone_ytw_raises_description_matches_ytw_not_pullover,
+        test_wall_sit_description_matches_wall_sit_not_bird_dog,
+        test_prone_cobra_description_matches_cobra_not_band_row,
     ]
     failed = 0
     for t in tests:
