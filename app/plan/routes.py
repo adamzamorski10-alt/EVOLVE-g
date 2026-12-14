@@ -488,6 +488,17 @@ def app_generate_plan(
             "progress_fingerprint": progress_fingerprint,
             "progress_evidence_count": len(planning_progress),
         }
+
+        # Blokuj zapis planu z błędami walidacji krytycznymi (brak sprzętu,
+        # brak ciągnięcia mimo dostępnego sprzętu, brak wzorców ruchowych,
+        # posturalne jako ciągające). Stare plany bez metadanych walidacji
+        # (passed niewystępujące) nie są blokowane wstecznie.
+        plan_validation = plan.get("_planner", {}).get("plan_validation", {})
+        if plan_validation.get("passed") is False:
+            blocking_errors = plan_validation.get("errors", [])
+            detail = "Plan nie przeszedł walidacji końcowej: " + "; ".join(blocking_errors)
+            raise HTTPException(status_code=400, detail=detail) from None
+
         user.set_dict("weekly_plan_json", plan)
         user.updated_at = datetime.now()
         try:
@@ -559,6 +570,7 @@ def app_get_plan(
             "diet": diet_by_day if diet_by_day else {},
             "training": training_by_day if training_by_day else {},
             "source": "database",
+            "validation": raw.get("_planner", {}).get("plan_validation", {}),
         }
         result.setdefault("days", [])
         result.setdefault("generated_at", None)
@@ -795,6 +807,24 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
             lines.append(f"    - {note}")
     elif not weekly_summary and not volume_budget and not notes:
         lines.append("  Brak dodatkowych założeń zapisanych w planie.")
+    lines.append("")
+
+    # ----- Walidacja końcowa planu -----
+    plan_validation = planner.get("plan_validation")
+    if isinstance(plan_validation, dict):
+        lines.append("Walidacja końcowa planu:")
+        lines.append(f"  Status: {_export_value(plan_validation.get('classification'))}")
+        lines.append(f"  Przeszedł walidację: {_export_bool(plan_validation.get('passed'))}")
+        errors = plan_validation.get("errors") or []
+        warnings = plan_validation.get("warnings") or []
+        if isinstance(errors, list) and errors:
+            lines.append("  Błędy blokujące:")
+            for err in errors:
+                lines.append(f"    - {err}")
+        if isinstance(warnings, list) and warnings:
+            lines.append("  Ostrzeżenia jakości:")
+            for warn in warnings:
+                lines.append(f"    - {warn}")
     lines.append("")
 
     # ----- C. Szczegółowy plan treningowy -----

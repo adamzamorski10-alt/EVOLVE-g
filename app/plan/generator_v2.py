@@ -2919,7 +2919,7 @@ def validate_final_plan(
                 if direct == 0 and allocated > 0:
                     unfulfilled_priorities.append((polish, score, direct, allocated))
     for polish, score, direct, allocated in unfulfilled_priorities:
-        errors.append(
+        warnings.append(
             f"Wysoki priorytet ({score}/10): '{polish}' — brak pracy bezpośredniej "
             f"({direct} serii, przydzielono {allocated})."
         )
@@ -3012,9 +3012,6 @@ def validate_final_plan(
         passed = False
     elif warnings:
         classification = "warning"
-        passed = True
-    elif equipment_issues:
-        classification = "equipment_limit"
         passed = True
     else:
         classification = "programming_decision"

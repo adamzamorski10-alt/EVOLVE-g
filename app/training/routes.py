@@ -1085,6 +1085,20 @@ def start_training_session(
 
     plan, plan_meta = _effective_plan(user, session)
 
+    # Blokuj rozpoczęcie treningu na planie z błędami walidacji krytycznymi.
+    # Stare plany bez metadanych walidacji (passed niewystępujące) nie są blokowane.
+    plan_validation = plan.get("_planner", {}).get("plan_validation", {})
+    if plan_validation.get("passed") is False:
+        blocking_errors = plan_validation.get("errors", [])
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "PLAN_VALIDATION_BLOCKED",
+                "errors": blocking_errors,
+                "message": "Plan nie przeszedł walidacji końcowej i nie może zostać rozpoczęty: " + "; ".join(blocking_errors),
+            },
+        ) from None
+
     exercises = [
         _normalize_plan_item(item, index)
         for index, item in enumerate(_extract_workout(plan, target_date))

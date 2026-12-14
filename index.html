@@ -11772,11 +11772,12 @@
       };
     }
 
-    // Czy plan jest w pełni używalny (zweryfikowany, nie stale, sprzęt kompatybilny).
+    // Czy plan jest w pełni używalny (zweryfikowany, nie stale, sprzęt kompatybilny, walidacja końcowa przeszła).
     function isPlanUsable() {
       return planStatus.status === 'verified' && !!planStatus.data
         && planStatus.data.plan_stale !== true
-        && planStatus.data.equipment_compatible !== false;
+        && planStatus.data.equipment_compatible !== false
+        && planStatus.data.validation?.passed !== false;
     }
 
     // Przyczyna blokady treningu lub { blocked: false }.
@@ -11804,6 +11805,10 @@
           }).join(', ');
         }
         return { blocked: true, kind: 'equipment', message: 'Plan zawiera ćwiczenia wymagające niedostępnego sprzętu: ' + missing + '. Wygeneruj plan ponownie.', retry: false };
+      }
+      if (data.validation && data.validation.passed === false) {
+        var valErrors = data.validation.errors || [];
+        return { blocked: true, kind: 'validation', message: 'Plan nie przeszedł walidacji końcowej: ' + valErrors.join('; ') + '. Wygeneruj plan ponownie.', retry: false };
       }
       return { blocked: false };
     }

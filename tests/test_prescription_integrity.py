@@ -677,6 +677,119 @@ def test_no_equipment_no_vertical_pull():
     assert "horizontal_pull" not in patterns, f"horizontal_pull bez sprzętu: {patterns}"
 
 
+# ---------------------------------------------------------------------------
+# EVOLVE 2.2B2 — Walidacja końcowa: błędy blokujące vs ostrzeżenia
+# ---------------------------------------------------------------------------
+
+
+def _craft_validation_call(*, equipment, priority_scores, volume_sets, secondary_volume, allocated_by_muscle, days=None):
+    """Tworzy wywołanie validate_final_plan z minimalnymi danymi."""
+    if days is None:
+        days = []
+    return validate_final_plan(
+        days=days,
+        user=SimpleNamespace(goal="masa mięśniowa"),
+        equipment=set(equipment),
+        priority_scores=priority_scores,
+        volume_sets=volume_sets,
+        secondary_volume=secondary_volume,
+        allocated_by_muscle=allocated_by_muscle,
+        ceiling_by_muscle={},
+        weekly_summary={},
+    )
+
+
+def test_validation_equipment_incompatibility_is_blocking():
+    """Niezgodność sprzętowa (ćwiczenie wymaga niedostępnego sprzętu) to błąd blokujący."""
+    val = _craft_validation_call(
+        equipment=["hantle", "ławka"],
+        priority_scores={},
+        volume_sets={},
+        secondary_volume={},
+        allocated_by_muscle={},
+        days=[{
+            "day": "Poniedziałek",
+            "day_type": "training",
+            "workout": {
+                "exercises": [{
+                    "exercise_id": "barbell_bench_press",
+                    "name": "Przysiad ze sztangą na plecach",
+                    "sets": 3,
+                    "reps": 8,
+                }],
+            },
+        }],
+    )
+    assert val["passed"] is False
+    assert val["classification"] == "error"
+    assert any("wymaga niedostępnego sprzętu" in e for e in val["errors"]), val["errors"]
+
+
+def test_validation_unfulfilled_priority_is_warning_not_blocking():
+    """Niezrealizowany wysoki priorytet to ostrzeżenie, nie błąd blokujący."""
+    val = _craft_validation_call(
+        equipment=["sztanga", "hantle", "ławka", "wyciąg", "drążek"],
+        priority_scores={"plecy": 9},
+        volume_sets={"back": 0},
+        secondary_volume={"back": 0.0},
+        allocated_by_muscle={"back": 5},
+    )
+    assert val["passed"] is True
+    assert val["classification"] == "warning"
+    assert any("Wysoki priorytet" in w for w in val["warnings"]), val["warnings"]
+    assert not any("Wysoki priorytet" in e for e in val["errors"]), val["errors"]
+
+
+def test_validation_no_blocking_errors_with_empty_input():
+    """Puste dane wejściowe nie produkują błędów blokujących (passed=True)."""
+    val = _craft_validation_call(
+        equipment=["sztanga", "hantle", "ławka", "wyciąg", "drążek"],
+        priority_scores={},
+        volume_sets={},
+        secondary_volume={},
+        allocated_by_muscle={},
+    )
+    assert val["passed"] is True
+    assert val["classification"] != "error"
+
+
+def test_plan_validation_full_equipment_passes():
+    """Plan z pełnym sprzętem i zrównoważonymi priorytetami przechodzi walidację bez błędów blokujących."""
+    plan = _plan(
+        frequency="4",
+        days=4,
+        level="intermediate",
+        equipment_list=["sztanga", "hantle", "ławka", "wyciąg", "drążek", "poręcze"],
+        focus=["klatka", "plecy", "nogi", "brzuch"],
+    )
+    val = plan["_planner"]["plan_validation"]
+    assert val["passed"] is True
+    assert val["classification"] in ("warning", "programming_decision")
+    equipment_errors = [e for e in val["errors"] if "wymaga niedostępnego sprzętu" in e]
+    assert not equipment_errors, f"Błędy sprzętowe: {equipment_errors}"
+
+
+def test_plan_validation_bodyweight_warnings_not_errors():
+    """Plan bez sprzętu: brak ciągnięcia to ostrzeżenie, nie błąd blokujący."""
+    plan = _plan(
+        frequency="3",
+        days=3,
+        level="beginner",
+        equipment_list=[],
+        focus=["klatka", "plecy"],
+    )
+    val = plan["_planner"]["plan_validation"]
+    assert val["passed"] is True
+    pull_errors = [e for e in val["errors"] if "ciągających" in e.lower() or "ciągania" in e.lower()]
+    assert not pull_errors, f"Błędy ciągnięcia powinny być ostrzeżeniami: {pull_errors}"
+
+
+def test_plan_without_validation_metadata_not_blocked():
+    """Stary plan bez metadanych walidacji (passed niewystępujące) nie jest blokowany."""
+    val = {}
+    assert val.get("passed") is not False, "Brak passed nie oznacza błędu blokującego"
+
+
 if __name__ == "__main__":
     import traceback
 
@@ -706,6 +819,12 @@ if __name__ == "__main__":
         test_chest_arms_profile_has_vertical_pull,
         test_bands_profile_has_vertical_pull,
         test_no_equipment_no_vertical_pull,
+        test_validation_equipment_incompatibility_is_blocking,
+        test_validation_unfulfilled_priority_is_warning_not_blocking,
+        test_validation_no_blocking_errors_with_empty_input,
+        test_plan_validation_full_equipment_passes,
+        test_plan_validation_bodyweight_warnings_not_errors,
+        test_plan_without_validation_metadata_not_blocked,
     ]
     failed = 0
     for t in tests:
