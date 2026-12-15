@@ -163,35 +163,27 @@ def test_smart_plan_payload_round_trip_and_generation():
     gen_res = client.post(
         "/app/plan/generate", json={"force": True}, headers=_auth_headers(token)
     )
-    # Generator może zwrócić 400 jeśli plan nie przejdzie walidacji końcowej
-    # (np. brak kluczowego wzorca ruchowego mimo dostępnego sprzętu).
-    if gen_res.status_code == 200:
-        data = gen_res.json()
-        assert data["status"] == "ok"
-        plan = data.get("plan") or {}
-        assert isinstance(plan.get("days"), list) and len(plan["days"]) > 0, (
-            f"Plan nie zawiera dni treningowych: {plan!r}"
-        )
+    # Przy przygotowanym profilu testowym (pełny sprzęt, w tym sprzęt ciągający)
+    # generator musi wygenerować prawidłowy plan — test wymaga HTTP 200.
+    assert gen_res.status_code == 200, f"Generator odrzucił plan: {gen_res.text}"
+    data = gen_res.json()
+    assert data["status"] == "ok"
+    plan = data.get("plan") or {}
+    assert isinstance(plan.get("days"), list) and len(plan["days"]) > 0, (
+        f"Plan nie zawiera dni treningowych: {plan!r}"
+    )
 
-        # Provenance zawiera snapshot wejść profilu (w tym gender po poprawce).
-        core = plan.get("_evolve_core")
-        assert isinstance(core, dict), "Plan nie zawiera _evolve_core provenance"
-        profile_inputs = core.get("profile_inputs")
-        assert isinstance(profile_inputs, dict), "Brak snapshotu profile_inputs w provenance"
-        assert profile_inputs.get("gender") == "mężczyzna", (
-            f"gender nie został zapisany w profile_inputs: {profile_inputs.get('gender')!r}"
-        )
-        assert profile_inputs.get("training_focus") == SMART_FOCUS, (
-            f"training_focus nie został zapisany w profile_inputs: {profile_inputs.get('training_focus')!r}"
-        )
-    else:
-        # Plan zablokowany przez walidację — błąd musi być czytelny dla użytkownika.
-        assert gen_res.status_code == 400, f"Nieoczekiwany status: {gen_res.status_code} {gen_res.text}"
-        err = gen_res.json()
-        assert "detail" in err, f"Brak komunikatu błędu: {err}"
-        assert "walidacji" in err["detail"].lower() or "wzorców" in err["detail"].lower(), (
-            f"Komunikat nie opisuje błędu walidacji: {err['detail']}"
-        )
+    # Provenance zawiera snapshot wejść profilu (w tym gender po poprawce).
+    core = plan.get("_evolve_core")
+    assert isinstance(core, dict), "Plan nie zawiera _evolve_core provenance"
+    profile_inputs = core.get("profile_inputs")
+    assert isinstance(profile_inputs, dict), "Brak snapshotu profile_inputs w provenance"
+    assert profile_inputs.get("gender") == "mężczyzna", (
+        f"gender nie został zapisany w profile_inputs: {profile_inputs.get('gender')!r}"
+    )
+    assert profile_inputs.get("training_focus") == SMART_FOCUS, (
+        f"training_focus nie został zapisany w profile_inputs: {profile_inputs.get('training_focus')!r}"
+    )
 
 
 def test_gender_change_marks_existing_plan_stale():
@@ -207,19 +199,15 @@ def test_gender_change_marks_existing_plan_stale():
     gen_res = client.post(
         "/app/plan/generate", json={"force": True}, headers=_auth_headers(token)
     )
-    # Generator może zwrócić 400 jeśli plan nie przejdzie walidacji końcowej.
-    assert gen_res.status_code in (200, 400), f"Nieoczekiwany status: {gen_res.status_code} {gen_res.text}"
-    if gen_res.status_code == 200:
-        # Plan jest aktualny zaraz po wygenerowaniu.
-        current = client.get("/app/plan/current", headers=_auth_headers(token))
-        assert current.status_code == 200, current.text
-        assert current.json().get("plan_stale") is False, (
-            f"Plan powinien być aktualny po wygenerowaniu: {current.json()!r}"
-        )
-    else:
-        # Plan zablokowany — walidacja poprawnie odrzuciła niekompletny plan.
-        err = gen_res.json()
-        assert "detail" in err, f"Brak komunikatu błędu: {err}"
+    # Przy przygotowanym profilu testowym generator musi wygenerować prawidłowy plan.
+    assert gen_res.status_code == 200, f"Generator odrzucił plan: {gen_res.text}"
+
+    # Plan jest aktualny zaraz po wygenerowaniu.
+    current = client.get("/app/plan/current", headers=_auth_headers(token))
+    assert current.status_code == 200, current.text
+    assert current.json().get("plan_stale") is False, (
+        f"Plan powinien być aktualny po wygenerowaniu: {current.json()!r}"
+    )
 
     # Zmiana płci (wpływa na estymację ciężaru) — plan musi stać się nieaktualny.
     put_res = client.put(
@@ -229,12 +217,11 @@ def test_gender_change_marks_existing_plan_stale():
     )
     assert put_res.status_code == 200, f"PUT gender failed: {put_res.text}"
 
-    if gen_res.status_code == 200:
-        current = client.get("/app/plan/current", headers=_auth_headers(token))
-        assert current.status_code == 200, current.text
-        assert current.json().get("plan_stale") is True, (
-            f"Zmiana gender powinna oznaczyć plan jako nieaktualny: {current.json()!r}"
-        )
+    current = client.get("/app/plan/current", headers=_auth_headers(token))
+    assert current.status_code == 200, current.text
+    assert current.json().get("plan_stale") is True, (
+        f"Zmiana gender powinna oznaczyć plan jako nieaktualny: {current.json()!r}"
+    )
 
 
 def test_invalid_profile_payload_is_rejected():

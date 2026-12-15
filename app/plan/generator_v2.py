@@ -2411,6 +2411,71 @@ def _ensure_beginner_full_body_rules(
                     record_sets(weekly_plan, day["day"], subgroup, sets_val)
                 break
 
+    # Zapewnij vertical_pull, gdy użytkownik ma sprzęt do ciągnięcia pionowego,
+    # ale tydzień go nie zawiera. Zastąp drugie horizontal_push (jeśli jest ich
+    # ≥2 w tygodniu) zamiast bezmyślnie dodawać kolejne ćwiczenie — objętość i
+    # czas treningu zostają niezmienione, a równowaga push/pull się poprawia.
+    if not week_has_vertical_pull and (equipment & _PULL_EQUIPMENT_VERTICAL):
+        for day in days:
+            if day["day_type"] == "rest":
+                continue
+            if "full_body" not in day["workout"]["focus"]:
+                continue
+            exercises = day["workout"]["exercises"]
+            replace_idx = None
+            for i, e in enumerate(exercises):
+                eo = get_exercise(e.get("exercise_id", e["name"]))
+                if eo is None:
+                    continue
+                if eo.movement_pattern == "horizontal_push" and week_push_count >= 2:
+                    replace_idx = i
+                    break
+            if replace_idx is None:
+                continue
+            for ex_id in ("lat_pulldown", "band_lat_pulldown"):
+                ex = get_exercise(ex_id)
+                if ex is None:
+                    continue
+                if not _exercise_allowed(ex.name_pl, equipment, avoid_exercises, blocked_contraindications=blocked_contraindications):
+                    continue
+                if not _level_allowed(ex.level, training_level):
+                    continue
+                if ex.name_pl in used_names_global:
+                    continue
+                old = exercises[replace_idx]
+                eo_old = get_exercise(old.get("exercise_id", old["name"]))
+                old_subgroup = _volume_subgroup(eo_old.primary_muscles) if eo_old else None
+                old_sets = _parse_sets(old.get("sets", 0), False)
+                if old_subgroup and old_subgroup in volume_sets:
+                    volume_sets[old_subgroup] -= old_sets
+                old_tg = _summary_group(eo_old.primary_muscles) if eo_old else None
+                if old_tg and old_tg in weekly_sets:
+                    weekly_sets[old_tg] -= old_sets
+                exercises[replace_idx] = {
+                    "exercise_id": ex.id,
+                    "name": ex.name_pl,
+                    "effort": "submaximal",
+                    "sets": _parse_sets(ex.sets_range, False),
+                    "reps": _goal_reps_string(goal_category, ex),
+                    "how_to": "",
+                    "alternatives": [],
+                }
+                used_names_global.add(ex.name_pl)
+                sets_val = _parse_sets(ex.sets_range, False)
+                subgroup = _volume_subgroup(ex.primary_muscles)
+                if subgroup and subgroup in volume_sets:
+                    volume_sets[subgroup] += sets_val
+                tg = _summary_group(ex.primary_muscles)
+                if tg in weekly_sets:
+                    weekly_sets[tg] += sets_val
+                if weekly_plan is not None and subgroup and subgroup in volume_sets:
+                    record_sets(weekly_plan, day["day"], subgroup, sets_val)
+                week_has_vertical_pull = True
+                week_push_count -= 1
+                break
+            if week_has_vertical_pull:
+                break
+
     # Nie dokładaj wyciskania na już obciążony popychający tydzień
     # (maksymalnie dwa wyciskania tygodniowo dla początkującego).
     if week_push_count >= 2:
@@ -2888,10 +2953,14 @@ def validate_final_plan(
             )
 
     # --- 3. Nieuzasadniona dominacja push nad pull ---
+    has_pull_equipment = bool(equipment & _PULL_EQUIPMENT_HORIZONTAL) or bool(
+        equipment & _PULL_EQUIPMENT_VERTICAL
+    )
     if push_sets > 0 and pull_sets == 0:
-        errors.append(
-            f"Plan zawiera {push_sets} serii push i 0 serii pull. Dominacja push bez pull jest nieuzasadniona."
-        )
+        if has_pull_equipment:
+            errors.append(
+                f"Plan zawiera {push_sets} serii push i 0 serii pull. Dominacja push bez pull jest nieuzasadniona."
+            )
     elif push_sets > 0 and pull_sets > 0 and push_sets > pull_sets * 2:
         warnings.append(
             f"Plan ma znaczną dominację push nad pull ({push_sets} vs {pull_sets} serii). "

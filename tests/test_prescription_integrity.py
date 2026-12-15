@@ -12,13 +12,82 @@ Testy sprawdzają rzeczywistą jakość generowanych planów:
 from __future__ import annotations
 
 import json
+import uuid
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
 
+from app.auth.jwt_utils import create_access_token
+from app.database import engine
+from app.models import UserDB
 from app.plan.deterministic import build_deterministic_plan
 from app.plan.generator_v2 import validate_final_plan
 from app.exercises.data import get_exercise
+from main import app
+
+client = TestClient(app)
+
+def _seed_user_for_plan(*, equipment=None) -> tuple[str, str]:
+    """Tworzy użytkownika gotowego do generowania planu i zwraca (user_id, token)."""
+    suffix = uuid.uuid4().hex[:10]
+    equip = list(equipment or ["hantle", "ławka", "drążek", "wyciąg"])
+    user = UserDB(
+        user_key=f"api-val:{suffix}",
+        email=f"api-val-{suffix}@example.com",
+        nickname=f"api_val_{suffix}",
+        name="API Walidacja",
+        hashed_password="x",
+        is_active=True,
+        token_version=1,
+        role="free_user",
+        plan="free",
+        age=25,
+        weight=80.0,
+        target_weight=85.0,
+        gender="mężczyzna",
+        goal="masa mięśniowa",
+        frequency="3 razy w tygodniu",
+        diet="standardowa",
+        strength_training_experience="beginner",
+        equipment=",".join(equip),
+        available_equipment_json=json.dumps(equip),
+        training_focus_json=json.dumps([{"name": "klatka", "score": 9}, {"name": "plecy", "score": 7}]),
+        training_locations_json="[]",
+        sport_focus="",
+        improvement_areas_json="[]",
+        avoid_exercises_json="[]",
+        preferred_foods_json="[]",
+        avoid_foods_json="[]",
+        training_availability_json=json.dumps(
+            {"days": ["Poniedziałek", "Środa", "Piątek"], "windows": {}, "session_duration_minutes": 60}
+        ),
+    )
+    with Session(engine) as session:
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        token = create_access_token(user.id, user.email or "", user.role)
+        return str(user.id), token
+
+
+def _auth(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _store_plan(user_id: str, plan: dict) -> None:
+    from datetime import datetime
+
+    with Session(engine) as session:
+        user = session.exec(select(UserDB).where(UserDB.id == user_id)).first()
+        user.set_dict("weekly_plan_json", plan)
+        user.updated_at = datetime.now()
+        session.add(user)
+        session.commit()
+
+
 
 
 def _make_user(
@@ -784,10 +853,178 @@ def test_plan_validation_bodyweight_warnings_not_errors():
     assert not pull_errors, f"Błędy ciągnięcia powinny być ostrzeżeniami: {pull_errors}"
 
 
+def test_validation_push_without_pull_and_no_pull_equipment_is_warning():
+    """Brak sprzętu ciągnącego: push bez pull to ostrzeżenie, nie błąd blokujący."""
+    val = _craft_validation_call(
+        equipment=["bench", "mat"],
+        priority_scores={},
+        volume_sets={},
+        secondary_volume={},
+        allocated_by_muscle={},
+        days=[{
+            "day": "Poniedziałek",
+            "day_type": "training",
+            "workout": {
+                "exercises": [{
+                    "exercise_id": "pushups_classic",
+                    "name": "Pompki klasyczne",
+                    "sets": 3,
+                    "reps": 10,
+                }],
+            },
+        }],
+    )
+    assert val["passed"] is True, f"Brak sprzętu ciągającego nie może blokować: {val['errors']}"
+    assert val["classification"] != "error", val
+    pull_errors = [e for e in val["errors"] if "ciąg" in e.lower()]
+    assert not pull_errors, f"Brak sprzętu ciągającego nie może być błędem: {val['errors']}"
+
+
+def test_validation_push_without_pull_and_pull_equipment_is_blocking():
+    """Dostępny sprzęt ciągający, ale generator pominął ciągnięcie: błąd blokujący."""
+    val = _craft_validation_call(
+        equipment=["dumbbell", "bench", "pullup_bar"],
+        priority_scores={},
+        volume_sets={},
+        secondary_volume={},
+        allocated_by_muscle={},
+        days=[{
+            "day": "Poniedziałek",
+            "day_type": "training",
+            "workout": {
+                "exercises": [{
+                    "exercise_id": "pushups_classic",
+                    "name": "Pompki klasyczne",
+                    "sets": 3,
+                    "reps": 10,
+                }],
+            },
+        }],
+    )
+    assert val["passed"] is False, f"Dostępny sprzęt ciągający i brak pull musi blokować: {val['errors']}"
+    assert val["classification"] == "error", val
+    pull_errors = [e for e in val["errors"] if "ciąg" in e.lower()]
+    assert pull_errors, f"Oczekiwano błędu ciągnięcia: {val['errors']}"
+
+
 def test_plan_without_validation_metadata_not_blocked():
     """Stary plan bez metadanych walidacji (passed niewystępujące) nie jest blokowany."""
     val = {}
     assert val.get("passed") is not False, "Brak passed nie oznacza błędu blokującego"
+
+
+# ---------------------------------------------------------------------------
+# EVOLVE 2.2B2 — Egzekwowanie walidacji planu przez API (regresja)
+# ---------------------------------------------------------------------------
+
+
+def test_generate_rejects_and_does_not_save_plan_with_blocking_errors(monkeypatch):
+    """POST /app/plan/generate odrzuca plan z błędami blokującymi i nie go zapisuje."""
+
+    def _blocking_validation(*args, **kwargs):
+        return {
+            "passed": False,
+            "classification": "error",
+            "errors": ["Plan nie przeszedł walidacji końcowej (symulowany błąd blokujący)."],
+            "warnings": [],
+            "info": [],
+            "details": {},
+        }
+
+    monkeypatch.setattr("app.plan.generator_v2.validate_final_plan", _blocking_validation)
+
+    user_id, token = _seed_user_for_plan()
+    res = client.post("/app/plan/generate", json={"force": True}, headers=_auth(token))
+    assert res.status_code == 400, f"Oczekiwano 400 dla planu z błędami blokującymi: {res.text}"
+    assert res.json().get("detail"), "Brak komunikatu o błędzie walidacji"
+
+    with Session(engine) as session:
+        user = session.get(UserDB, user_id)
+    assert not user.weekly_plan_json, "Plan z błędami blokującymi nie może zostać zapisany"
+
+
+def test_current_plan_exposes_validation_status():
+    """GET /app/plan/current udostępnia status walidacji wygenerowanego planu."""
+    user_id, token = _seed_user_for_plan()
+    gen_res = client.post("/app/plan/generate", json={"force": True}, headers=_auth(token))
+    assert gen_res.status_code == 200, f"Generowanie powinno się powieść: {gen_res.text}"
+    plan = gen_res.json().get("plan") or {}
+    assert isinstance(plan.get("days"), list) and len(plan["days"]) > 0
+
+    current = client.get("/app/plan/current", headers=_auth(token))
+    assert current.status_code == 200, current.text
+    body = current.json()
+    validation = body.get("validation")
+    assert isinstance(validation, dict), f"Brak statusu walidacji w /app/plan/current: {body!r}"
+    assert validation.get("passed") is True, f"Plan powinien przejść walidację: {validation}"
+
+
+def test_session_start_blocks_plan_with_passed_false():
+    """Rzeczywisty endpoint /app/training/sessions/start blokuje plan z passed=False."""
+    user_id, token = _seed_user_for_plan()
+    plan = {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "day_type": "training",
+                "workout": {
+                    "exercises": [
+                        {
+                            "exercise_id": "pushups_classic",
+                            "name": "Pompki klasyczne",
+                            "sets": 3,
+                            "reps": 10,
+                        }
+                    ]
+                },
+            }
+        ],
+        "_planner": {
+            "plan_validation": {
+                "passed": False,
+                "classification": "error",
+                "errors": ["Symulowany błąd blokujący walidacji."],
+                "warnings": [],
+            }
+        },
+    }
+    _store_plan(user_id, plan)
+
+    res = client.post("/app/training/sessions/start", headers=_auth(token))
+    assert res.status_code == 409, f"Oczekiwano 409 PLAN_VALIDATION_BLOCKED: {res.text}"
+    body = res.json()
+    detail = body.get("detail", {}) if isinstance(body, dict) else {}
+    assert detail.get("code") == "PLAN_VALIDATION_BLOCKED", f"Oczekiwano kodu PLAN_VALIDATION_BLOCKED: {body}"
+
+
+def test_session_start_uses_plan_without_validation_metadata():
+    """Stary plan bez metadanych walidacji nadal może zostać rozpoczęty (nie jest blokowany)."""
+    user_id, token = _seed_user_for_plan()
+    plan = {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "day_type": "training",
+                "workout": {
+                    "exercises": [
+                        {
+                            "exercise_id": "pushups_classic",
+                            "name": "Pompki klasyczne",
+                            "sets": 3,
+                            "reps": 10,
+                        }
+                    ]
+                },
+            }
+        ],
+    }
+    _store_plan(user_id, plan)
+
+    res = client.post("/app/training/sessions/start", headers=_auth(token))
+    # Plan bez metadanych walidacji nie jest blokowany wstecznie (brak 409 PLAN_VALIDATION_BLOCKED).
+    assert res.status_code != 409 or res.json().get("code") != "PLAN_VALIDATION_BLOCKED", (
+        f"Plan bez walidacji nie może być blokowany przez walidację: {res.text}"
+    )
 
 
 if __name__ == "__main__":
@@ -824,6 +1061,8 @@ if __name__ == "__main__":
         test_validation_no_blocking_errors_with_empty_input,
         test_plan_validation_full_equipment_passes,
         test_plan_validation_bodyweight_warnings_not_errors,
+        test_validation_push_without_pull_and_no_pull_equipment_is_warning,
+        test_validation_push_without_pull_and_pull_equipment_is_blocking,
         test_plan_without_validation_metadata_not_blocked,
     ]
     failed = 0
