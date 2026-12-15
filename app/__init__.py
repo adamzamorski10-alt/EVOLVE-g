@@ -1002,9 +1002,9 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
     window.showTab = function (tab) {
       var result = originalShowTab.apply(this, arguments);
       if (tab === "my-day") {
-        window.loadEvolveMyDay();
+        if (typeof window.loadEvolveMyDay === "function") window.loadEvolveMyDay();
       } else if (tab === "progress") {
-        window.loadEvolveProgress();
+        if (typeof window.loadEvolveProgress === "function") window.loadEvolveProgress();
       } else if (tab === "postepy") {
         injectProgressShell();
         var legacyProgress = document.getElementById("tab-postepy") || document.getElementById("tab-progress-legacy");
@@ -1017,13 +1017,13 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
           progressShell.classList.remove('hidden');
           progressShell.style.display = "block";
         }
-        window.loadEvolveProgress();
+        if (typeof window.loadEvolveProgress === "function") window.loadEvolveProgress();
       } else if (tab === "goals") {
-        window.loadEvolveGoals();
+        if (typeof window.loadEvolveGoals === "function") window.loadEvolveGoals();
       } else if (tab === "recovery") {
-        window.loadEvolveRecovery();
+        if (typeof window.loadEvolveRecovery === "function") window.loadEvolveRecovery();
       } else if (tab === "basketball") {
-        window.loadEvolveBasketball();
+        if (typeof window.loadEvolveBasketball === "function") window.loadEvolveBasketball();
       }
       return result;
     };

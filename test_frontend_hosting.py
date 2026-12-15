@@ -174,3 +174,26 @@ def test_shared_shell_contains_native_basketball_integration():
     ]
     for marker in required:
         assert marker in APP_INIT, f"Missing Basketball shell marker: {marker}"
+
+
+def test_install_my_day_routing_hook_guards_undefined_load_evolve_my_day():
+    """Regression: injectMyDayShell() returns early when tab-my-day already exists
+    (it does in index.html), so window.loadEvolveMyDay is never defined.
+    installMyDayRoutingHook() must not throw TypeError when calling it."""
+    # The hook wraps showTab and calls window.loadEvolveMyDay() for tab === "my-day".
+    # Guard with typeof check prevents crash when the function is undefined.
+    assert 'typeof window.loadEvolveMyDay === "function"' in APP_INIT, (
+        "installMyDayRoutingHook must guard window.loadEvolveMyDay with typeof check"
+    )
+    assert 'typeof window.loadEvolveProgress === "function"' in APP_INIT, (
+        "installMyDayRoutingHook must guard window.loadEvolveProgress with typeof check"
+    )
+    assert 'typeof window.loadEvolveGoals === "function"' in APP_INIT, (
+        "installMyDayRoutingHook must guard window.loadEvolveGoals with typeof check"
+    )
+    assert 'typeof window.loadEvolveRecovery === "function"' in APP_INIT, (
+        "installMyDayRoutingHook must guard window.loadEvolveRecovery with typeof check"
+    )
+    assert 'typeof window.loadEvolveBasketball === "function"' in APP_INIT, (
+        "installMyDayRoutingHook must guard window.loadEvolveBasketball with typeof check"
+    )
