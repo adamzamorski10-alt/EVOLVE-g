@@ -2422,7 +2422,7 @@ def _ensure_beginner_full_body_rules(
             if "full_body" not in day["workout"]["focus"]:
                 continue
             exercises = day["workout"]["exercises"]
-            day_eq = set(equipment) | ((day_equipment_map or {}).get(day["day"], set()))
+            day_eq = (day_equipment_map or {}).get(day["day"], equipment)
             replace_idx = None
             for i, e in enumerate(exercises):
                 eo = get_exercise(e.get("exercise_id", e["name"]))
@@ -2448,12 +2448,12 @@ def _ensure_beginner_full_body_rules(
                 old_subgroup = _volume_subgroup(eo_old.primary_muscles) if eo_old else None
                 old_sets = _parse_sets(old.get("sets", 0), False)
                 # Usuń stare serie z liczników przed wstawieniem nowego ćwiczenia.
-                if old_subgroup and old_subgroup in volume_sets:
-                    volume_sets[old_subgroup] -= old_sets
+                if old_subgroup:
+                    volume_sets[old_subgroup] = volume_sets.get(old_subgroup, 0) - old_sets
                 old_tg = _summary_group(eo_old.primary_muscles) if eo_old else None
                 if old_tg and old_tg in weekly_sets:
                     weekly_sets[old_tg] -= old_sets
-                if weekly_plan is not None and old_subgroup and old_subgroup in volume_sets:
+                if weekly_plan is not None and old_subgroup:
                     record_sets(weekly_plan, day["day"], old_subgroup, -old_sets)
                 # Zachowaj liczbę serii zastępowanego ćwiczenia — objętość nie rośnie.
                 sets_val = old_sets
@@ -2468,12 +2468,12 @@ def _ensure_beginner_full_body_rules(
                 }
                 used_names_global.add(ex.name_pl)
                 subgroup = _volume_subgroup(ex.primary_muscles)
-                if subgroup and subgroup in volume_sets:
-                    volume_sets[subgroup] += sets_val
+                if subgroup:
+                    volume_sets[subgroup] = volume_sets.get(subgroup, 0) + sets_val
                 tg = _summary_group(ex.primary_muscles)
                 if tg in weekly_sets:
                     weekly_sets[tg] += sets_val
-                if weekly_plan is not None and subgroup and subgroup in volume_sets:
+                if weekly_plan is not None and subgroup:
                     record_sets(weekly_plan, day["day"], subgroup, sets_val)
                 week_has_vertical_pull = True
                 week_push_count -= 1

@@ -24,7 +24,7 @@ from app.auth.jwt_utils import create_access_token
 from app.database import engine
 from app.models import UserDB
 from app.plan.deterministic import build_deterministic_plan
-from app.plan.generator_v2 import validate_final_plan
+from app.plan.generator_v2 import validate_final_plan, _volume_subgroup
 from app.exercises.data import get_exercise
 from main import app
 
@@ -104,6 +104,7 @@ def _make_user(
     dumbbell_increment_kg=None,
     weight=80.0,
     gender="mężczyzna",
+    training_locations=None,
 ):
     presets = {
         "gym_full": ["sztanga", "hantle", "maszyny", "wyciąg", "ławka", "poręcze", "siłownia"],
@@ -130,7 +131,7 @@ def _make_user(
         allergies="",
         health_limitations="",
         injuries="",
-        training_locations_json="[]",
+        training_locations_json=json.dumps(training_locations or [], ensure_ascii=False),
         sport_focus="",
         basketball_position=None,
         sport_specialization="",
@@ -187,6 +188,7 @@ def _plan(
     weight=80.0,
     gender="mężczyzna",
     goal="masa mięśniowa",
+    training_locations=None,
 ):
     return build_deterministic_plan(
         _make_user(
@@ -201,6 +203,7 @@ def _plan(
             dumbbell_increment_kg=dumbbell_increment_kg,
             weight=weight,
             gender=gender,
+            training_locations=training_locations,
         ),
         _make_assessment(days=days, level=level, recovery=recovery, hours=hours, age=age),
     )
@@ -940,7 +943,6 @@ def test_beginner_plan_vertical_pull_replacement_preserves_sets():
         equipment_list=["sztanga", "hantle", "ławka", "wyciąg", "drążek", "gumy oporowe", "mata"],
         focus=["klatka", "plecy", "nogi", "brzuch"],
     )
-    # Znajdź ćwiczenie vertical_pull i sprawdź, czy ma sensowną liczbę serii (>0).
     found = False
     for day in plan["days"]:
         if day["day_type"] == "rest":
@@ -954,6 +956,24 @@ def test_beginner_plan_vertical_pull_replacement_preserves_sets():
     assert found, "Nie znaleziono ćwiczenia vertical_pull w planie"
 
 
+def test_beginner_plan_location_without_pull_equipment_no_vertical_pull():
+    """Lokalizacja bez wyciągu ani drążka nie może otrzymać vertical_pull mimo globalnego sprzętu."""
+    plan = _plan(
+        frequency="3",
+        days=3,
+        level="beginner",
+        equipment_list=["sztanga", "hantle", "ławka", "wyciąg", "drążek", "gumy oporowe", "mata"],
+        focus=["klatka", "plecy", "nogi", "brzuch"],
+        training_locations=[
+            {"id": "dom", "name": "Dom", "equipment": ["hantle", "ławka"], "days": ["Poniedziałek", "Środa", "Piątek"]}
+        ],
+    )
+    patterns = _all_patterns(plan)
+    assert "vertical_pull" not in patterns, (
+        f"Nieoczekiwany vertical_pull w lokalizacji bez sprzętu ciągającego: {patterns!r}"
+    )
+
+
 def test_beginner_plan_without_pull_equipment_no_vertical_pull():
     """Początkujący bez sprzętu do ciągnięcia pionowego nie powinien mieć vertical_pull."""
     plan = _plan(
@@ -965,6 +985,64 @@ def test_beginner_plan_without_pull_equipment_no_vertical_pull():
     )
     patterns = _all_patterns(plan)
     assert "vertical_pull" not in patterns, f"Nieoczekiwany vertical_pull bez sprzętu: {patterns!r}"
+
+
+def test_beginner_plan_vertical_pull_weekly_plan_consistency():
+    """Aktualizacja weekly_plan po zamianie ćwiczenia jest spójna: stare serie odejmowane, nowe dodane.
+    
+    Jeśli vertical_pull został już wygenerowany w selekcji podstawowej (nie przez zamianę),
+    test sprawdza tylko jego obecność. Jeśli doszło do zamiany (ujemne wywołania record_sets),
+    weryfikuje spójność: suma netto serii dla dnia wynosi 0.
+    """
+    from app.plan.generator_v2 import record_sets as _real_record_sets
+
+    calls: list[tuple[str, str, int]] = []
+
+    def _capture(plan, day, subgroup, sets_val):
+        calls.append((day, subgroup, sets_val))
+        return _real_record_sets(plan, day, subgroup, sets_val)
+
+    import app.plan.generator_v2 as gen_mod
+
+    gen_mod.record_sets = _capture
+
+    try:
+        plan = _plan(
+            frequency="3",
+            days=3,
+            level="beginner",
+            equipment_list=["sztanga", "hantle", "ławka", "wyciąg", "drążek", "gumy oporowe", "mata"],
+            focus=["klatka", "plecy", "nogi", "brzuch"],
+        )
+    finally:
+        gen_mod.record_sets = _real_record_sets
+
+    # Znajdź dzień z vertical_pull.
+    vp_day = None
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for e in day["workout"]["exercises"]:
+            ex = get_exercise(e.get("exercise_id", e.get("name", "")))
+            if ex and ex.movement_pattern == "vertical_pull":
+                vp_day = day["day"]
+                break
+        if vp_day:
+            break
+
+    assert vp_day is not None, "Nie znaleziono vertical_pull w planie"
+
+    # Wszystkie wywołania record_sets dla tego dnia.
+    day_calls = [(sg, sv) for (d, sg, sv) in calls if d == vp_day]
+
+    # Jeśli doszło do zamiany (jest wpis ujemny), zweryfikuj spójność: suma netto = 0.
+    negative_calls = [sv for _, sv in day_calls if sv < 0]
+    if negative_calls:
+        assert any(sv > 0 for _, sv in day_calls), (
+            f"Brak dodania nowych serii w dniu {vp_day}: {day_calls}"
+        )
+        net = sum(sv for _, sv in day_calls)
+        assert net == 0, f"Suma netto serii w dniu {vp_day} powinna być 0, jest {net}"
 
 
 # ---------------------------------------------------------------------------

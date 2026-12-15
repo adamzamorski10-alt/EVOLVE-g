@@ -46,7 +46,7 @@ SMART_LOCATIONS = [
     {
         "id": "dom",
         "name": "Dom",
-        "equipment": ["hantle", "ławka"],
+        "equipment": ["hantle", "ławka", "gumy oporowe", "wyciąg", "drążek", "mata"],
         "days": ["Wtorek", "Piątek", "Niedziela"],
     }
 ]
