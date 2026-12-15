@@ -914,6 +914,60 @@ def test_plan_without_validation_metadata_not_blocked():
 
 
 # ---------------------------------------------------------------------------
+# EVOLVE 2.2B2 — vertical_pull w planach początkujących (regresja)
+# ---------------------------------------------------------------------------
+
+
+def test_beginner_plan_with_pull_equipment_includes_vertical_pull():
+    """Początkujący z sprzętem do ciągnięcia pionowego powinien mieć vertical_pull w planie."""
+    plan = _plan(
+        frequency="3",
+        days=3,
+        level="beginner",
+        equipment_list=["sztanga", "hantle", "ławka", "wyciąg", "drążek", "gumy oporowe", "mata"],
+        focus=["klatka", "plecy", "nogi", "brzuch"],
+    )
+    patterns = _all_patterns(plan)
+    assert "vertical_pull" in patterns, f"Brak vertical_pull w planie: {patterns!r}"
+
+
+def test_beginner_plan_vertical_pull_replacement_preserves_sets():
+    """Zamiana horizontal_push → vertical_pull zachowuje liczbę serii zastępowanego ćwiczenia."""
+    plan = _plan(
+        frequency="3",
+        days=3,
+        level="beginner",
+        equipment_list=["sztanga", "hantle", "ławka", "wyciąg", "drążek", "gumy oporowe", "mata"],
+        focus=["klatka", "plecy", "nogi", "brzuch"],
+    )
+    # Znajdź ćwiczenie vertical_pull i sprawdź, czy ma sensowną liczbę serii (>0).
+    found = False
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for e in day["workout"]["exercises"]:
+            ex = get_exercise(e.get("exercise_id", e.get("name", "")))
+            if ex and ex.movement_pattern == "vertical_pull":
+                sets = e.get("sets", 0)
+                assert sets > 0, f"vertical_pull {ex.name_pl} ma {sets} serii (oczekiwano >0)"
+                found = True
+    assert found, "Nie znaleziono ćwiczenia vertical_pull w planie"
+
+
+def test_beginner_plan_without_pull_equipment_no_vertical_pull():
+    """Początkujący bez sprzętu do ciągnięcia pionowego nie powinien mieć vertical_pull."""
+    plan = _plan(
+        frequency="3",
+        days=3,
+        level="beginner",
+        equipment_list=["hantle", "ławka", "mata"],
+        focus=["klatka", "plecy", "nogi", "brzuch"],
+    )
+    patterns = _all_patterns(plan)
+    assert "vertical_pull" not in patterns, f"Nieoczekiwany vertical_pull bez sprzętu: {patterns!r}"
+
+
+# ---------------------------------------------------------------------------
 # EVOLVE 2.2B2 — Egzekwowanie walidacji planu przez API (regresja)
 # ---------------------------------------------------------------------------
 

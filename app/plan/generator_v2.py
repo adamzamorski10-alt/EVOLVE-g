@@ -2422,6 +2422,7 @@ def _ensure_beginner_full_body_rules(
             if "full_body" not in day["workout"]["focus"]:
                 continue
             exercises = day["workout"]["exercises"]
+            day_eq = set(equipment) | ((day_equipment_map or {}).get(day["day"], set()))
             replace_idx = None
             for i, e in enumerate(exercises):
                 eo = get_exercise(e.get("exercise_id", e["name"]))
@@ -2436,7 +2437,7 @@ def _ensure_beginner_full_body_rules(
                 ex = get_exercise(ex_id)
                 if ex is None:
                     continue
-                if not _exercise_allowed(ex.name_pl, equipment, avoid_exercises, blocked_contraindications=blocked_contraindications):
+                if not _exercise_allowed(ex.name_pl, day_eq, avoid_exercises, blocked_contraindications=blocked_contraindications):
                     continue
                 if not _level_allowed(ex.level, training_level):
                     continue
@@ -2446,22 +2447,26 @@ def _ensure_beginner_full_body_rules(
                 eo_old = get_exercise(old.get("exercise_id", old["name"]))
                 old_subgroup = _volume_subgroup(eo_old.primary_muscles) if eo_old else None
                 old_sets = _parse_sets(old.get("sets", 0), False)
+                # Usuń stare serie z liczników przed wstawieniem nowego ćwiczenia.
                 if old_subgroup and old_subgroup in volume_sets:
                     volume_sets[old_subgroup] -= old_sets
                 old_tg = _summary_group(eo_old.primary_muscles) if eo_old else None
                 if old_tg and old_tg in weekly_sets:
                     weekly_sets[old_tg] -= old_sets
+                if weekly_plan is not None and old_subgroup and old_subgroup in volume_sets:
+                    record_sets(weekly_plan, day["day"], old_subgroup, -old_sets)
+                # Zachowaj liczbę serii zastępowanego ćwiczenia — objętość nie rośnie.
+                sets_val = old_sets
                 exercises[replace_idx] = {
                     "exercise_id": ex.id,
                     "name": ex.name_pl,
                     "effort": "submaximal",
-                    "sets": _parse_sets(ex.sets_range, False),
+                    "sets": sets_val,
                     "reps": _goal_reps_string(goal_category, ex),
                     "how_to": "",
                     "alternatives": [],
                 }
                 used_names_global.add(ex.name_pl)
-                sets_val = _parse_sets(ex.sets_range, False)
                 subgroup = _volume_subgroup(ex.primary_muscles)
                 if subgroup and subgroup in volume_sets:
                     volume_sets[subgroup] += sets_val
