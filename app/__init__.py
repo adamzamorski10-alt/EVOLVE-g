@@ -576,7 +576,7 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       legacyPanel.style.display = "none";
     }
     var section =
-      '<div class="tab-panel" id="tab-progress">' +
+      '<div class="tab-panel hidden" id="tab-progress">' +
         '<div class="sec-head"><div><div style="font-family:\\'Syne\\',sans-serif;font-size:26px;font-weight:700;">Postępy 📈</div><div style="font-size:13px;color:var(--muted);margin-top:4px;">Wyniki, trendy, rekordy i regularność oparte wyłącznie na ukończonych treningach.</div></div><div id="progressUpdatedAt" style="font-size:12px;color:var(--muted);">—</div></div>' +
         '<div id="progressStatus" class="alert alert-hidden" style="margin-bottom:16px;"></div>' +
         '<div id="progressSummary" class="grid-2" style="margin-bottom:16px;"></div>' +
@@ -1007,10 +1007,16 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
         window.loadEvolveProgress();
       } else if (tab === "postepy") {
         injectProgressShell();
-        var legacyProgress = document.getElementById("tab-postepy");
+        var legacyProgress = document.getElementById("tab-postepy") || document.getElementById("tab-progress-legacy");
         var progressShell = document.getElementById("tab-progress");
-        if (legacyProgress) legacyProgress.style.display = "none";
-        if (progressShell) progressShell.style.display = "block";
+        if (legacyProgress) {
+          legacyProgress.classList.add('hidden');
+          legacyProgress.style.display = "none";
+        }
+        if (progressShell) {
+          progressShell.classList.remove('hidden');
+          progressShell.style.display = "block";
+        }
         window.loadEvolveProgress();
       } else if (tab === "goals") {
         window.loadEvolveGoals();
