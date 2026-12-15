@@ -1030,104 +1030,116 @@ def test_beginner_plan_vertical_pull_replacement_preserves_sets():
 def test_beginner_plan_vertical_pull_weekly_plan_consistency():
     """Aktualizacja weekly_plan po zamianie ćwiczenia jest spójna.
 
-    Wymuszona ścieżka zamiany: plan z 2 horizontal_push i bez vertical_pull.
-    Weryfikuje, że record_sets zostało wywołane z wartością ujemną dla starej
-    grupy (chest) i dodatnią dla nowej grupy (back), z taką samą liczbą serii (4),
-    a suma netto dla dnia wynosi 0.
+    Wymuszona ścieżka zamiany: plan z 2 horizontal_push i bez vertical_pull,
+    sprzęt cable dostępny. Weryfikuje rzeczywisty stan weekly_plan przed i po
+    zamianie: chest ma o 4 serie mniej, back o 4 serie więcej, łączna liczba
+    serii sesji nie ulega zmianie.
     """
-    from app.plan.generator_v2 import (
-        _ensure_beginner_full_body_rules,
-        record_sets as _real_record_sets,
-    )
+    from app.plan.generator_v2 import _ensure_beginner_full_body_rules
+    from app.plan.weekly_planner import SessionVolumePlan, WeeklyVolumePlan
 
-    calls: list[tuple[str, str, int]] = []
-
-    def _capture(plan, day, subgroup, sets_val):
-        calls.append((day, subgroup, sets_val))
-        return _real_record_sets(plan, day, subgroup, sets_val)
-
-    import app.plan.generator_v2 as gen_mod
-
-    gen_mod.record_sets = _capture
-
-    try:
-        days = [
-            {
-                "day": "Poniedziałek",
-                "day_type": "training",
-                "workout": {
-                    "focus": "full_body_a",
-                    "exercises": [
-                        {"exercise_id": "romanian_deadlift_dumbbell", "name": "Rumuński martwy ciąg z hantlami", "sets": 3},
-                        {"exercise_id": "dumbbell_bench_press", "name": "Wyciskanie hantli na ławce płaskiej", "sets": 4},
-                        {"exercise_id": "pushups_classic", "name": "Pompki klasyczne", "sets": 3},
-                        {"exercise_id": "one_arm_dumbbell_row", "name": "Wiosłowanie hantlem jednostronnie", "sets": 4},
-                        {"exercise_id": "lateral_raise", "name": "Unoszenie hantli bokiem", "sets": 3},
-                        {"exercise_id": "plank", "name": "Plank przedni", "sets": 3},
-                    ],
-                },
+    days = [
+        {
+            "day": "Poniedziałek",
+            "day_type": "training",
+            "workout": {
+                "focus": "full_body_a",
+                "exercises": [
+                    {"exercise_id": "romanian_deadlift_dumbbell", "name": "Rumuński martwy ciąg z hantlami", "sets": 3},
+                    {"exercise_id": "dumbbell_bench_press", "name": "Wyciskanie hantli na ławce płaskiej", "sets": 4},
+                    {"exercise_id": "pushups_classic", "name": "Pompki klasyczne", "sets": 3},
+                    {"exercise_id": "one_arm_dumbbell_row", "name": "Wiosłowanie hantlem jednostronnie", "sets": 4},
+                    {"exercise_id": "lateral_raise", "name": "Unoszenie hantli bokiem", "sets": 3},
+                    {"exercise_id": "plank", "name": "Plank przedni", "sets": 3},
+                ],
             },
-        ]
+        },
+    ]
 
-        equipment = {"dumbbell", "bench", "mat", "cable"}
-        used_names_global = {
-            "Rumuński martwy ciąg z hantlami",
-            "Wyciskanie hantli na ławce płaskiej",
-            "Pompki klasyczne",
-            "Wiosłowanie hantlem jednostronnie",
-            "Unoszenie hantli bokiem",
-            "Plank przedni",
+    equipment = {"dumbbell", "bench", "mat", "cable"}
+    used_names_global = {
+        "Rumuński martwy ciąg z hantlami",
+        "Wyciskanie hantli na ławce płaskiej",
+        "Pompki klasyczne",
+        "Wiosłowanie hantlem jednostronnie",
+        "Unoszenie hantli bokiem",
+        "Plank przedni",
+    }
+    volume_sets = {"chest": 7, "hamstrings": 3, "back": 4, "side_delts": 3, "abs": 3}
+    weekly_sets = {"klatka": 7, "nogi": 3, "plecy": 4, "barki": 3, "brzuch": 3}
+
+    # Rzeczywisty weekly_plan (bez atrapy) dla sesji Poniedziałek.
+    weekly_plan = WeeklyVolumePlan(
+        sessions={
+            "Poniedziałek": SessionVolumePlan(
+                day="Poniedziałek",
+                subgroup_target={"chest": 7, "back": 4},
+                total_target=20,
+                used_subgroup={"chest": 4, "back": 0},
+                used_total=4,
+            )
+        },
+        weekly_remaining={"chest": 10, "back": 10},
+        notes=[],
+    )
+
+    def _snapshot(wp: WeeklyVolumePlan) -> dict[str, int]:
+        sp = wp.sessions["Poniedziałek"]
+        return {
+            "used_chest": int(sp.used_subgroup.get("chest", 0)),
+            "used_back": int(sp.used_subgroup.get("back", 0)),
+            "used_total": int(sp.used_total),
+            "wk_chest": int(wp.weekly_remaining.get("chest", 0)),
+            "wk_back": int(wp.weekly_remaining.get("back", 0)),
         }
-        volume_sets = {"chest": 7, "hamstrings": 3, "back": 4, "side_delts": 3, "abs": 3}
-        weekly_sets = {"klatka": 7, "nogi": 3, "plecy": 4, "barki": 3, "brzuch": 3}
 
-        class _MockSession:
-            def __init__(self):
-                self.used_subgroup = {}
-                self.used_total = 0
+    before = _snapshot(weekly_plan)
 
-        class _MockWeeklyPlan:
-            def __init__(self):
-                self.sessions = {"Poniedziałek": _MockSession()}
-                self.weekly_remaining = {"chest": 10, "back": 10}
-
-        weekly_plan = _MockWeeklyPlan()
-
-        _ensure_beginner_full_body_rules(
-            days=days,
-            pool={},
-            equipment=equipment,
-            avoid_exercises=[],
-            training_level="beginner",
-            used_names_global=used_names_global,
-            has_equipment_preset=True,
-            volume_sets=volume_sets,
-            weekly_sets=weekly_sets,
-            weekly_plan=weekly_plan,
-            goal_category="masa mięśniowa",
-        )
-    finally:
-        gen_mod.record_sets = _real_record_sets
-
-    # Sprawdź, czy record_sets zostało wywołane dla dnia Poniedziałek
-    # z ujemną wartością (usunięcie chest) i dodatnią (dodanie back).
-    pon_calls = [(sg, sv) for (d, sg, sv) in calls if d == "Poniedziałek"]
-    assert any(sv < 0 for _, sv in pon_calls), (
-        f"Brak odjęcia serii w dniu Poniedziałek: {pon_calls}"
-    )
-    assert any(sv > 0 for _, sv in pon_calls), (
-        f"Brak dodania serii w dniu Poniedziałek: {pon_calls}"
+    _ensure_beginner_full_body_rules(
+        days=days,
+        pool={},
+        equipment=equipment,
+        avoid_exercises=[],
+        training_level="beginner",
+        used_names_global=used_names_global,
+        has_equipment_preset=True,
+        volume_sets=volume_sets,
+        weekly_sets=weekly_sets,
+        weekly_plan=weekly_plan,
+        goal_category="masa mięśniowa",
     )
 
-    # Suma netto dla dnia powinna być 0 (zamiana, nie dodawanie nowego ćwiczenia).
-    net = sum(sv for _, sv in pon_calls)
-    assert net == 0, f"Suma netto serii w dniu Poniedziałek powinna być 0, jest {net}"
+    after = _snapshot(weekly_plan)
 
-    # Konkretnie: chest straciło 4 serie, back zyskało 4 serie.
-    chest_calls = [sv for (d, sg, sv) in calls if d == "Poniedziałek" and sg == "chest"]
-    back_calls = [sv for (d, sg, sv) in calls if d == "Poniedziałek" and sg == "back"]
-    assert -4 in chest_calls, f"Brak odjęcia 4 serii z chest: {chest_calls}"
-    assert 4 in back_calls, f"Brak dodania 4 serii do back: {back_calls}"
+    # Zamiana musiała nastąpić: vertical_pull obecny, 1 horizontal_push pozostał.
+    vp_found = False
+    hp_remaining = 0
+    for day in days:
+        for e in day["workout"]["exercises"]:
+            ex = get_exercise(e.get("exercise_id", e.get("name", "")))
+            if ex is None:
+                continue
+            if ex.movement_pattern == "vertical_pull":
+                vp_found = True
+                assert e["sets"] == 4, (
+                    f"vertical_pull {ex.name_pl} ma {e['sets']} serii, oczekiwano 4 (zachowane z horizontal_push)"
+                )
+            elif ex.movement_pattern == "horizontal_push":
+                hp_remaining += 1
+
+    assert vp_found, "Nie wykonano zamiany na vertical_pull"
+    assert hp_remaining == 1, f"Oczekiwano 1 pozostałego horizontal_push, jest {hp_remaining}"
+
+    # Rzeczywiste zmiany w weekly_plan (nie tylko wywołania record_sets).
+    assert after["used_chest"] == before["used_chest"] - 4, (
+        f"chest: {before['used_chest']} -> {after['used_chest']}, oczekiwano 4 mniej"
+    )
+    assert after["used_back"] == before["used_back"] + 4, (
+        f"back: {before['used_back']} -> {after['used_back']}, oczekiwano 4 więcej"
+    )
+    assert after["used_total"] == before["used_total"], (
+        f"Łączna liczba serii sesji zmieniła się: {before['used_total']} -> {after['used_total']}"
+    )
 
 
 def test_beginner_plan_location_without_pull_equipment_no_vertical_pull():
