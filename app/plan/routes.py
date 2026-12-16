@@ -799,7 +799,7 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
     lines.append(f"  Cel treningowy: {_export_value(profile_inputs.get('goal'))}")
     lines.append(f"  Częstotliwość: {_export_value(profile_inputs.get('frequency'))} treningów w tygodniu")
     if isinstance(weekly_summary, dict) and weekly_summary:
-        lines.append(f"  Podsumowanie tygodnia: {weekly_summary}")
+        lines.append(f"  Podsumowanie tygodnia (uwaga: sets_per_group = objętość efektywna grup nadrzędnych, nie same serie bezpośrednie): {weekly_summary}")
     day_eq_map = planner.get("day_equipment_map")
     if isinstance(day_eq_map, dict) and day_eq_map:
         lines.append("  Sprzęt rozwiązany dla sesji (per dzień):")

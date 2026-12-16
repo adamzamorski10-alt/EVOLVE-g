@@ -3804,6 +3804,7 @@ def build_split_plan(
     templates_used_this_week: set[str] = set()
     day_index = 0
     diagnostics: list[str] = list(schedule_notes)
+    tracked_shortfalls: dict[str, str] = {}
 
     is_bodyweight_plan = not has_equipment_preset
     is_single_day = len(selected_days) == 1
@@ -3956,13 +3957,30 @@ def build_split_plan(
         # Dni sportowe nie automatycznie skracają całej sesji siłowej.
         # Obciążenie specyficzne dla partii ciała oraz redukcje objętości są
         # obsługiwane w późniejszych etapach integracji sport-regeneracja.
+        def _slot_sg_key(_sl: dict[str, Any]) -> str | None:
+            _g = _sl.get("group", "")
+            _pids = set(_sl.get("prefer_ids") or [])
+            if _sl.get("calf_slot") or "standing_calf_raise" in _pids:
+                return "calves"
+            if _g == "barki":
+                if _pids & {"face_pull", "rear_delt_fly", "band_pull_apart", "reverse_fly_db"}:
+                    return "rear_delts"
+                return "front_delts" if _sl.get("kind") == "compound" else "side_delts"
+            if _g == "nogi":
+                return "hamstrings" if _sl.get("pattern") == "hinge" else "quads"
+            return {"klatka": "chest", "plecy": "back", "biceps": "biceps", "triceps": "triceps", "brzuch": "abs"}.get(_g)
         for slot_idx, slot in enumerate(slots):
             if len(selected_exercises) >= session_limit:
+                for _rem_sl in slots[slot_idx:]:
+                    _rsk = _slot_sg_key(_rem_sl)
+                    if _rsk and _rsk not in tracked_shortfalls:
+                        tracked_shortfalls[_rsk] = f"osiągnięto limit {session_limit} ćwiczeń w sesji ({day_name})"
                 break
-            # Egzekwuj limit czasu sesji: jeśli oszacowany czas już osiągnął
-            # zadeklarowany limit, nie dodawaj kolejnych ćwiczeń. Warm-up
-            # jest już uwzględniony w session_minutes_so_far.
             if session_duration_minutes is not None and session_minutes_so_far >= session_duration_minutes:
+                for _rem_sl in slots[slot_idx:]:
+                    _rsk = _slot_sg_key(_rem_sl)
+                    if _rsk and _rsk not in tracked_shortfalls:
+                        tracked_shortfalls[_rsk] = f"osiągnięto limit czasu sesji {session_duration_minutes} min ({day_name})"
                 break
             # Kopia slota, aby priorytetowe dostosowanie serii nie mutowało szablonu.
             slot = dict(slot)
@@ -4896,8 +4914,9 @@ def build_split_plan(
                             ex["weight_kg"] = round(_start_weight, 1)
                             ex["weight_basis"] = "estimated"
                             ex["calibration_required"] = True
+                            _db_unit = " (ciężar jednej hantli)" if "dumbbell" in _ex_eq else ""
                             ex["weight_instruction"] = (
-                                f"Startuj od {round(_start_weight, 1)} kg (szacunkowo — pierwsza sesja to kalibracja). "
+                                f"Startuj od {round(_start_weight, 1)} kg{_db_unit} (szacunkowo — pierwsza sesja to kalibracja). "
                                 f"Dobierz tak, aby ukończyć wszystkie serie z RIR {prescription['target_rir']}."
                             )
                         else:
@@ -4968,8 +4987,14 @@ def build_split_plan(
                 if ex_obj.type != "isolation" or ex_obj.movement_pattern == "core":
                     continue  # nie usuwaj złożonych ani core
                 if int(ex.get("sets") or 0) > 2:
-                    # Najpierw zmniejsz o 1 serię, aby zachować częstotliwość sesji (np. biceps w 2 dniach).
+                    _before_dir = volume_sets.get(worst_muscle, 0)
+                    _before_sec = secondary_volume.get(worst_muscle, 0.0)
+                    _before_ceil = ceiling_by_muscle.get(worst_muscle, 0)
                     ex["sets"] = int(ex["sets"]) - 1
+                    tracked_shortfalls[worst_muscle] = (
+                        f"zredukowano z {_before_dir} do {_before_dir - 1} serii bezpośrednich, "
+                        f"aby nie przekroczyć sufitu {_before_ceil} (z pracą pomocniczą {_before_sec:.2f} dawałoby {_before_dir + _before_sec:.2f})"
+                    )
                     removed = True
                     break
                 if len(iso_sessions_per_muscle.get(sg, set())) <= 1:
@@ -5188,14 +5213,16 @@ def build_split_plan(
     for _sk, _alloc_val in allocated_by_muscle.items():
         _dir_val = volume_sets.get(_sk, 0)
         if _alloc_val > 0 and _dir_val < _alloc_val:
-            _eff_val = _dir_val + secondary_volume.get(_sk, 0.0)
-            _ceil_val = ceiling_by_muscle.get(_sk, 0)
-            if _ceil_val > 0 and _eff_val + 1 > _ceil_val:
-                shortfall_reasons[_sk] = f"sufit objętości efektywnej ({_eff_val:.2f}/{_ceil_val}) osiągnięty przez pracę pomocniczą ({secondary_volume.get(_sk, 0.0):.2f})"
-            elif is_beginner and exercise_limit <= 6:
-                shortfall_reasons[_sk] = f"limit {exercise_limit} ćwiczeń/sesję oraz budżet czasu ({session_duration_minutes or 60} min) w {len(selected_days)} sesjach"
+            if _sk in tracked_shortfalls:
+                shortfall_reasons[_sk] = tracked_shortfalls[_sk]
             else:
-                shortfall_reasons[_sk] = "ograniczenia struktury sesji, czasu lub sprzętu dnia"
+                _wp_notes = [n for n in (getattr(weekly_plan, "notes", None) or []) if n.startswith(f"{_sk}:")]
+                if _wp_notes:
+                    shortfall_reasons[_sk] = _wp_notes[0]
+                elif any((d.get("workout") or {}).get("exercises") and len(d["workout"]["exercises"]) >= exercise_limit for d in days if d.get("day_type") != "rest"):
+                    shortfall_reasons[_sk] = f"limit {exercise_limit} ćwiczeń w sesji przy wyższych priorytetach"
+                else:
+                    shortfall_reasons[_sk] = "nieustalona przyczyna"
     volume_budget = {
         "volume_targets": {k: [int(v[0]), int(v[1])] for k, v in volume_targets.items()},
         "allocated_by_muscle": {k: int(v) for k, v in allocated_by_muscle.items()},

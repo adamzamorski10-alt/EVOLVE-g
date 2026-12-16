@@ -608,7 +608,11 @@ def test_export_16_12_2026_profile_benchmark(monkeypatch):
     assert "secondary_sessions_per_subgroup" in ws
     assert ws["direct_sessions_per_group"].get("biceps", 0) >= 2
     assert ws["direct_sessions_per_subgroup"].get("biceps", 0) >= 2
-    assert "shortfall_reasons" in planner["volume_budget"]
+    shortfalls = planner["volume_budget"].get("shortfall_reasons", {})
+    assert "calves" in shortfalls and "nieustalona" not in shortfalls["calves"].lower()
+    if "biceps" in shortfalls:
+        assert "7.10/8" not in shortfalls["biceps"]
+        assert "sufit" in shortfalls["biceps"].lower()
 
     pv = planner["plan_validation"]
     assert "structural_validation_passed" in pv
