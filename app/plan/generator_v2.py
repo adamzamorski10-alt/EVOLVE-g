@@ -1031,7 +1031,7 @@ def _goal_reps_string(goal_category: str, ex_obj: Any) -> str:
     Używa istniejącego kontraktu z progression_engine.get_rep_range_for_goal.
     """
     if getattr(ex_obj, "id", "") == "negative_pullup":
-        return "4-6"
+        return "3-5"
     raw_reps = str(getattr(ex_obj, "reps_range", "") or "").strip()
     lowered_reps = raw_reps.lower()
     if (
@@ -1145,7 +1145,7 @@ def _build_coaching_prescription(
         )
     elif ex_id == "negative_pullup":
         progression_rule = (
-            f"Priorytet: jakość ekscentryki (3-5 s kontrolowanego opuszczania w każdym powtórzeniu). "
+            f"Priorytet: jakość ekscentryki (3-5 s kontrolowanego opuszczania w każdym powtórzeniu, bez dojścia do upadku). "
             f"Gdy wykonasz {reps_str} czystych, kontrolowanych powtórzeń z RIR {target_rir}, "
             f"przejdź do podciągania wspomaganego gumą lub pełnego podciągania."
         )
@@ -3880,6 +3880,13 @@ def build_split_plan(
                 merged_loc_eq.update(_equipment_aliases([str(x) for x in loc["equipment"]]))
         if merged_loc_eq:
             day_equipment = merged_loc_eq
+        elif has_explicit_loc_days and not matched_locs:
+            # Użytkownik ma jawny harmonogram lokalizacji, ale ten dzień nie ma
+            # przypisanej żadnej lokalizacji — nie rozszerzamy po cichu o inne lokalizacje (np. siłownię).
+            day_equipment = {"bodyweight", "mat"}
+            diagnostics.append(
+                f"Dzień {day_name}: brak przypisanej lokalizacji treningowej — ograniczono dobór do ćwiczeń bez sprzętu (bodyweight)."
+            )
         day_equipment_map[day_name] = day_equipment
         day_has_equipment_preset = ("gym" in day_equipment) or ("dumbbell" in day_equipment)
         is_sport_day = day_name in sport_days
@@ -4189,6 +4196,8 @@ def build_split_plan(
                                     priority_score = sm_score // 2
                     if priority_score < 7:
                         sets_val = min(sets_val, 3)
+            if (is_beginner or is_minor) and ex_obj and ex_obj.id == "negative_pullup":
+                sets_val = min(sets_val, 2)
             if is_beginner and ex_obj and "calves" in (ex_obj.primary_muscles or []):
                 sets_val = min(sets_val, 2)
             # Zmęczenie krzyżowe z poprzedniego dnia sportowego: zmniejsz serie
@@ -4846,37 +4855,56 @@ def build_split_plan(
                         f"(utrzymuj RIR {prescription['target_rir']})."
                     )
                 else:
-                    _user_weight = getattr(user, "weight", None) or 70.0
-                    _user_gender = getattr(user, "gender", None) or ""
-                    _user_level = strength_level or "beginner"
-                    _user_equipment = list(equipment) if equipment else []
-                    _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
-                    _dumbbell_inc = getattr(user, "dumbbell_increment_kg", None)
-                    _movement = getattr(ex_obj, "movement_pattern", "") or ""
-                    _ex_kind = "isolation" if ex_obj.type == "isolation" else "compound"
-                    _start_weight = estimate_starting_weight(
-                        user_weight_kg=float(_user_weight),
-                        exercise_type=_ex_kind,
-                        movement_pattern=_movement,
-                        gender=_user_gender,
-                        training_level=_user_level,
-                        equipment=_user_equipment,
-                        dumbbell_max_kg_per_dumbbell=_dumbbell_max,
-                        dumbbell_increment_kg=_dumbbell_inc,
-                    )
-                    if _start_weight > 0:
-                        ex["weight_kg"] = round(_start_weight, 1)
-                        ex["weight_basis"] = "estimated"
-                        ex["calibration_required"] = True
-                        ex["weight_instruction"] = (
-                            f"Startuj od {round(_start_weight, 1)} kg (szacunkowo — pierwsza sesja to kalibracja). "
-                            f"Dobierz tak, aby ukończyć wszystkie serie z RIR {prescription['target_rir']}."
-                        )
-                    else:
+                    _ex_eq_list = list(getattr(ex_obj, "equipment", []) or [])
+                    _is_machine_or_cable = bool(_ex_eq & {"machine", "cable"}) and not (_ex_eq & {"barbell", "dumbbell"})
+                    _is_bands_only = bool(_ex_eq) and _ex_eq <= {"bands", "mat", "bodyweight"}
+                    if _is_bands_only:
                         ex["weight_kg"] = 0.0
                         ex["weight_basis"] = "bodyweight"
                         ex["calibration_required"] = False
-                        ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
+                        ex["weight_instruction"] = (
+                            f"Opór gumy dobierz w pierwszej sesji tak, aby ukończyć serie z RIR {prescription['target_rir']}."
+                        )
+                    elif _is_machine_or_cable:
+                        # Opór na maszynach i wyciągach zależy od przełożenia stosu;
+                        # zamiast pozornie precyzyjnego ciężaru oznaczamy jako wymagające kalibracji.
+                        ex["weight_kg"] = 0.0
+                        ex["weight_basis"] = "unknown"
+                        ex["calibration_required"] = True
+                        ex["weight_instruction"] = (
+                            f"Dobierz obciążenie na maszynie/wyciągu w pierwszej sesji (kalibracja przy RIR {prescription['target_rir']})."
+                        )
+                    else:
+                        _user_weight = getattr(user, "weight", None) or 70.0
+                        _user_gender = getattr(user, "gender", None) or ""
+                        _user_level = strength_level or "beginner"
+                        _dumbbell_max = getattr(user, "dumbbell_max_kg_per_dumbbell", None)
+                        _dumbbell_inc = getattr(user, "dumbbell_increment_kg", None)
+                        _movement = getattr(ex_obj, "movement_pattern", "") or ""
+                        _ex_kind = "isolation" if ex_obj.type == "isolation" else "compound"
+                        _start_weight = estimate_starting_weight(
+                            user_weight_kg=float(_user_weight),
+                            exercise_type=_ex_kind,
+                            movement_pattern=_movement,
+                            gender=_user_gender,
+                            training_level=_user_level,
+                            equipment=_ex_eq_list,
+                            dumbbell_max_kg_per_dumbbell=_dumbbell_max if "dumbbell" in _ex_eq else None,
+                            dumbbell_increment_kg=_dumbbell_inc if "dumbbell" in _ex_eq else None,
+                        )
+                        if _start_weight > 0:
+                            ex["weight_kg"] = round(_start_weight, 1)
+                            ex["weight_basis"] = "estimated"
+                            ex["calibration_required"] = True
+                            ex["weight_instruction"] = (
+                                f"Startuj od {round(_start_weight, 1)} kg (szacunkowo — pierwsza sesja to kalibracja). "
+                                f"Dobierz tak, aby ukończyć wszystkie serie z RIR {prescription['target_rir']}."
+                            )
+                        else:
+                            ex["weight_kg"] = 0.0
+                            ex["weight_basis"] = "bodyweight"
+                            ex["calibration_required"] = False
+                            ex["weight_instruction"] = "Ćwiczenie własnym ciałem — brak dodatkowego obciążenia."
             else:
                 ex["weight_kg"] = 0.0
                 ex["weight_basis"] = "unknown"
@@ -4939,15 +4967,18 @@ def build_split_plan(
                     continue
                 if ex_obj.type != "isolation" or ex_obj.movement_pattern == "core":
                     continue  # nie usuwaj złożonych ani core
+                if int(ex.get("sets") or 0) > 2:
+                    # Najpierw zmniejsz o 1 serię, aby zachować częstotliwość sesji (np. biceps w 2 dniach).
+                    ex["sets"] = int(ex["sets"]) - 1
+                    removed = True
+                    break
                 if len(iso_sessions_per_muscle.get(sg, set())) <= 1:
                     continue  # nie usuwaj jedynej izolacji tej partii w tygodniu
-                # R19: dla planów >= 4 dni biceps i triceps potrzebują >= 2 sesji.
-                # Ochrona nie stosuje się, gdy partia znacznie przekracza sufit.
                 if target_days >= 4 and sg in ("biceps", "triceps") and len(iso_sessions_per_muscle.get(sg, set())) <= 2:
                     worst_effective = volume_sets.get(worst_muscle, 0) + secondary_volume.get(worst_muscle, 0.0)
                     over = worst_effective - ceiling_by_muscle.get(sg, worst_effective)
                     if over <= 2:
-                        continue  # ochrona minimalnej częstotliwości biceps/triceps
+                        continue
                 exs.pop(i)
                 iso_sessions_per_muscle[sg].discard(day_idx)
                 removed = True
@@ -4955,7 +4986,24 @@ def build_split_plan(
             if removed:
                 break
         if not removed:
-            break  # nic więcej do usunięcia; pozostałe przekroczenie (same złożone) w diagnostyce
+            # Jeśli przekroczenie wynika ze złożonych (np. back: 11 bezp + 3.15 pom = 14.15 > 13),
+            # obniż o 1 serię najwyżej-seryjnego ćwiczenia złożonego (min 3 serie).
+            for day_idx in range(len(days) - 1, -1, -1):
+                day = days[day_idx]
+                if day["day_type"] == "rest":
+                    continue
+                for ex in reversed(day["workout"]["exercises"]):
+                    ex_obj = get_exercise(ex.get("exercise_id", ex["name"]))
+                    if ex_obj is None or ex_obj.type == "isolation":
+                        continue
+                    if _volume_subgroup(ex_obj.primary_muscles) == worst_muscle and int(ex.get("sets") or 0) > 3:
+                        ex["sets"] = int(ex["sets"]) - 1
+                        removed = True
+                        break
+                if removed:
+                    break
+        if not removed:
+            break  # nic więcej do usunięcia; pozostałe przekroczenie w diagnostyce
         volume_sets, secondary_volume, weekly_sets, weekly_sessions = _recompute_plan_volumes(
             days, volume_targets
         )
@@ -5073,11 +5121,15 @@ def build_split_plan(
     push_s, pull_s = calculate_push_pull_sets(days)
     direct_sessions_per_group: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
     secondary_sessions_per_group: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
+    direct_sessions_per_subgroup: dict[str, int] = {k: 0 for k in volume_targets}
+    secondary_sessions_per_subgroup: dict[str, int] = {k: 0 for k in volume_targets}
     for _wd in days:
         if _wd.get("day_type") == "rest":
             continue
         _wd_dir: set[str] = set()
         _wd_sec: set[str] = set()
+        _wd_sg_dir: set[str] = set()
+        _wd_sg_sec: set[str] = set()
         for _wex in _wd.get("workout", {}).get("exercises", []):
             _weo = get_exercise(_wex.get("exercise_id", _wex.get("name", "")))
             if not _weo or not _weo.primary_muscles:
@@ -5085,8 +5137,13 @@ def build_split_plan(
             _wg = _summary_group(_weo.primary_muscles)
             if _wg:
                 _wd_dir.add(_wg)
+            _wsg = _volume_subgroup(_weo.primary_muscles)
+            if _wsg:
+                _wd_sg_dir.add(_wsg)
             for _wsm in (_weo.secondary_muscles or []):
                 _wsk = _MUSCLE_TO_VOLUME_SUBGROUP.get(_wsm)
+                if _wsk:
+                    _wd_sg_sec.add(_wsk)
                 _wsp = _MUSCLE_TO_SUMMARY_GROUP.get(_wsk) if _wsk else None
                 if _wsp:
                     _wd_sec.add(_wsp)
@@ -5096,11 +5153,19 @@ def build_split_plan(
         for _wg in _wd_sec:
             if _wg not in _wd_dir and _wg in secondary_sessions_per_group:
                 secondary_sessions_per_group[_wg] += 1
+        for _wsk in _wd_sg_dir:
+            if _wsk in direct_sessions_per_subgroup:
+                direct_sessions_per_subgroup[_wsk] += 1
+        for _wsk in _wd_sg_sec:
+            if _wsk not in _wd_sg_dir and _wsk in secondary_sessions_per_subgroup:
+                secondary_sessions_per_subgroup[_wsk] += 1
     weekly_summary = {
         "sets_per_group": weekly_sets,
         "sessions_per_group": weekly_sessions,
         "direct_sessions_per_group": direct_sessions_per_group,
         "secondary_sessions_per_group": secondary_sessions_per_group,
+        "direct_sessions_per_subgroup": direct_sessions_per_subgroup,
+        "secondary_sessions_per_subgroup": secondary_sessions_per_subgroup,
         "push_sets": push_s,
         "pull_sets": pull_s,
         "secondary_volume": {k: round(v, 1) for k, v in secondary_volume.items()},
@@ -5119,12 +5184,25 @@ def build_split_plan(
             1 for item in sufficient_evidence if item.get("material_change")
         )
 
+    shortfall_reasons: dict[str, str] = {}
+    for _sk, _alloc_val in allocated_by_muscle.items():
+        _dir_val = volume_sets.get(_sk, 0)
+        if _alloc_val > 0 and _dir_val < _alloc_val:
+            _eff_val = _dir_val + secondary_volume.get(_sk, 0.0)
+            _ceil_val = ceiling_by_muscle.get(_sk, 0)
+            if _ceil_val > 0 and _eff_val + 1 > _ceil_val:
+                shortfall_reasons[_sk] = f"sufit objętości efektywnej ({_eff_val:.2f}/{_ceil_val}) osiągnięty przez pracę pomocniczą ({secondary_volume.get(_sk, 0.0):.2f})"
+            elif is_beginner and exercise_limit <= 6:
+                shortfall_reasons[_sk] = f"limit {exercise_limit} ćwiczeń/sesję oraz budżet czasu ({session_duration_minutes or 60} min) w {len(selected_days)} sesjach"
+            else:
+                shortfall_reasons[_sk] = "ograniczenia struktury sesji, czasu lub sprzętu dnia"
     volume_budget = {
         "volume_targets": {k: [int(v[0]), int(v[1])] for k, v in volume_targets.items()},
         "allocated_by_muscle": {k: int(v) for k, v in allocated_by_muscle.items()},
         "ceiling_by_muscle": {k: int(v) for k, v in ceiling_by_muscle.items()},
         "direct_sets": {k: int(v) for k, v in volume_sets.items()},
         "secondary_volume": {k: round(v, 2) for k, v in secondary_volume.items()},
+        "shortfall_reasons": shortfall_reasons,
     }
 
     # --- H-GEN-END: wynik końcowy generowania ---

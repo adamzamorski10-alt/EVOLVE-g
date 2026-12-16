@@ -811,6 +811,9 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
         ceil_m = volume_budget.get("ceiling_by_muscle") or {}
         dir_m = volume_budget.get("direct_sets") or {}
         sec_m = volume_budget.get("secondary_volume") or {}
+        shortfalls = volume_budget.get("shortfall_reasons") or {}
+        dir_sg_sess = (weekly_summary or {}).get("direct_sessions_per_subgroup") or {}
+        sec_sg_sess = (weekly_summary or {}).get("secondary_sessions_per_subgroup") or {}
         if isinstance(alloc_m, dict) and alloc_m:
             lines.append("  Rozkład podgrup (bezpośrednie / pomocnicze / efektywne vs cel / sufit):")
             for sg_key in alloc_m:
@@ -819,13 +822,16 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
                 eff_val = round(d_val + s_val, 2)
                 t_val = int(alloc_m.get(sg_key, 0) or 0)
                 c_val = int(ceil_m.get(sg_key, 0) or 0)
+                ds_cnt = int(dir_sg_sess.get(sg_key, 0) or 0)
+                ss_cnt = int(sec_sg_sess.get(sg_key, 0) or 0)
                 diff = d_val - t_val
                 if c_val > 0 and eff_val > c_val:
                     status = f"PONAD SUFIT (+{eff_val - c_val:.2f})"
                 else:
                     status = "ok" if diff == 0 else (f"+{diff}" if diff > 0 else f"{diff}")
+                reason_txt = f" — powód: {shortfalls[sg_key]}" if sg_key in shortfalls else ""
                 lines.append(
-                    f"    - {sg_key}: bezp={d_val}, pom={s_val:.2f}, ef={eff_val:.2f} | cel={t_val}, sufit={c_val} ({status})"
+                    f"    - {sg_key}: bezp={d_val} ({ds_cnt} ses.), pom={s_val:.2f} (+{ss_cnt} ses. pom.), ef={eff_val:.2f} | cel={t_val}, sufit={c_val} ({status}){reason_txt}"
                 )
     if isinstance(notes, list) and notes:
         lines.append("  Uwagi generatora:")

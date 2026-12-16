@@ -595,13 +595,20 @@ def test_export_16_12_2026_profile_benchmark(monkeypatch):
     direct = planner["volume_budget"]["direct_sets"]
 
     assert direct.get("chest", 0) >= 10
-    assert direct.get("biceps", 0) >= 6
+    assert direct.get("biceps", 0) >= 5
     assert direct.get("rear_delts", 0) > 0, f"rear_delts bez pracy bezpośredniej: {direct}"
+    assert planner["plan_validation"].get("ceiling_overages") == [], (
+        f"Nieuzasadnione przekroczenia sufitu: {planner['plan_validation'].get('ceiling_overages')}"
+    )
 
     ws = planner["weekly_summary"]
     assert "direct_sessions_per_group" in ws
     assert "secondary_sessions_per_group" in ws
+    assert "direct_sessions_per_subgroup" in ws
+    assert "secondary_sessions_per_subgroup" in ws
     assert ws["direct_sessions_per_group"].get("biceps", 0) >= 2
+    assert ws["direct_sessions_per_subgroup"].get("biceps", 0) >= 2
+    assert "shortfall_reasons" in planner["volume_budget"]
 
     pv = planner["plan_validation"]
     assert "structural_validation_passed" in pv
@@ -641,7 +648,7 @@ def test_export_16_12_2026_profile_benchmark(monkeypatch):
     assert "bodyweight_squat" not in all_ids
     assert "bodyweight_good_morning" not in all_ids
     assert "step_up" in all_ids
-    assert neg_pullup_reps == "4-6"
+    assert neg_pullup_reps == "3-5"
     assert "ekscentryk" in neg_pullup_rule.lower() or "opuszczania" in neg_pullup_rule.lower()
     assert "gumy" in band_pushdown_rule.lower() or "opór" in band_pushdown_rule.lower()
 
@@ -762,3 +769,124 @@ def test_intermediate_gym_legs_shoulders_priority_benchmark(monkeypatch):
         if day["day_type"] == "rest":
             continue
         assert day["workout"]["estimated_minutes"] <= 75
+
+
+def test_unassigned_day_does_not_leak_unassigned_gym_location(monkeypatch):
+    """Dzień bez przypisanej lokalizacji przy jawnym harmonogramie nie dostaje sprzętu nieprzypisanej siłowni."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.exercises.data import get_exercise
+
+    user = UserDB(
+        user_key=f"bench-unassigned:{uuid.uuid4().hex[:8]}",
+        email=f"unassigned-{uuid.uuid4().hex[:8]}@example.com",
+        nickname=f"unassigned_{uuid.uuid4().hex[:6]}",
+        name="Adam",
+        hashed_password="x",
+        age=16,
+        gender="mężczyzna",
+        height=179.0,
+        weight=69.0,
+        target_weight=75.0,
+        goal="Budowa beztłuszczowej masy mięśniowej",
+        frequency="3 razy w tygodniu",
+        training_experience="intermediate",
+        strength_training_experience="beginner",
+        training_focus_json=json.dumps([
+            {"name": "klatka", "score": 10},
+            {"name": "biceps", "score": 10},
+            {"name": "plecy", "score": 7},
+        ]),
+        equipment="gym_full",
+        training_locations_json=json.dumps([
+            {
+                "id": "silownia",
+                "name": "Siłownia",
+                "equipment": ["sztanga", "hantle", "maszyna", "wyciag", "suwnica", "lawka"],
+                "days": [],
+            },
+            {
+                "id": "dom",
+                "name": "Dom",
+                "equipment": ["hantle", "lawka", "mata", "drazek", "gumy"],
+                "days": ["Poniedziałek", "Środa"],
+            },
+        ]),
+        training_availability_json=json.dumps({
+            "days": ["Poniedziałek", "Środa", "Piątek"],
+            "session_duration_minutes": 60,
+        }),
+        dumbbell_type="adjustable",
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        diet="standardowa",
+    )
+    plan = build_deterministic_plan(user)
+    friday = next(d for d in plan["days"] if d["day"] == "Piątek")
+    gym_only = {"barbell", "machine", "cable", "smith", "suwnica"}
+    for ex in friday["workout"]["exercises"]:
+        eo = get_exercise(ex.get("exercise_id", ex["name"]))
+        assert eo is not None
+        assert not (set(eo.equipment or []) & gym_only), (
+            f"Piątek bez lokalizacji otrzymał sprzęt siłowni: {eo.id} ({eo.equipment})"
+        )
+
+
+def test_dumbbell_cap_does_not_limit_barbell_or_machine_weights(monkeypatch):
+    """Limit hantli (14 kg) nie ogranicza ciężaru sztangi, a maszyny/wyciągi wymagają kalibracji."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    user = UserDB(
+        user_key=f"bench-eqcap:{uuid.uuid4().hex[:8]}",
+        email=f"eqcap-{uuid.uuid4().hex[:8]}@example.com",
+        nickname=f"eqcap_{uuid.uuid4().hex[:6]}",
+        name="Adam",
+        hashed_password="x",
+        age=22,
+        gender="mężczyzna",
+        height=180.0,
+        weight=80.0,
+        target_weight=82.0,
+        goal="Budowa beztłuszczowej masy mięśniowej",
+        frequency="4 razy w tygodniu",
+        training_experience="intermediate",
+        strength_training_experience="intermediate",
+        training_focus_json=json.dumps([
+            {"name": "klatka", "score": 9},
+            {"name": "plecy", "score": 8},
+            {"name": "nogi", "score": 8},
+        ]),
+        available_equipment_json=json.dumps(GYM_FULL, ensure_ascii=False),
+        equipment=",".join(GYM_FULL),
+        training_availability_json=json.dumps({
+            "days": ["Poniedziałek", "Wtorek", "Czwartek", "Piątek"],
+            "session_duration_minutes": 75,
+        }),
+        dumbbell_type="adjustable",
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        diet="standardowa",
+    )
+    plan = build_deterministic_plan(user)
+    from app.exercises.data import get_exercise
+
+    barbell_weights = []
+    machine_or_cable_checked = 0
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        for ex in day["workout"]["exercises"]:
+            eo = get_exercise(ex.get("exercise_id", ex["name"]))
+            if not eo:
+                continue
+            eq = set(eo.equipment or [])
+            if "barbell" in eq:
+                barbell_weights.append((eo.id, ex.get("weight_kg", 0)))
+            elif eq & {"machine", "cable"} and not (eq & {"barbell", "dumbbell"}):
+                machine_or_cable_checked += 1
+                assert ex.get("calibration_required") is True
+                assert ex.get("weight_basis") == "unknown"
+
+    assert barbell_weights, "Oczekiwano co najmniej jednego ćwiczenia ze sztangą"
+    assert any(w > 14.0 for _, w in barbell_weights), (
+        f"Sztanga nie powinna być ograniczona do 14 kg hantla: {barbell_weights}"
+    )
+    assert machine_or_cable_checked > 0

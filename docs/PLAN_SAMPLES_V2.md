@@ -7,16 +7,16 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 ## persona 1 (3 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `full_body_3` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 3/3 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 3 serii (główne 2 + pomocnicze 1), przydzielono 5 (brakuje 2). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 14 serii (główne 11 + pomocnicze 3), twardy sufit 13 (przekroczenie o 1). Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa dwugłowe: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 8, w suficie 10. Grupa glutes: 7 serii (główne 3 + pomocnicze 4), powyżej przydziału 6, w suficie 10.
+- Diagnostyka: Objętość poniżej celu: Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 3 serii (główne 2 + pomocnicze 1), przydzielono 5 (brakuje 2). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 12 serii (główne 9 + pomocnicze 3), powyżej przydziału 11, w suficie 13. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa dwugłowe: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 8, w suficie 10. Grupa glutes: 7 serii (główne 3 + pomocnicze 4), powyżej przydziału 6, w suficie 10.
 
-- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 14 serii, Ciągnięcie = 13 serii (stosunek ciągnięcie/pchanie = 0.93)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 14 serii, Ciągnięcie = 11 serii (stosunek ciągnięcie/pchanie = 0.79)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
 | Poniedziałek | full_body_a | Przysiad goblet z hantlem | 3 | 6-12 | squat | - |
 | Poniedziałek | full_body_a | Rumuński martwy ciąg z hantlami | 3 | 6-12 | hinge | - |
 | Poniedziałek | full_body_a | Wyciskanie sztangi leżąc | 4 | 6-12 | horizontal_push | - |
-| Poniedziałek | full_body_a | Wiosłowanie na maszynie siedząc (cable row) | 4 | 6-12 | horizontal_pull | - |
+| Poniedziałek | full_body_a | Wiosłowanie na maszynie siedząc (cable row) | 3 | 6-12 | horizontal_pull | - |
 | Poniedziałek | full_body_a | Unoszenie hantli bokiem | 3 | 10-20 | isolation | - |
 | Poniedziałek | full_body_a | Crunch na maszynie z linką | 3 | 10-20 | core | - |
 | | | **Szacowany czas sesji: 55 min** | | | | |
@@ -36,7 +36,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Piątek | full_body_a | Leg press | 3 | 6-12 | squat | - |
 | Piątek | full_body_a | Wznosy tułowia na ławce rzymskiej | 3 | 6-12 | hinge | - |
 | Piątek | full_body_a | Wyciskanie hantli na skosie dodatnim | 4 | 6-12 | horizontal_push | - |
-| Piątek | full_body_a | Wiosłowanie hantlami na ławce skosnej | 4 | 6-12 | horizontal_pull | - |
+| Piątek | full_body_a | Wiosłowanie hantlami na ławce skosnej | 3 | 6-12 | horizontal_pull | - |
 | Piątek | full_body_a | Pallof press na wyciągu | 3 | 10-20 | core | - |
 | Piątek | full_body_a | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
 | | | **Szacowany czas sesji: 52 min** | | | | |
@@ -47,7 +47,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Poniedziałek | Przysiad goblet z hantlem | 3 | squat | nogi | żadne |
 | Poniedziałek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
 | Poniedziałek | Wyciskanie sztangi leżąc | 4 | horizontal_push | klatka | PCHANIE |
-| Poniedziałek | Wiosłowanie na maszynie siedząc (cable row) | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
+| Poniedziałek | Wiosłowanie na maszynie siedząc (cable row) | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Unoszenie hantli bokiem | 3 | isolation | barki | żadne |
 | Poniedziałek | Crunch na maszynie z linką | 3 | core | brzuch | żadne |
 | Środa | Hip thrust z hantlem | 3 | hinge | nogi | żadne |
@@ -59,10 +59,10 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Piątek | Leg press | 3 | squat | nogi | żadne |
 | Piątek | Wznosy tułowia na ławce rzymskiej | 3 | hinge | plecy | CIĄGNIĘCIE |
 | Piątek | Wyciskanie hantli na skosie dodatnim | 4 | horizontal_push | klatka | PCHANIE |
-| Piątek | Wiosłowanie hantlami na ławce skosnej | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
+| Piątek | Wiosłowanie hantlami na ławce skosnej | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Piątek | Pallof press na wyciągu | 3 | core | brzuch | żadne |
 | Piątek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
-| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 14, Ciągnięcie: 16 (ratio: 1.14)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 14, Ciągnięcie: 14 (ratio: 1.00)** |
 
 ### weekly_summary
 
@@ -70,7 +70,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 3 | 11 |
-| plecy | 3 | 14 |
+| plecy | 3 | 12 |
 | barki | 3 | 13 |
 | biceps | 1 | 1 |
 | triceps | 1 | 1 |
@@ -81,7 +81,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
 |--------------------|--------------------------|---------------------|
 | klatka (chest) | 11 | 7-10 |
-| plecy (back) | 11 | 8-11 |
+| plecy (back) | 9 | 8-11 |
 | barki boczne (side_delts) | 3 | 6-8 |
 | biceps (biceps) | 0 | 4-7 |
 | triceps (triceps) | 0 | 4-7 |
