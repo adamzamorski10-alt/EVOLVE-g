@@ -7,9 +7,9 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 ## persona 1 (3 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `full_body_3` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 3/3 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 13 serii (główne 11 + pomocnicze 2), twardy sufit 13 (przekroczenie o 0). Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa dwugłowe: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 8, w suficie 10. Grupa glutes: 7 serii (główne 3 + pomocnicze 4), powyżej przydziału 6, w suficie 10.
+- Diagnostyka: Objętość poniżej celu: Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 3 serii (główne 2 + pomocnicze 1), przydzielono 5 (brakuje 2). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 14 serii (główne 11 + pomocnicze 3), twardy sufit 13 (przekroczenie o 1). Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa dwugłowe: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 8, w suficie 10. Grupa glutes: 7 serii (główne 3 + pomocnicze 4), powyżej przydziału 6, w suficie 10.
 
-- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 14 serii, Ciągnięcie = 14 serii (stosunek ciągnięcie/pchanie = 1.00)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 14 serii, Ciągnięcie = 13 serii (stosunek ciągnięcie/pchanie = 0.93)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
@@ -27,9 +27,9 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Środa | full_body_b | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
 | Środa | full_body_b | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | 6-12 | vertical_pull | - |
 | Środa | full_body_b | Rozpiętki na bramie (kabel dolny) | 3 | 10-20 | isolation | - |
-| Środa | full_body_b | Uginania na wyciągu | 3 | 10-20 | isolation | - |
 | Środa | full_body_b | Uginanie nóg leżąc | 3 | 10-20 | isolation | - |
-| | | **Szacowany czas sesji: 50 min** | | | | |
+| Środa | full_body_b | Odwodzenie hantli w opadzie | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 47 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
@@ -54,15 +54,15 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Środa | Wyciskanie hantli nad głowę siedząc | 3 | vertical_push | barki | PCHANIE |
 | Środa | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 3 | vertical_pull | plecy | CIĄGNIĘCIE |
 | Środa | Rozpiętki na bramie (kabel dolny) | 3 | isolation | klatka | PCHANIE |
-| Środa | Uginania na wyciągu | 3 | isolation | biceps | CIĄGNIĘCIE |
 | Środa | Uginanie nóg leżąc | 3 | isolation | nogi | żadne |
+| Środa | Odwodzenie hantli w opadzie | 2 | isolation | barki | CIĄGNIĘCIE |
 | Piątek | Leg press | 3 | squat | nogi | żadne |
 | Piątek | Wznosy tułowia na ławce rzymskiej | 3 | hinge | plecy | CIĄGNIĘCIE |
 | Piątek | Wyciskanie hantli na skosie dodatnim | 4 | horizontal_push | klatka | PCHANIE |
 | Piątek | Wiosłowanie hantlami na ławce skosnej | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Piątek | Pallof press na wyciągu | 3 | core | brzuch | żadne |
 | Piątek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
-| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 14, Ciągnięcie: 17 (ratio: 1.21)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 14, Ciągnięcie: 16 (ratio: 1.14)** |
 
 ### weekly_summary
 
@@ -70,9 +70,9 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 3 | 11 |
-| plecy | 3 | 13 |
-| barki | 3 | 11 |
-| biceps | 2 | 4 |
+| plecy | 3 | 14 |
+| barki | 3 | 13 |
+| biceps | 1 | 1 |
 | triceps | 1 | 1 |
 | nogi | 3 | 23 |
 | brzuch | 2 | 7 |
@@ -83,7 +83,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | klatka (chest) | 11 | 7-10 |
 | plecy (back) | 11 | 8-11 |
 | barki boczne (side_delts) | 3 | 6-8 |
-| biceps (biceps) | 3 | 4-7 |
+| biceps (biceps) | 0 | 4-7 |
 | triceps (triceps) | 0 | 4-7 |
 | czworogłowe (quads) | 6 | 7-10 |
 | dwugłowe (hamstrings) | 6 | 6-8 |
@@ -92,9 +92,9 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 ## persona 2 (2 dni, hantle, ławka)
 - Split: `full_body_2` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: hantle, ławka
 - Dni treningowe: 2/2 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa klatka: 8 serii (główne 8 + pomocnicze 0), przydzielono 10 (brakuje 2). Grupa plecy: 8 serii (główne 7 + pomocnicze 1), przydzielono 11 (brakuje 3). Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 4 serii (główne 3 + pomocnicze 1), przydzielono 6 (brakuje 2). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa brzuch: 3 serii (główne 3 + pomocnicze 0), przydzielono 5 (brakuje 2). Grupa czworogłowe: 3 serii (główne 3 + pomocnicze 0), przydzielono 9 (brakuje 6). Grupa dwugłowe: 4 serii (główne 3 + pomocnicze 1), przydzielono 8 (brakuje 4). Grupa glutes: 5 serii (główne 3 + pomocnicze 2), przydzielono 6 (brakuje 1).
+- Diagnostyka: Objętość poniżej celu: Grupa klatka: 8 serii (główne 8 + pomocnicze 0), przydzielono 10 (brakuje 2). Grupa plecy: 9 serii (główne 7 + pomocnicze 2), przydzielono 11 (brakuje 2). Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 4 serii (główne 3 + pomocnicze 1), przydzielono 6 (brakuje 2). Grupa rear_delts: 3 serii (główne 2 + pomocnicze 1), przydzielono 5 (brakuje 2). Grupa brzuch: 3 serii (główne 3 + pomocnicze 0), przydzielono 5 (brakuje 2). Grupa czworogłowe: 3 serii (główne 3 + pomocnicze 0), przydzielono 9 (brakuje 6). Grupa dwugłowe: 4 serii (główne 3 + pomocnicze 1), przydzielono 8 (brakuje 4). Grupa glutes: 5 serii (główne 3 + pomocnicze 2), przydzielono 6 (brakuje 1).
 
-- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 11 serii, Ciągnięcie = 10 serii (stosunek ciągnięcie/pchanie = 0.91)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 11 serii, Ciągnięcie = 9 serii (stosunek ciągnięcie/pchanie = 0.82)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
@@ -112,9 +112,9 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Czwartek | full_body_b | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
 | Czwartek | full_body_b | Wiosłowanie hantlem jednostronnie | 3 | 6-12 | horizontal_pull | - |
 | Czwartek | full_body_b | Rozpiętki hantlami na podłodze | 4 | 10-20 | isolation | - |
-| Czwartek | full_body_b | Uginania młotkowe | 3 | 10-20 | isolation | - |
 | Czwartek | full_body_b | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
-| | | **Szacowany czas sesji: 51 min** | | | | |
+| Czwartek | full_body_b | Odwodzenie hantli w opadzie | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 48 min** | | | | |
 
 ### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
@@ -129,9 +129,9 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Czwartek | Wyciskanie hantli nad głowę siedząc | 3 | vertical_push | barki | PCHANIE |
 | Czwartek | Wiosłowanie hantlem jednostronnie | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Czwartek | Rozpiętki hantlami na podłodze | 4 | isolation | klatka | PCHANIE |
-| Czwartek | Uginania młotkowe | 3 | isolation | biceps | CIĄGNIĘCIE |
 | Czwartek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
-| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 11, Ciągnięcie: 10 (ratio: 0.91)** |
+| Czwartek | Odwodzenie hantli w opadzie | 2 | isolation | barki | CIĄGNIĘCIE |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 11, Ciągnięcie: 9 (ratio: 0.82)** |
 
 ### weekly_summary
 
@@ -139,9 +139,9 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 2 | 8 |
-| plecy | 2 | 8 |
-| barki | 2 | 10 |
-| biceps | 2 | 4 |
+| plecy | 2 | 9 |
+| barki | 2 | 12 |
+| biceps | 1 | 1 |
 | triceps | 0 | 0 |
 | nogi | 2 | 14 |
 | brzuch | 1 | 3 |
@@ -152,7 +152,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | klatka (chest) | 8 | 7-10 |
 | plecy (back) | 7 | 8-11 |
 | barki boczne (side_delts) | 3 | 6-8 |
-| biceps (biceps) | 3 | 4-7 |
+| biceps (biceps) | 0 | 4-7 |
 | triceps (triceps) | 0 | 4-7 |
 | czworogłowe (quads) | 3 | 7-10 |
 | dwugłowe (hamstrings) | 3 | 6-8 |
@@ -272,7 +272,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 - Dni treningowe: 3/3 | Niewypełnione: 0
 - Diagnostyka: Brak ćwiczeń ciągnących bez drążka, stołu lub gum. Dodaj sprzęt w profilu, aby plan zawierał wiosłowanie i podciąganie. Uwaga: niektóre grupy poniżej celu objętości.
 
-- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 10 serii, Ciągnięcie = 4 serii (stosunek ciągnięcie/pchanie = 0.40)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 10 serii, Ciągnięcie = 3 serii (stosunek ciągnięcie/pchanie = 0.30)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
@@ -293,10 +293,11 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
+| Piątek | full_body_a | Wykrok w tył | 3 | 6-12 | lunge | - |
 | Piątek | full_body_a | Pompki wąskie | 3 | 6-12 | horizontal_push | - |
-| Piątek | full_body_a | Reverse snow angel | 2 | 10-20 | isolation | - |
+| Piątek | full_body_a | Reverse snow angel | 1 | 10-20 | isolation | - |
 | Piątek | full_body_a | Dead bug | 3 | 10-20 | core | - |
-| | | **Szacowany czas sesji: 25 min** | | | | |
+| | | **Szacowany czas sesji: 31 min** | | | | |
 
 ### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
@@ -310,10 +311,11 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Środa | Dobry poranek bez obciążenia | 3 | hinge | plecy | CIĄGNIĘCIE |
 | Środa | Pompki diamentowe na kolanach | 3 | horizontal_push | triceps | PCHANIE |
 | Środa | Wall sit | 2 | squat | nogi | żadne |
+| Piątek | Wykrok w tył | 3 | lunge | nogi | żadne |
 | Piątek | Pompki wąskie | 3 | horizontal_push | triceps | PCHANIE |
-| Piątek | Reverse snow angel | 2 | isolation | barki | CIĄGNIĘCIE |
+| Piątek | Reverse snow angel | 1 | isolation | barki | CIĄGNIĘCIE |
 | Piątek | Dead bug | 3 | core | brzuch | żadne |
-| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 10, Ciągnięcie: 7 (ratio: 0.70)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 10, Ciągnięcie: 6 (ratio: 0.60)** |
 
 ### weekly_summary
 
@@ -322,10 +324,10 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 |-----------------|------------------|--------------------------|
 | klatka | 3 | 6 |
 | plecy | 2 | 1 |
-| barki | 2 | 6 |
+| barki | 2 | 5 |
 | biceps | 0 | 0 |
 | triceps | 3 | 7 |
-| nogi | 2 | 13 |
+| nogi | 3 | 17 |
 | brzuch | 2 | 6 |
 
 #### Serie na mięsień (podgrupy)
@@ -336,7 +338,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | barki boczne (side_delts) | 0 | 6-8 |
 | biceps (biceps) | 0 | 4-7 |
 | triceps (triceps) | 6 | 4-7 |
-| czworogłowe (quads) | 5 | 7-10 |
+| czworogłowe (quads) | 8 | 7-10 |
 | dwugłowe (hamstrings) | 0 | 6-8 |
 | łydki (calves) | 2 | 4-7 |
 
@@ -597,8 +599,8 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Poniedziałek | full_body_1_ext | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
 | Poniedziałek | full_body_1_ext | Wiosłowanie na maszynie siedząc (cable row) | 4 | 6-12 | horizontal_pull | - |
 | Poniedziałek | full_body_1_ext | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 4 | 6-12 | vertical_pull | - |
-| Poniedziałek | full_body_1_ext | Crunch na maszynie z linką | 3 | 10-20 | core | - |
-| | | **Szacowany czas sesji: 68 min** | | | | |
+| Poniedziałek | full_body_1_ext | Wspięcia na palce stojąc | 2 | 10-20 | isolation | - |
+| | | **Szacowany czas sesji: 65 min** | | | | |
 
 ### Klasyfikacja ćwiczeń (pchanie / ciągnięcie / żadne — osobna metoda klasyfikacji)
 | Dzień | ćwiczenie | Serie | Wzorzec ruchu | Grupa główna | Klasyfikacja |
@@ -609,7 +611,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Poniedziałek | Wyciskanie hantli nad głowę siedząc | 3 | vertical_push | barki | PCHANIE |
 | Poniedziałek | Wiosłowanie na maszynie siedząc (cable row) | 4 | horizontal_pull | plecy | CIĄGNIĘCIE |
 | Poniedziałek | Ściąganie drążka wyciągu do klatki (szeroki chwyt) | 4 | vertical_pull | plecy | CIĄGNIĘCIE |
-| Poniedziałek | Crunch na maszynie z linką | 3 | core | brzuch | żadne |
+| Poniedziałek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
 | **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 7, Ciągnięcie: 8 (ratio: 1.14)** |
 
 ### weekly_summary
@@ -622,8 +624,8 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | barki | 1 | 5 |
 | biceps | 0 | 0 |
 | triceps | 1 | 1 |
-| nogi | 1 | 9 |
-| brzuch | 1 | 3 |
+| nogi | 1 | 11 |
+| brzuch | 0 | 0 |
 
 #### Serie na mięsień (podgrupy)
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
@@ -635,14 +637,14 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | triceps (triceps) | 0 | 6-10 |
 | czworogłowe (quads) | 4 | 10-14 |
 | dwugłowe (hamstrings) | 3 | 8-12 |
-| łydki (calves) | 0 | 6-10 |
+| łydki (calves) | 2 | 6-10 |
 
 ## beginner gym 4d (4 dni, sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia)
 - Split: `upper_lower_4` | Cel: masa mięśniowa | Poziom: początkujący | Sprzęt: sztanga, hantle, maszyny, wyciąg, ławka, poręcze, siłownia
 - Dni treningowe: 4/4 | Niewypełnione: 0
-- Diagnostyka: Objętość poniżej celu: Grupa klatka: 8 serii (główne 8 + pomocnicze 0), przydzielono 10 (brakuje 2). Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Uwaga objętości: Grupa plecy: 15 serii (główne 12 + pomocnicze 3), twardy sufit 13 (przekroczenie o 2). Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa czworogłowe: 10 serii (główne 8 + pomocnicze 2), powyżej przydziału 9, w suficie 12. Grupa glutes: 10 serii (główne 6 + pomocnicze 4), twardy sufit 10 (przekroczenie o 0).
+- Diagnostyka: Objętość poniżej celu: Grupa klatka: 8 serii (główne 8 + pomocnicze 0), przydzielono 10 (brakuje 2). Grupa barki boczne: 4 serii (główne 3 + pomocnicze 1), przydzielono 7 (brakuje 3). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 3 serii (główne 2 + pomocnicze 1), przydzielono 5 (brakuje 2). Uwaga objętości: Grupa plecy: 12 serii (główne 9 + pomocnicze 3), powyżej przydziału 11, w suficie 13. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), twardy sufit 7 (przekroczenie o 0). Grupa czworogłowe: 10 serii (główne 8 + pomocnicze 2), powyżej przydziału 9, w suficie 12. Grupa glutes: 10 serii (główne 6 + pomocnicze 4), twardy sufit 10 (przekroczenie o 0).
 
-- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 15 serii, Ciągnięcie = 16 serii (stosunek ciągnięcie/pchanie = 1.07)
+- Balans pchanie/ciągnięcie (metoda R16, obliczona z planu dni przez calculate_push_pull_sets): Pchanie = 15 serii, Ciągnięcie = 15 serii (stosunek ciągnięcie/pchanie = 1.00)
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
@@ -669,10 +671,10 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Czwartek | upper_b | Wyciskanie hantli na skosie dodatnim | 4 | 6-12 | horizontal_push | - |
 | Czwartek | upper_b | Wyciskanie hantli nad głowę siedząc | 3 | 6-12 | vertical_push | - |
 | Czwartek | upper_b | Wiosłowanie hantlami na ławce skosnej | 3 | 6-12 | horizontal_pull | - |
-| Czwartek | upper_b | Wiosłowanie hantlem jednostronnie | 3 | 6-12 | horizontal_pull | - |
+| Czwartek | upper_b | Face pull na wyciągu (z liną) | 2 | 10-20 | isolation | - |
 | Czwartek | upper_b | Uginania młotkowe | 2 | 10-20 | isolation | - |
 | Czwartek | upper_b | Triceps kick-back hantlem | 2 | 10-20 | isolation | - |
-| | | **Szacowany czas sesji: 49 min** | | | | |
+| | | **Szacowany czas sesji: 45 min** | | | | |
 
 | Dzień | Sesja | ćwiczenie | serie | powtórzenia | wzorzec ruchu | diagnostics |
 |-------|-------|-------------|-------|-------------|---------------|-------------|
@@ -702,7 +704,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Czwartek | Wyciskanie hantli na skosie dodatnim | 4 | horizontal_push | klatka | PCHANIE |
 | Czwartek | Wyciskanie hantli nad głowę siedząc | 3 | vertical_push | barki | PCHANIE |
 | Czwartek | Wiosłowanie hantlami na ławce skosnej | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
-| Czwartek | Wiosłowanie hantlem jednostronnie | 3 | horizontal_pull | plecy | CIĄGNIĘCIE |
+| Czwartek | Face pull na wyciągu (z liną) | 2 | isolation | barki | CIĄGNIĘCIE |
 | Czwartek | Uginania młotkowe | 2 | isolation | biceps | CIĄGNIĘCIE |
 | Czwartek | Triceps kick-back hantlem | 2 | isolation | triceps | PCHANIE |
 | Piątek | Rumuński martwy ciąg z hantlami | 3 | hinge | nogi | żadne |
@@ -711,7 +713,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Piątek | Wyprosty nóg na maszynie | 2 | isolation | nogi | żadne |
 | Piątek | Wspięcia na palce stojąc | 2 | isolation | nogi | żadne |
 | Piątek | Pallof press na wyciągu | 3 | core | brzuch | żadne |
-| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 15, Ciągnięcie: 16 (ratio: 1.07)** |
+| **SUMA (klasyfikacja per ćwiczenie)** | | | | | **Pchanie: 15, Ciągnięcie: 15 (ratio: 1.00)** |
 
 ### weekly_summary
 
@@ -719,8 +721,8 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Grupa mięśniowa | Sesje w tygodniu | Serie robocze w tygodniu |
 |-----------------|------------------|--------------------------|
 | klatka | 2 | 8 |
-| plecy | 2 | 15 |
-| barki | 2 | 11 |
+| plecy | 2 | 12 |
+| barki | 2 | 13 |
 | biceps | 2 | 5 |
 | triceps | 2 | 5 |
 | nogi | 2 | 32 |
@@ -730,7 +732,7 @@ estimated_minutes = Σ(serie × 1,25 min) + Σ(przerwa między seriami tego same
 | Mięsień (podgrupa) | Serie robocze w tygodniu | Cel serii (min-max) |
 |--------------------|--------------------------|---------------------|
 | klatka (chest) | 8 | 7-10 |
-| plecy (back) | 12 | 8-11 |
+| plecy (back) | 9 | 8-11 |
 | barki boczne (side_delts) | 3 | 6-8 |
 | biceps (biceps) | 4 | 4-7 |
 | triceps (triceps) | 4 | 4-7 |

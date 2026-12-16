@@ -719,7 +719,7 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
     lines.append("")
     lines.append("Dane użyte do wygenerowania planu (snapshot z momentu generowania):")
     lines.append(f"  Wiek: {_export_value(profile_inputs.get('age'))} lat")
-    lines.append(f"  Płeć: — (nie było w snapshotcie wejść generatora)")
+    lines.append(f"  Płeć: {_export_value(profile_inputs.get('gender'))}")
     lines.append(f"  Wzrost: — cm (nie było w snapshotcie wejść generatora)")
     lines.append(f"  Masa ciała: {_export_value(profile_inputs.get('weight'))} kg")
     lines.append(f"  Docelowa masa ciała: {_export_value(profile_inputs.get('target_weight'))} kg")
@@ -775,7 +775,8 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
     lines.append(f"Data wygenerowania: {_export_value(generated_at)}")
     lines.append(f"Liczba dni w planie: {len(days)}")
     lines.append(f"Liczba dni treningowych: {len(training_days)}")
-    lines.append(f"Liczba dni regeneracji: {len(rest_days)}")
+    non_strength_days = len(rest_days) if rest_days else max(0, 7 - len(training_days))
+    lines.append(f"Liczba dni bez treningu siłowego w tygodniu: {non_strength_days}")
     lines.append("")
     lines.append("Podział treningowy (kolejność dni):")
     for idx, day in enumerate(days, start=1):
@@ -799,8 +800,30 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
     lines.append(f"  Częstotliwość: {_export_value(profile_inputs.get('frequency'))} treningów w tygodniu")
     if isinstance(weekly_summary, dict) and weekly_summary:
         lines.append(f"  Podsumowanie tygodnia: {weekly_summary}")
+    day_eq_map = planner.get("day_equipment_map")
+    if isinstance(day_eq_map, dict) and day_eq_map:
+        lines.append("  Sprzęt rozwiązany dla sesji (per dzień):")
+        for d_name, d_eq in day_eq_map.items():
+            lines.append(f"    - {d_name}: {', '.join(d_eq) if isinstance(d_eq, list) else d_eq}")
     if isinstance(volume_budget, dict) and volume_budget:
         lines.append(f"  Budżet objętości: {volume_budget}")
+        alloc_m = volume_budget.get("allocated_by_muscle") or {}
+        ceil_m = volume_budget.get("ceiling_by_muscle") or {}
+        dir_m = volume_budget.get("direct_sets") or {}
+        sec_m = volume_budget.get("secondary_volume") or {}
+        if isinstance(alloc_m, dict) and alloc_m:
+            lines.append("  Rozkład podgrup (bezpośrednie / pomocnicze / efektywne vs cel / sufit):")
+            for sg_key in alloc_m:
+                d_val = int(dir_m.get(sg_key, 0) or 0)
+                s_val = float(sec_m.get(sg_key, 0.0) or 0.0)
+                eff_val = round(d_val + s_val, 2)
+                t_val = int(alloc_m.get(sg_key, 0) or 0)
+                c_val = int(ceil_m.get(sg_key, 0) or 0)
+                diff = d_val - t_val
+                status = "ok" if diff == 0 else (f"+{diff}" if diff > 0 else f"{diff}")
+                lines.append(
+                    f"    - {sg_key}: bezp={d_val}, pom={s_val:.2f}, ef={eff_val:.2f} | cel={t_val}, sufit={c_val} ({status})"
+                )
     if isinstance(notes, list) and notes:
         lines.append("  Uwagi generatora:")
         for note in notes:
@@ -869,6 +892,9 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
             lines.append(f"  Szacowany czas: {estimated_minutes} min")
         if location_names:
             lines.append(f"  Lokalizacja/e: {location_names}")
+        warmup_guidance = workout.get("warmup_guidance")
+        if warmup_guidance:
+            lines.append(f"  Rozgrzewka: {warmup_guidance}")
         lines.append("")
 
         exercises = workout.get("exercises")
@@ -1161,15 +1187,31 @@ def app_swap_plan_item(
             swap_fields = [
                 "exercise_id", "name", "sets", "reps", "reps_range", "notes", "how_to",
                 "target_rir", "target_rpe", "rest_seconds", "tempo", "progression_rule", "effort",
+                "weight_kg", "weight_basis", "weight_instruction", "calibration_required",
             ]
             current = {k: item.get(k) for k in swap_fields if item.get(k) is not None}
             selected = alts[payload.alternative_index]
 
-            # Walidacja kompatybilności sprzętowej wybranej alternatywy.
+            # Walidacja kompatybilności sprzętowej wybranej alternatywy (per dzień, jeśli dostępny).
             selected_name = selected.get("name") or selected.get("exercise_name") or ""
-            selected_key = selected.get("exercise_key") or selected.get("id") or selected_name
+            selected_key = selected.get("exercise_key") or selected.get("id") or selected.get("exercise_id") or selected_name
+            day_name = day.get("day")
+            day_eq_map = (plan.get("_planner") or {}).get("day_equipment_map") or {}
+            if isinstance(day_eq_map, dict) and day_name in day_eq_map:
+                from app.exercises.data import get_exercise as _get_ex
+                from app.plan.generator_v2 import _exercise_allowed as _ex_allowed
+                _sel_obj = _get_ex(selected_key or selected_name)
+                _day_eq = set(day_eq_map.get(day_name) or [])
+                if _sel_obj is not None and not _ex_allowed(_sel_obj.name_pl, _day_eq, []):
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "code": "equipment_incompatible",
+                            "message": f"Wybrane ćwiczenie nie pasuje do sprzętu dostępnego w dniu {day_name}.",
+                        },
+                    )
             compat = is_exercise_compatible(user, selected_key or selected_name)
-            if not compat.compatible:
+            if not compat.compatible and not (isinstance(day_eq_map, dict) and day_name in day_eq_map):
                 raise HTTPException(
                     status_code=422,
                     detail={
@@ -1192,6 +1234,13 @@ def app_swap_plan_item(
                     item[k] = selected.get(k)
             if "exercise_id" not in selected and compat.exercise_key:
                 item["exercise_id"] = compat.exercise_key
+            # Jeśli alternatywa nie miała przeliczonego ciężaru początkowego, wyczyść
+            # stary ciężar z poprzedniego ćwiczenia i oznacz potrzebę kalibracji.
+            if "weight_kg" not in selected:
+                item.pop("weight_kg", None)
+                item["weight_basis"] = "estimated"
+                item["calibration_required"] = True
+                item["weight_instruction"] = "Dobierz obciążenie w pierwszej sesji (kalibracja)."
             item["alternatives"] = [a for i, a in enumerate(alts) if i != payload.alternative_index] + [current]
         else:
             raise HTTPException(status_code=400, detail="section musi być meal albo exercise")

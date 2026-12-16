@@ -100,6 +100,19 @@ def _session_total_target(
     return max(3, min(by_time, by_exercises))
 
 
+def _is_day_compatible_with_subgroup(day_focus: str | None, sg: str) -> bool:
+    """Sprawdza, czy typ sesji (np. full_body_a, upper_a, lower_a) pozwala
+    trenować daną podgrupę mięśniową."""
+    if not day_focus:
+        return True
+    fl = day_focus.lower()
+    if "lower" in fl:
+        return sg in LEG_SUBGROUPS or sg == "abs"
+    if "upper" in fl:
+        return sg not in LEG_SUBGROUPS
+    return True
+
+
 def build_weekly_volume_plan(
     day_infos: list[dict[str, Any]],
     volume_targets: dict[str, tuple[int, int]],
@@ -111,6 +124,7 @@ def build_weekly_volume_plan(
     exercise_limit: int,
     session_subgroups: dict[str, set[str]] | None = None,
     session_demand: dict[str, dict[str, int]] | None = None,
+    session_types: dict[str, str] | None = None,
 ) -> WeeklyVolumePlan:
     """Wyczyść tygodniowy plan objętości bezpośredniej przed doborem ćwiczeń.
 
@@ -194,15 +208,46 @@ def build_weekly_volume_plan(
             qualifying_days.append(day)
 
         n = len(qualifying_days)
+        if n == 0 and session_subgroups is not None:
+            # Szablon nie ma dedykowanego slotu dla tej podgrupy (np. rear_delts
+            # w full_body_a/b). Użyj kompatybilnych sesji, aby nie zerować budżetu.
+            for info in day_infos:
+                day = info["day"]
+                if bool(info.get("leg_fatigue")) and sg in LEG_SUBGROUPS:
+                    continue
+                day_focus = (session_types or {}).get(day)
+                if _is_day_compatible_with_subgroup(day_focus, sg):
+                    qualifying_days.append(day)
+            n = len(qualifying_days)
+
+        # Wysokopriorytetowe partie (>= 7) przy budżecie >= 5 serii powinny być
+        # rozłożone na co najmniej 2 kompatybilne sesje w tygodniu (zamiast
+        # kumulować wszystko w jednej sesji szablonowej, np. biceps tylko w Środę).
+        sg_prio = priority_scores.get(_VOLUME_KEY_TO_POLISH.get(sg, ""), 0)
+        expanded_for_priority = False
+        if n == 1 and sg_prio >= 7 and weekly_goal >= 5:
+            for info in day_infos:
+                day = info["day"]
+                if day in qualifying_days:
+                    continue
+                if bool(info.get("leg_fatigue")) and sg in LEG_SUBGROUPS:
+                    continue
+                day_focus = (session_types or {}).get(day)
+                if _is_day_compatible_with_subgroup(day_focus, sg):
+                    qualifying_days.append(day)
+                    expanded_for_priority = True
+            n = len(qualifying_days)
+
         if n == 0:
             weekly_remaining[sg] = 0
+            notes.append(f"{sg}: brak kompatybilnych sesji w tygodniu (cel {weekly_goal})")
             continue
 
         # Realistyczny tygodniowy budżet: nie więcej niż cel tygodniowy i nie
         # więcej niż liczba sesji razy limit koncentracji per sesję.
         feasible = min(weekly_goal, n * per_sg_cap)
         allocated_this_week = 0
-        if session_demand:
+        if session_demand and not expanded_for_priority:
             weights = [max(1, int(session_demand.get(d, {}).get(sg, 0))) for d in qualifying_days]
             total_w = sum(weights)
             takes = [min(per_sg_cap, (feasible * w) // total_w) for w in weights]

@@ -3240,12 +3240,14 @@ SELECTION_RANK: dict[str, dict[str, int]] = {
         "lateral_raise": 1,
         "face_pull": 2,
         "rear_delt_fly": 3,
+        "reverse_fly_db": 3,
         "band_pull_apart": 4,         # izolacja tylnego barku z guma
         "triceps_pushdown": 5,
         "band_pushdown": 6,           # opcja triceps z guma
         "cable_curl": 7,
         "hammer_curl": 8,
         "barbell_curl": 9,
+        "alternating_dumbbell_curl": 9,
         "band_curl": 10,              # opcja biceps z guma
         "leg_curl": 11,
         "leg_extension": 12,

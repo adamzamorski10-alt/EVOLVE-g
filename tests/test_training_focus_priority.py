@@ -519,3 +519,136 @@ def test_failed_put_returns_error_no_false_success():
     assert put_res.status_code == 422, f"Oczekiwano 422, otrzymano {put_res.status_code}"
     body = put_res.json()
     assert "detail" in body, f"Oczekiwano pola 'detail' w odpowiedzi błędu: {body}"
+
+
+def test_export_16_12_2026_profile_benchmark(monkeypatch):
+    """Benchmark dla profilu z eksportu 16.12.2026 (dom, hantle 14 kg, klatka 10, biceps 9, barki 6).
+
+    Sprawdza:
+    - biceps otrzymuje pracę bezpośrednią w >= 2 sesjach i >= 5 serii bezpośrednich,
+    - rear_delts ma bezpośrednią pracę (> 0 serii),
+    - brak bodyweight_squat / bodyweight_good_morning przy dostępnych hantlach 14 kg,
+    - obecność pracy jednostronnej nóg (step_up),
+    - dedykowana progresja dla negative_pullup,
+    - czas każdej sesji <= 60 min i max 6 ćwiczeń (R27),
+    - eksport TXT zawiera płeć ze snapshotu i sprzęt per dzień.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.exercises.data import get_exercise
+    from app.plan.routes import _build_export_txt, _profile_inputs
+
+    user = UserDB(
+        user_key=f"bench-1612:{uuid.uuid4().hex[:8]}",
+        email=f"bench1612-{uuid.uuid4().hex[:8]}@example.com",
+        nickname=f"bench1612_{uuid.uuid4().hex[:6]}",
+        name="Adam",
+        hashed_password="x",
+        age=16,
+        gender="mężczyzna",
+        height=179.0,
+        weight=69.0,
+        target_weight=75.0,
+        goal="Budowa beztłuszczowej masy mięśniowej",
+        frequency="3 razy w tygodniu",
+        training_experience="intermediate",
+        strength_training_experience="beginner",
+        training_focus_json=json.dumps([
+            {"name": "klatka", "score": 10},
+            {"name": "biceps", "score": 9},
+            {"name": "plecy", "score": 7},
+            {"name": "barki", "score": 6},
+            {"name": "triceps", "score": 6},
+            {"name": "brzuch", "score": 6},
+            {"name": "łydki", "score": 5},
+            {"name": "nogi", "score": 4},
+            {"name": "pośladki", "score": 1},
+        ]),
+        improvement_areas_json=json.dumps(["klatka", "biceps"]),
+        equipment="gym_full",
+        training_locations_json=json.dumps([
+            {
+                "id": "silownia",
+                "name": "Siłownia",
+                "equipment": ["sztanga", "hantle", "maszyna", "wyciag", "lawka", "drazek"],
+                "days": [],
+            },
+            {
+                "id": "dom",
+                "name": "Dom",
+                "equipment": ["hantle", "lawka", "mata", "drazek", "gumy", "skakanka"],
+                "days": ["Poniedziałek", "Środa", "Piątek"],
+            },
+        ]),
+        training_availability_json=json.dumps({
+            "days": ["Poniedziałek", "Środa", "Piątek"],
+            "session_duration_minutes": 60,
+        }),
+        dumbbell_type="adjustable",
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        sport="basketball",
+        diet="standardowa",
+    )
+
+    plan = build_deterministic_plan(user)
+    planner = plan["_planner"]
+    direct = planner["volume_budget"]["direct_sets"]
+
+    assert direct.get("chest", 0) >= 10
+    assert direct.get("biceps", 0) >= 5
+    assert direct.get("rear_delts", 0) > 0, f"rear_delts bez pracy bezpośredniej: {direct}"
+
+    biceps_days = 0
+    all_ids = set()
+    neg_pullup_rule = ""
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        exs = day["workout"]["exercises"]
+        assert len(exs) <= 6
+        assert day["workout"]["estimated_minutes"] <= 60
+        day_has_biceps = False
+        for ex in exs:
+            eid = ex.get("exercise_id")
+            all_ids.add(eid)
+            if eid == "negative_pullup":
+                neg_pullup_rule = ex.get("progression_rule", "")
+            eo = get_exercise(eid)
+            if eo and "biceps" in (eo.primary_muscles or []):
+                day_has_biceps = True
+        if day_has_biceps:
+            biceps_days += 1
+
+    assert biceps_days >= 2, f"biceps tylko w {biceps_days} sesji"
+    assert "bodyweight_squat" not in all_ids
+    assert "bodyweight_good_morning" not in all_ids
+    assert "step_up" in all_ids
+    assert "ekscentryk" in neg_pullup_rule.lower() or "opuszczania" in neg_pullup_rule.lower()
+
+    # Eksport TXT: płeć ze snapshotu, sprzęt per dzień, rozkład podgrup, rozgrzewka, kalibracja
+    plan["_evolve_core"] = {"profile_inputs": _profile_inputs(user)}
+    txt = _build_export_txt(plan, user)
+    assert "Płeć: mężczyzna" in txt
+    assert "Sprzęt rozwiązany dla sesji (per dzień):" in txt
+    assert "Rozkład podgrup (bezpośrednie / pomocnicze / efektywne vs cel / sufit):" in txt
+    assert "Rozgrzewka:" in txt
+    assert "Kalibracja: wymagana na pierwszej sesji" in txt
+
+    # Ponowne generowanie z historią wykonania: skalibrowany ciężar zamiast szacunku
+    evidence = [
+        {
+            "sufficient_data": True,
+            "exercise_key": "goblet_squat",
+            "latest": {"weight_kg": 12.0},
+        }
+    ]
+    plan_cal = build_deterministic_plan(user, progress_evidence=evidence)
+    goblet_ex = next(
+        ex
+        for d in plan_cal["days"] if d["day_type"] != "rest"
+        for ex in d["workout"]["exercises"]
+        if ex.get("exercise_id") == "goblet_squat"
+    )
+    assert goblet_ex["weight_kg"] == 12.0
+    assert goblet_ex["weight_basis"] == "calibrated"
+    assert goblet_ex["calibration_required"] is False
