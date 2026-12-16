@@ -2279,12 +2279,12 @@ _EXERCISES_RAW = [
         "sets_range": "3",
         "reps_range": "12-15",
         "description": {
-            "summary": "Floor press to wyciskanie hantli leżąc na podłodze  -  ogranicza zakres ruchu w stawie ramiennego, co czyni je bezpieczniejszą alternatywą dla wyciskania na ławce. Angażuje klatkę i tricepsy.",
-            "setup": "Leż na plecach na podłodze, kolana ugięte, stopy na podłodze, hantle trzymaj na poziomie klatki, łokcie unoszone na podłodze w kącie ok. 45 stopni od tułowia.",
-            "execution": ["Wyciśnij hantle nad klatkę, prostując ramiona bez blokowania łokci.", "Opuść hantle kontrolowanie, aż łokcie dotkną podłogi (ograniczenie zakresu chroni barki).", "Wyciśnij z powrotem, napinając klatkę i tricepsy."],
-            "cues": ["Łokcie opadają na podłogę (chroni staw ramienny)", "Ciało stabilne, brzuch napięty", "Wdech przy opuszczaniu, wydech przy wyciskaniu"],
-            "common_mistakes": ["Łokcie nie dotykają podłogi (zbyt duży zakres, jak na ławce)", "Rozchylanie łokci na boki", "Użycie pędu przy wyciskaniu"],
-            "breathing": "Wdech przy opuszczaniu, wydech przy wyciskaniu."
+            "summary": "Odwodzenie hantli w opadzie tułowia (bent-over reverse fly) izoluje tylny akton mięśni naramiennych (rear delts) oraz mięśnie równoległoboczne. Poprawia równowagę obręczy barkowej i postawę.",
+            "setup": "Stań ze stopami na szerokość bioder, lekko ugnij kolana i pochyl tułów w przód z prostymi plecami (ok. 45-60 stopni). Trzymaj hantle przed sobą na lekko ugiętych ramionach, dłonie skierowane do siebie.",
+            "execution": ["Unieś ramiona na boki po łuku, prowadząc ruch z tylnego aktonu barku.", "Zatrzymaj ruch na wysokości linii barków na ułamek sekundy z pełną kontrolą.", "Opuść hantle powoli do pozycji wyjściowej, nie bujając tułowiem."],
+            "cues": ["Lekko ugięte łokcie przez cały ruch", "Ruch wychodzi z tylnego barku, nie z zamachu pleców", "Szyja neutralna, wzrok skierowany w podłogę przed sobą"],
+            "common_mistakes": ["Bujanie tułowiem i używanie zbyt dużego ciężaru", "Nadmierne unoszenie ramion powyżej linii barków", "Garbienie odcinka lędźwiowego w opadzie"],
+            "breathing": "Wydech podczas unoszenia hantli na boki, wdech podczas opuszczania."
         },
 "description_status": "reviewed",
         },

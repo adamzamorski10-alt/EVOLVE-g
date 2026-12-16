@@ -820,7 +820,10 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
                 t_val = int(alloc_m.get(sg_key, 0) or 0)
                 c_val = int(ceil_m.get(sg_key, 0) or 0)
                 diff = d_val - t_val
-                status = "ok" if diff == 0 else (f"+{diff}" if diff > 0 else f"{diff}")
+                if c_val > 0 and eff_val > c_val:
+                    status = f"PONAD SUFIT (+{eff_val - c_val:.2f})"
+                else:
+                    status = "ok" if diff == 0 else (f"+{diff}" if diff > 0 else f"{diff}")
                 lines.append(
                     f"    - {sg_key}: bezp={d_val}, pom={s_val:.2f}, ef={eff_val:.2f} | cel={t_val}, sufit={c_val} ({status})"
                 )
@@ -836,8 +839,8 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
     plan_validation = planner.get("plan_validation")
     if isinstance(plan_validation, dict):
         lines.append("Walidacja końcowa planu:")
-        lines.append(f"  Status: {_export_value(plan_validation.get('classification'))}")
-        lines.append(f"  Przeszedł walidację: {_export_bool(plan_validation.get('passed'))}")
+        lines.append(f"  Status jakości treningowej: {_export_value(plan_validation.get('training_quality_status') or plan_validation.get('classification'))}")
+        lines.append(f"  Walidacja strukturalna: {_export_bool(plan_validation.get('structural_validation_passed', plan_validation.get('passed')))}")
         errors = plan_validation.get("errors") or []
         warnings = plan_validation.get("warnings") or []
         if isinstance(errors, list) and errors:

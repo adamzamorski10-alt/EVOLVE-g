@@ -1030,6 +1030,8 @@ def _goal_reps_string(goal_category: str, ex_obj: Any) -> str:
     Zachowuje oryginalny format dla ćwiczeń czasowych/izometrycznych (np. '45-60 s').
     Używa istniejącego kontraktu z progression_engine.get_rep_range_for_goal.
     """
+    if getattr(ex_obj, "id", "") == "negative_pullup":
+        return "4-6"
     raw_reps = str(getattr(ex_obj, "reps_range", "") or "").strip()
     lowered_reps = raw_reps.lower()
     if (
@@ -1152,6 +1154,12 @@ def _build_coaching_prescription(
             f"Zwiększaj liczbę czystych powtórzeń w zakresie {reps_str} przy RIR {target_rir} "
             f"i pełnej kontroli tempa; po zaliczeniu górnej granicy przejdź do wariantu "
             f"z obciążeniem lub trudniejszej wersji jednostronnej."
+        )
+    elif bool(ex_eq) and ex_eq <= {"bands"}:
+        progression_rule = (
+            f"Kontroluj pełny zakres ruchu i 1-2 s zatrzymanie w szczytowym skurczu (RIR {target_rir}). "
+            f"Po zaliczeniu {reps_str} czystych powtórzeń we wszystkich seriach zwiększ opór gumy "
+            f"(grubsza guma lub większe wstępne napięcie) i wróć do dolnej granicy zakresu."
         )
     elif is_minor:
         progression_rule = (
@@ -2670,7 +2678,8 @@ def _ensure_high_priority_coverage(
         else:
             if is_beginner or is_minor:
                 sets_val = min(sets_val, 3)
-            sets_val = min(sets_val, 2)
+            _max_cov = 3 if (volume_key == "biceps" and score >= 9 and (allocated - current_direct) >= 3) else 2
+            sets_val = min(sets_val, _max_cov)
             if allocated > 0:
                 sets_val = min(sets_val, max(1, allocated - current_direct))
 
@@ -3142,16 +3151,13 @@ def validate_final_plan(
     unfulfilled_priorities: list[tuple[str, int, int, int]] = []
     for polish, score in priority_scores.items():
         if score >= 7:
-            volume_key = None
-            for vk, pl in _VOLUME_KEY_TO_POLISH.items():
-                if pl == polish:
-                    volume_key = vk
-                    break
-            if volume_key:
+            matched_keys = [vk for vk, pl in _VOLUME_KEY_TO_POLISH.items() if pl == polish]
+            for volume_key in matched_keys:
                 direct = volume_sets.get(volume_key, 0)
                 allocated = allocated_by_muscle.get(volume_key, 0)
                 if direct == 0 and allocated > 0:
-                    unfulfilled_priorities.append((polish, score, direct, allocated))
+                    label = f"{polish}:{volume_key}" if len(matched_keys) > 1 else polish
+                    unfulfilled_priorities.append((label, score, direct, allocated))
     for polish, score, direct, allocated in unfulfilled_priorities:
         warnings.append(
             f"Wysoki priorytet ({score}/10): '{polish}' — brak pracy bezpośredniej "
@@ -3224,16 +3230,13 @@ def validate_final_plan(
     partial_priorities: list[tuple[str, int, int, int]] = []
     for polish, score in priority_scores.items():
         if score >= 7:
-            volume_key = None
-            for vk, pl in _VOLUME_KEY_TO_POLISH.items():
-                if pl == polish:
-                    volume_key = vk
-                    break
-            if volume_key:
+            matched_keys = [vk for vk, pl in _VOLUME_KEY_TO_POLISH.items() if pl == polish]
+            for volume_key in matched_keys:
                 direct = volume_sets.get(volume_key, 0)
                 allocated = allocated_by_muscle.get(volume_key, 0)
                 if 0 < direct < allocated:
-                    partial_priorities.append((polish, score, direct, allocated))
+                    label = f"{polish}:{volume_key}" if len(matched_keys) > 1 else polish
+                    partial_priorities.append((label, score, direct, allocated))
     for polish, score, direct, allocated in partial_priorities:
         warnings.append(
             f"Wysoki priorytet ({score}/10): '{polish}' — częściowa realizacja "
@@ -3251,11 +3254,30 @@ def validate_final_plan(
         classification = "programming_decision"
         passed = True
 
+    ceiling_overages: list[tuple[str, float, int]] = []
+    for _vk in volume_sets:
+        _eff = round(volume_sets.get(_vk, 0) + secondary_volume.get(_vk, 0.0), 2)
+        _ceil = ceiling_by_muscle.get(_vk, 0)
+        if _ceil > 0 and _eff > _ceil:
+            ceiling_overages.append((_vk, _eff, _ceil))
+            warnings.append(
+                f"Grupa {_vk}: efektywna objętość {_eff:.2f} przekracza sufit {_ceil}."
+            )
+    structural_passed = len(errors) == 0
+    if errors:
+        quality_status = "needs_attention"
+    elif warnings:
+        quality_status = "warning"
+    else:
+        quality_status = "good"
     return {
-        "passed": passed,
+        "passed": structural_passed,
+        "structural_validation_passed": structural_passed,
+        "training_quality_status": quality_status,
         "classification": classification,
         "errors": errors,
         "warnings": warnings,
+        "ceiling_overages": ceiling_overages,
         "info": info_list,
         "details": {
             "push_sets": push_sets,
@@ -4118,6 +4140,13 @@ def build_split_plan(
             is_compound = ex_obj is not None and ex_obj.type != "isolation"
             is_first_compound = (not first_compound_done) and is_compound
             sets_val = slot.get("sets") or _parse_sets(ex.get("sets"), is_first_compound)
+            if (
+                not is_compound
+                and slot.get("group") == "biceps"
+                and priority_scores.get("biceps", 0) >= 9
+                and sets_val < 4
+            ):
+                sets_val = 4
 
             # -- Sufit objętości na poziomie grupy nadrzędnej --
             # Jeśli ćwiczenie popchnie sumę objętości całej grupy (np. "barki"
@@ -4604,7 +4633,11 @@ def build_split_plan(
             "is_sport_session": is_sport_day,
             "diagnostics": None,
             "workout": {
-                "title": f"Sesja {template_name}" + (" (dzień sportowy)" if is_sport_day else ""),
+                "title": (
+                    f"Sesja {template_name}{sum(1 for _t in SPLIT_TEMPLATES[split_key][:day_index] if _t == template_name) + 1}"
+                    if SPLIT_TEMPLATES[split_key].count(template_name) > 1
+                    else f"Sesja {template_name}"
+                ) + (" (dzień sportowy)" if is_sport_day else ""),
                 "focus": template_name,
                 "is_sport_session": is_sport_day,
                 "sport": sport_focus if is_sport_day else None,
@@ -5038,9 +5071,36 @@ def build_split_plan(
     }
 
     push_s, pull_s = calculate_push_pull_sets(days)
+    direct_sessions_per_group: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
+    secondary_sessions_per_group: dict[str, int] = {g: 0 for g in _SUMMARY_GROUPS}
+    for _wd in days:
+        if _wd.get("day_type") == "rest":
+            continue
+        _wd_dir: set[str] = set()
+        _wd_sec: set[str] = set()
+        for _wex in _wd.get("workout", {}).get("exercises", []):
+            _weo = get_exercise(_wex.get("exercise_id", _wex.get("name", "")))
+            if not _weo or not _weo.primary_muscles:
+                continue
+            _wg = _summary_group(_weo.primary_muscles)
+            if _wg:
+                _wd_dir.add(_wg)
+            for _wsm in (_weo.secondary_muscles or []):
+                _wsk = _MUSCLE_TO_VOLUME_SUBGROUP.get(_wsm)
+                _wsp = _MUSCLE_TO_SUMMARY_GROUP.get(_wsk) if _wsk else None
+                if _wsp:
+                    _wd_sec.add(_wsp)
+        for _wg in _wd_dir:
+            if _wg in direct_sessions_per_group:
+                direct_sessions_per_group[_wg] += 1
+        for _wg in _wd_sec:
+            if _wg not in _wd_dir and _wg in secondary_sessions_per_group:
+                secondary_sessions_per_group[_wg] += 1
     weekly_summary = {
         "sets_per_group": weekly_sets,
         "sessions_per_group": weekly_sessions,
+        "direct_sessions_per_group": direct_sessions_per_group,
+        "secondary_sessions_per_group": secondary_sessions_per_group,
         "push_sets": push_s,
         "pull_sets": pull_s,
         "secondary_volume": {k: round(v, 1) for k, v in secondary_volume.items()},

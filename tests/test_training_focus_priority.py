@@ -595,12 +595,27 @@ def test_export_16_12_2026_profile_benchmark(monkeypatch):
     direct = planner["volume_budget"]["direct_sets"]
 
     assert direct.get("chest", 0) >= 10
-    assert direct.get("biceps", 0) >= 5
+    assert direct.get("biceps", 0) >= 6
     assert direct.get("rear_delts", 0) > 0, f"rear_delts bez pracy bezpośredniej: {direct}"
+
+    ws = planner["weekly_summary"]
+    assert "direct_sessions_per_group" in ws
+    assert "secondary_sessions_per_group" in ws
+    assert ws["direct_sessions_per_group"].get("biceps", 0) >= 2
+
+    pv = planner["plan_validation"]
+    assert "structural_validation_passed" in pv
+    assert "training_quality_status" in pv
+
+    titles = [d["workout"]["title"] for d in plan["days"] if d["day_type"] != "rest"]
+    assert any("full_body_a1" in t for t in titles)
+    assert any("full_body_a2" in t for t in titles)
 
     biceps_days = 0
     all_ids = set()
     neg_pullup_rule = ""
+    neg_pullup_reps = ""
+    band_pushdown_rule = ""
     for day in plan["days"]:
         if day["day_type"] == "rest":
             continue
@@ -613,6 +628,9 @@ def test_export_16_12_2026_profile_benchmark(monkeypatch):
             all_ids.add(eid)
             if eid == "negative_pullup":
                 neg_pullup_rule = ex.get("progression_rule", "")
+                neg_pullup_reps = ex.get("reps", "")
+            elif eid == "band_pushdown":
+                band_pushdown_rule = ex.get("progression_rule", "")
             eo = get_exercise(eid)
             if eo and "biceps" in (eo.primary_muscles or []):
                 day_has_biceps = True
@@ -623,7 +641,9 @@ def test_export_16_12_2026_profile_benchmark(monkeypatch):
     assert "bodyweight_squat" not in all_ids
     assert "bodyweight_good_morning" not in all_ids
     assert "step_up" in all_ids
+    assert neg_pullup_reps == "4-6"
     assert "ekscentryk" in neg_pullup_rule.lower() or "opuszczania" in neg_pullup_rule.lower()
+    assert "gumy" in band_pushdown_rule.lower() or "opór" in band_pushdown_rule.lower()
 
     # Eksport TXT: płeć ze snapshotu, sprzęt per dzień, rozkład podgrup, rozgrzewka, kalibracja
     plan["_evolve_core"] = {"profile_inputs": _profile_inputs(user)}
@@ -652,3 +672,93 @@ def test_export_16_12_2026_profile_benchmark(monkeypatch):
     assert goblet_ex["weight_kg"] == 12.0
     assert goblet_ex["weight_basis"] == "calibrated"
     assert goblet_ex["calibration_required"] is False
+
+
+def test_exercise_catalog_description_integrity():
+    """Każde ćwiczenie ma unikalny opis summary, a reverse_fly_db opisuje tylny bark."""
+    from app.exercises.data import get_exercise, list_exercises
+
+    seen_summaries: dict[str, str] = {}
+    for ex in list_exercises():
+        summary = (ex.description.summary if ex.description else "").strip()
+        if not summary:
+            continue
+        assert summary not in seen_summaries, (
+            f"Zduplikowany opis summary: {ex.id} oraz {seen_summaries[summary]}"
+        )
+        seen_summaries[summary] = ex.id
+
+    rf = get_exercise("reverse_fly_db")
+    assert rf is not None and rf.description is not None
+    rf_text = f"{rf.description.summary} {rf.description.setup}".lower()
+    assert "tylny akton" in rf_text or "rear delts" in rf_text
+    assert "floor press" not in rf_text
+
+
+def test_validator_maps_parent_group_to_all_subgroups(monkeypatch):
+    """validate_final_plan sprawdza wszystkie podgrupy grupy nadrzędnej (np. barki -> 3 aktony)."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.plan.generator_v2 import validate_final_plan
+
+    user = SimpleNamespace(goal="Budowa beztłuszczowej masy mięśniowej")
+    res = validate_final_plan(
+        days=[],
+        user=user,
+        equipment={"dumbbell", "bench"},
+        priority_scores={"barki": 9},
+        volume_sets={"side_delts": 4, "front_delts": 4, "rear_delts": 0},
+        secondary_volume={"side_delts": 0.0, "front_delts": 0.0, "rear_delts": 1.0},
+        allocated_by_muscle={"side_delts": 6, "front_delts": 6, "rear_delts": 5},
+        ceiling_by_muscle={"side_delts": 8, "front_delts": 8, "rear_delts": 8},
+        weekly_summary={},
+    )
+    unfulfilled_labels = [x[0] for x in res["details"]["unfulfilled_priorities"]]
+    assert "barki:rear_delts" in unfulfilled_labels
+    partial_labels = [x[0] for x in res["details"]["partial_priorities"]]
+    assert "barki:side_delts" in partial_labels
+
+
+def test_intermediate_gym_legs_shoulders_priority_benchmark(monkeypatch):
+    """Drugi profil regresyjny: średniozaawansowany, siłownia, 4 dni, priorytet nogi/barki."""
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    user = UserDB(
+        user_key=f"bench-int:{uuid.uuid4().hex[:8]}",
+        email=f"benchint-{uuid.uuid4().hex[:8]}@example.com",
+        nickname=f"benchint_{uuid.uuid4().hex[:6]}",
+        name="Kamil",
+        hashed_password="x",
+        age=24,
+        gender="mężczyzna",
+        height=182.0,
+        weight=80.0,
+        target_weight=84.0,
+        goal="Budowa beztłuszczowej masy mięśniowej",
+        frequency="4 razy w tygodniu",
+        training_experience="intermediate",
+        strength_training_experience="intermediate",
+        training_focus_json=json.dumps([
+            {"name": "nogi", "score": 10},
+            {"name": "barki", "score": 9},
+            {"name": "plecy", "score": 7},
+            {"name": "klatka", "score": 5},
+            {"name": "biceps", "score": 4},
+            {"name": "triceps", "score": 4},
+        ]),
+        equipment=",".join(GYM_FULL),
+        available_equipment_json=json.dumps(GYM_FULL),
+        training_availability_json=json.dumps({
+            "days": ["Poniedziałek", "Wtorek", "Czwartek", "Piątek"],
+            "session_duration_minutes": 75,
+        }),
+        diet="standardowa",
+    )
+    plan = build_deterministic_plan(user)
+    direct = plan["_planner"]["volume_budget"]["direct_sets"]
+    assert direct.get("quads", 0) >= 6
+    assert direct.get("hamstrings", 0) >= 5
+    assert direct.get("side_delts", 0) >= 4
+    assert direct.get("rear_delts", 0) > 0
+    for day in plan["days"]:
+        if day["day_type"] == "rest":
+            continue
+        assert day["workout"]["estimated_minutes"] <= 75
