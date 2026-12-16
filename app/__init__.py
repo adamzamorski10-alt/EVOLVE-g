@@ -1001,6 +1001,13 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
     var originalShowTab = window.showTab;
     window.showTab = function (tab) {
       var result = originalShowTab.apply(this, arguments);
+      if (tab !== "postepy" && tab !== "progress") {
+        var openProgressShell = document.getElementById("tab-progress");
+        if (openProgressShell) {
+          openProgressShell.classList.add("hidden");
+          openProgressShell.style.display = "none";
+        }
+      }
       if (tab === "my-day") {
         if (typeof window.loadEvolveMyDay === "function") window.loadEvolveMyDay();
       } else if (tab === "progress") {

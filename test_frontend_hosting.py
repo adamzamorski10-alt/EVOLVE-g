@@ -197,3 +197,40 @@ def test_install_my_day_routing_hook_guards_undefined_load_evolve_my_day():
     assert 'typeof window.loadEvolveBasketball === "function"' in APP_INIT, (
         "installMyDayRoutingHook must guard window.loadEvolveBasketball with typeof check"
     )
+
+
+def test_install_my_day_routing_hook_hides_progress_shell_on_other_tabs():
+    """Regression: switching away from 'postepy'/'progress' must hide #tab-progress
+    even when inline style.display='block' was set."""
+    assert 'if (tab !== "postepy" && tab !== "progress")' in APP_INIT
+    assert 'openProgressShell.style.display = "none"' in APP_INIT
+
+
+def test_served_html_scripts_have_valid_js_syntax():
+    """Regression: ensure no JS SyntaxError (like an unmatched catch block)
+    breaks the main script in index.html or injected shell scripts."""
+    import os
+    import re
+    import shutil
+    import subprocess
+    import tempfile
+    import pytest
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+
+    html = (Path(__file__).resolve().parent / "index.html").read_text(encoding="utf-8")
+    scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.S)
+    assert scripts, "Expected script blocks in index.html"
+    for idx, script in enumerate(scripts):
+        if not script.strip():
+            continue
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tmp:
+            tmp.write(script)
+            tmp_path = tmp.name
+        try:
+            res = subprocess.run([node, "--check", tmp_path], capture_output=True, text=True)
+            assert res.returncode == 0, f"Script #{idx} syntax error:\n{res.stderr[:500]}"
+        finally:
+            os.unlink(tmp_path)

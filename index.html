@@ -14787,6 +14787,7 @@
       var durations = days.map(function (d) { return Number(_smartPlanState.dayDurations[d] || _smartPlanState.duration || 60); });
       var sessionDuration = durations.length ? Math.round(durations.reduce(function (a, b) { return a + b; }, 0) / durations.length) : 60;
 
+      try {
         try {
           var availRes = await fetch(base + '/app/plan/availability', {
             method: 'PUT',
