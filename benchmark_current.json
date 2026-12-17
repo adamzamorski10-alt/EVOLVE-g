@@ -2,12 +2,12 @@
   {
     "profile": "Alex",
     "quality_score": {
-      "total": 89,
+      "total": 100,
       "max": 100,
       "categories": {
         "schedule_and_split": 10,
-        "no_one_set_junk": 4,
-        "push_pull_balance": 5,
+        "no_one_set_junk": 10,
+        "push_pull_balance": 10,
         "time_budget_fit": 10,
         "equipment_compliance": 10,
         "contraindication_safety": 10,
@@ -21,38 +21,38 @@
     "scheduled_days": 3,
     "target_days": 3,
     "total_exercises": 15,
-    "total_sets": 43,
-    "total_minutes": 122,
+    "total_sets": 45,
+    "total_minutes": 128,
     "sets_per_group": {
       "klatka": 11,
-      "plecy": 15,
+      "plecy": 11,
       "barki": 8,
-      "biceps": 3,
-      "triceps": 4,
-      "nogi": 17,
-      "brzuch": 1
+      "biceps": 5,
+      "triceps": 1,
+      "nogi": 19,
+      "brzuch": 2
     },
     "sessions_per_group": {
       "klatka": 3,
       "plecy": 3,
       "barki": 3,
       "biceps": 2,
-      "triceps": 2,
+      "triceps": 1,
       "nogi": 3,
       "brzuch": 1
     },
-    "push_sets": 17,
-    "pull_sets": 10,
+    "push_sets": 14,
+    "pull_sets": 12,
     "diagnostics": [
       "Plan dla użytkownika niepełnoletniego: wysiłek submaksymalny, brak testów 1RM ani treningu do upadku, przyrosty obciążeń tylko stopniowe, technika nad objętością.",
-      "Objętość poniżej celu: Grupa barki boczne: 1 serii (główne 0 + pomocnicze 1), przydzielono 7 (brakuje 6). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa brzuch: 1 serii (główne 1 + pomocnicze 0), przydzielono 5 (brakuje 4). Grupa czworogłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Grupa dwugłowe: 5 serii (główne 3 + pomocnicze 2), przydzielono 7 (brakuje 2).",
-      "Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 15 serii (główne 12 + pomocnicze 3), twardy sufit 13 (przekroczenie o 2). Grupa glutes: 6 serii (główne 3 + pomocnicze 3), powyżej przydziału 6, w suficie 10."
+      "Objętość poniżej celu: Grupa barki boczne: 1 serii (główne 0 + pomocnicze 1), przydzielono 7 (brakuje 6). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 6 (brakuje 0). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa brzuch: 2 serii (główne 2 + pomocnicze 0), przydzielono 5 (brakuje 3). Grupa czworogłowe: 4 serii (główne 3 + pomocnicze 1), przydzielono 9 (brakuje 5). Grupa dwugłowe: 5 serii (główne 3 + pomocnicze 2), przydzielono 7 (brakuje 2).",
+      "Uwaga objętości: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), powyżej przydziału 10, w suficie 12. Grupa plecy: 11 serii (główne 9 + pomocnicze 2), powyżej przydziału 9, w suficie 13. Grupa glutes: 8 serii (główne 6 + pomocnicze 2), powyżej przydziału 6, w suficie 10."
     ],
     "days": [
       {
         "day": "Poniedziałek",
         "focus": "full_body_a",
-        "minutes": 45,
+        "minutes": 42,
         "exercises": [
           {
             "name": "Przysiad goblet z hantlem",
@@ -117,18 +117,18 @@
             ]
           },
           {
-            "name": "Prostowanie ramion z gumą oporową",
-            "exercise_id": "band_pushdown",
-            "sets": 3,
+            "name": "Wspięcia na palce stojąc",
+            "exercise_id": "standing_calf_raise",
+            "sets": 2,
             "reps": "10-20",
             "type": "isolation",
             "pattern": "isolation",
             "level": "beginner",
             "equipment": [
-              "bands"
+              "bodyweight"
             ],
             "primary_muscles": [
-              "triceps"
+              "calves"
             ]
           }
         ]
@@ -136,7 +136,7 @@
       {
         "day": "Środa",
         "focus": "full_body_b",
-        "minutes": 37,
+        "minutes": 42,
         "exercises": [
           {
             "name": "Hip thrust z hantlem",
@@ -203,7 +203,7 @@
           {
             "name": "Uginania młotkowe",
             "exercise_id": "hammer_curl",
-            "sets": 1,
+            "sets": 3,
             "reps": "10-20",
             "type": "isolation",
             "pattern": "isolation",
@@ -220,21 +220,22 @@
       {
         "day": "Piątek",
         "focus": "full_body_a",
-        "minutes": 40,
+        "minutes": 44,
         "exercises": [
           {
-            "name": "Przysiad z masą własną",
-            "exercise_id": "bodyweight_squat",
+            "name": "Wejścia na ławkę z hantlami",
+            "exercise_id": "step_up",
             "sets": 3,
             "reps": "6-12",
             "type": "compound",
-            "pattern": "squat",
+            "pattern": "lunge",
             "level": "beginner",
             "equipment": [
-              "bodyweight"
+              "dumbbell",
+              "bench"
             ],
             "primary_muscles": [
-              "quads"
+              "glutes"
             ]
           },
           {
@@ -287,7 +288,7 @@
           {
             "name": "Plank przedni",
             "exercise_id": "plank",
-            "sets": 1,
+            "sets": 2,
             "reps": "45-60 s",
             "type": "isolation",
             "pattern": "core",
@@ -324,32 +325,32 @@
     "split_key": "upper_lower_4",
     "scheduled_days": 4,
     "target_days": 4,
-    "total_exercises": 27,
-    "total_sets": 91,
-    "total_minutes": 251,
+    "total_exercises": 28,
+    "total_sets": 92,
+    "total_minutes": 253,
     "sets_per_group": {
       "klatka": 12,
-      "plecy": 18,
-      "barki": 23,
+      "plecy": 19,
+      "barki": 24,
       "biceps": 6,
-      "triceps": 9,
+      "triceps": 8,
       "nogi": 39,
       "brzuch": 7
     },
     "sessions_per_group": {
       "klatka": 2,
-      "plecy": 4,
+      "plecy": 2,
       "barki": 2,
       "biceps": 2,
       "triceps": 2,
       "nogi": 2,
       "brzuch": 2
     },
-    "push_sets": 21,
-    "pull_sets": 22,
+    "push_sets": 20,
+    "pull_sets": 24,
     "diagnostics": [
-      "Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 6 serii (główne 6 + pomocnicze 0), przydzielono 9 (brakuje 3). Grupa biceps: 6 serii (główne 6 + pomocnicze 0), przydzielono 8 (brakuje 2). Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), przydzielono 13 (brakuje 1). Grupa łydki: 7 serii (główne 7 + pomocnicze 0), przydzielono 9 (brakuje 2).",
-      "Uwaga objętości: Grupa plecy: 18 serii (główne 10 + pomocnicze 8), powyżej przydziału 16, w suficie 20. Grupa barki boczne: 11 serii (główne 10 + pomocnicze 1), powyżej przydziału 11, w suficie 15. Grupa triceps: 9 serii (główne 6 + pomocnicze 3), powyżej przydziału 8, w suficie 12. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 6, w suficie 10. Grupa glutes: 9 serii (główne 3 + pomocnicze 6), powyżej przydziału 8, w suficie 15."
+      "Objętość poniżej celu: Grupa klatka: 12 serii (główne 12 + pomocnicze 0), przydzielono 14 (brakuje 2). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 7 serii (główne 6 + pomocnicze 1), przydzielono 9 (brakuje 2). Grupa biceps: 6 serii (główne 5 + pomocnicze 1), przydzielono 8 (brakuje 2). Grupa triceps: 8 serii (główne 5 + pomocnicze 3), przydzielono 8 (brakuje 0). Grupa czworogłowe: 12 serii (główne 11 + pomocnicze 1), przydzielono 13 (brakuje 1). Grupa łydki: 7 serii (główne 7 + pomocnicze 0), przydzielono 9 (brakuje 2).",
+      "Uwaga objętości: Grupa plecy: 19 serii (główne 13 + pomocnicze 6), powyżej przydziału 16, w suficie 20. Grupa barki boczne: 11 serii (główne 10 + pomocnicze 1), powyżej przydziału 11, w suficie 15. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 6, w suficie 10. Grupa glutes: 9 serii (główne 3 + pomocnicze 6), powyżej przydziału 8, w suficie 15."
     ],
     "days": [
       {
@@ -382,8 +383,7 @@
             "pattern": "horizontal_pull",
             "level": "beginner",
             "equipment": [
-              "cable",
-              "machine"
+              "cable"
             ],
             "primary_muscles": [
               "back"
@@ -414,8 +414,7 @@
             "pattern": "vertical_pull",
             "level": "beginner",
             "equipment": [
-              "cable",
-              "machine"
+              "cable"
             ],
             "primary_muscles": [
               "lats"
@@ -584,7 +583,7 @@
       {
         "day": "Czwartek",
         "focus": "upper_b",
-        "minutes": 71,
+        "minutes": 73,
         "exercises": [
           {
             "name": "Wyciskanie sztangi na ławce skosnej",
@@ -612,6 +611,22 @@
             "level": "intermediate",
             "equipment": [
               "barbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Wiosłowanie hantlami na ławce skosnej",
+            "exercise_id": "chest_supported_row",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
             ],
             "primary_muscles": [
               "back"
@@ -665,7 +680,7 @@
           {
             "name": "Uginania młotkowe",
             "exercise_id": "hammer_curl",
-            "sets": 3,
+            "sets": 2,
             "reps": "10-20",
             "type": "isolation",
             "pattern": "isolation",
@@ -680,7 +695,7 @@
           {
             "name": "French press ze sztangą stojąc",
             "exercise_id": "french_press",
-            "sets": 3,
+            "sets": 2,
             "reps": "10-20",
             "type": "isolation",
             "pattern": "isolation",
@@ -820,7 +835,7 @@
     "total_minutes": 151,
     "sets_per_group": {
       "klatka": 11,
-      "plecy": 18,
+      "plecy": 16,
       "barki": 8,
       "biceps": 0,
       "triceps": 4,
@@ -839,9 +854,9 @@
     "push_sets": 14,
     "pull_sets": 11,
     "diagnostics": [
-      "Dzień Środa: zmęczenie krzyżowe po sportowym treningu nóg (koszykówka) z poprzedniego dnia — zmniejszono objętość dolnej części ciała.",
+      "Dzień Środa: zmęczenie krzyżowe po sportowym treningu nóg (koszykówka) z poprzedniego dnia  -  zmniejszono objętość dolnej części ciała.",
       "Objętość poniżej celu: Grupa barki boczne: 1 serii (główne 0 + pomocnicze 1), przydzielono 8 (brakuje 7). Grupa front_delts: 7 serii (główne 3 + pomocnicze 4), przydzielono 7 (brakuje 0). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa biceps: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa triceps: 4 serii (główne 0 + pomocnicze 4), przydzielono 6 (brakuje 2). Grupa brzuch: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa czworogłowe: 7 serii (główne 6 + pomocnicze 1), przydzielono 10 (brakuje 3). Grupa dwugłowe: 6 serii (główne 5 + pomocnicze 1), przydzielono 9 (brakuje 3). Grupa glutes: 7 serii (główne 3 + pomocnicze 4), przydzielono 8 (brakuje 1). Grupa łydki: 0 serii (główne 0 + pomocnicze 0), przydzielono 7 (brakuje 7).",
-      "Uwaga objętości: Grupa plecy: 18 serii (główne 11 + pomocnicze 7), powyżej przydziału 13, w suficie 20."
+      "Uwaga objętości: Grupa plecy: 16 serii (główne 11 + pomocnicze 5), powyżej przydziału 13, w suficie 20."
     ],
     "days": [
       {
@@ -904,8 +919,7 @@
             "pattern": "horizontal_pull",
             "level": "beginner",
             "equipment": [
-              "cable",
-              "machine"
+              "cable"
             ],
             "primary_muscles": [
               "back"
@@ -957,8 +971,7 @@
             "pattern": "vertical_pull",
             "level": "beginner",
             "equipment": [
-              "cable",
-              "machine"
+              "cable"
             ],
             "primary_muscles": [
               "lats"
@@ -1069,7 +1082,7 @@
   {
     "profile": "Daniel",
     "quality_score": {
-      "total": 94,
+      "total": 100,
       "max": 100,
       "categories": {
         "schedule_and_split": 10,
@@ -1080,24 +1093,24 @@
         "contraindication_safety": 10,
         "timed_exercise_format": 10,
         "coaching_completeness": 10,
-        "priority_coverage": 4,
+        "priority_coverage": 10,
         "budget_provenance": 10
       }
     },
     "split_key": "full_body_2",
     "scheduled_days": 2,
     "target_days": 2,
-    "total_exercises": 9,
-    "total_sets": 28,
-    "total_minutes": 70,
+    "total_exercises": 10,
+    "total_sets": 29,
+    "total_minutes": 72,
     "sets_per_group": {
       "klatka": 7,
-      "plecy": 13,
-      "barki": 1,
-      "biceps": 4,
-      "triceps": 5,
-      "nogi": 8,
-      "brzuch": 0
+      "plecy": 9,
+      "barki": 4,
+      "biceps": 1,
+      "triceps": 2,
+      "nogi": 10,
+      "brzuch": 2
     },
     "sessions_per_group": {
       "klatka": 2,
@@ -1106,19 +1119,18 @@
       "biceps": 1,
       "triceps": 2,
       "nogi": 2,
-      "brzuch": 0
+      "brzuch": 1
     },
     "push_sets": 10,
-    "pull_sets": 10,
+    "pull_sets": 7,
     "diagnostics": [
-      "Objętość poniżej celu: Grupa klatka: 7 serii (główne 7 + pomocnicze 0), przydzielono 8 (brakuje 1). Grupa barki boczne: 0 serii (główne 0 + pomocnicze 0), przydzielono 6 (brakuje 6). Grupa front_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 5 (brakuje 4). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 4 (brakuje 4). Grupa brzuch: 0 serii (główne 0 + pomocnicze 0), przydzielono 5 (brakuje 5). Grupa czworogłowe: 3 serii (główne 3 + pomocnicze 0), przydzielono 8 (brakuje 5). Grupa dwugłowe: 3 serii (główne 2 + pomocnicze 1), przydzielono 7 (brakuje 4). Grupa glutes: 2 serii (główne 0 + pomocnicze 2), przydzielono 6 (brakuje 4).",
-      "Uwaga objętości: Grupa plecy: 13 serii (główne 10 + pomocnicze 3), twardy sufit 13 (przekroczenie o 0)."
+      "Objętość poniżej celu: Grupa klatka: 7 serii (główne 7 + pomocnicze 0), przydzielono 8 (brakuje 1). Grupa plecy: 9 serii (główne 7 + pomocnicze 2), przydzielono 10 (brakuje 1). Grupa barki boczne: 1 serii (główne 0 + pomocnicze 1), przydzielono 6 (brakuje 5). Grupa front_delts: 3 serii (główne 3 + pomocnicze 0), przydzielono 5 (brakuje 2). Grupa rear_delts: 0 serii (główne 0 + pomocnicze 0), przydzielono 4 (brakuje 4). Grupa brzuch: 2 serii (główne 2 + pomocnicze 0), przydzielono 5 (brakuje 3). Grupa czworogłowe: 3 serii (główne 3 + pomocnicze 0), przydzielono 8 (brakuje 5). Grupa dwugłowe: 3 serii (główne 2 + pomocnicze 1), przydzielono 7 (brakuje 4). Grupa glutes: 2 serii (główne 0 + pomocnicze 2), przydzielono 6 (brakuje 4)."
     ],
     "days": [
       {
         "day": "Poniedziałek",
         "focus": "full_body_a",
-        "minutes": 39,
+        "minutes": 37,
         "exercises": [
           {
             "name": "Przysiad goblet z hantlem",
@@ -1181,18 +1193,18 @@
             ]
           },
           {
-            "name": "Prostowanie ramion z gumą oporową",
-            "exercise_id": "band_pushdown",
-            "sets": 3,
+            "name": "Wspięcia na palce stojąc",
+            "exercise_id": "standing_calf_raise",
+            "sets": 2,
             "reps": "12-20",
             "type": "isolation",
             "pattern": "isolation",
             "level": "beginner",
             "equipment": [
-              "bands"
+              "bodyweight"
             ],
             "primary_muscles": [
-              "triceps"
+              "calves"
             ]
           }
         ]
@@ -1200,7 +1212,7 @@
       {
         "day": "Czwartek",
         "focus": "full_body_b",
-        "minutes": 31,
+        "minutes": 35,
         "exercises": [
           {
             "name": "Dobry poranek bez obciążenia",
@@ -1218,18 +1230,18 @@
             ]
           },
           {
-            "name": "Pompki klasyczne",
-            "exercise_id": "pushups_classic",
+            "name": "Wyciskanie hantli nad głowę stojąc",
+            "exercise_id": "standing_dumbbell_press",
             "sets": 3,
             "reps": "8-15",
             "type": "compound",
-            "pattern": "horizontal_push",
+            "pattern": "vertical_push",
             "level": "beginner",
             "equipment": [
-              "bodyweight"
+              "dumbbell"
             ],
             "primary_muscles": [
-              "chest"
+              "front_delts"
             ]
           },
           {
@@ -1248,8 +1260,8 @@
             ]
           },
           {
-            "name": "Uginania młotkowe",
-            "exercise_id": "hammer_curl",
+            "name": "Rozpiętki hantlami na podłodze",
+            "exercise_id": "floor_fly",
             "sets": 3,
             "reps": "12-20",
             "type": "isolation",
@@ -1259,7 +1271,22 @@
               "dumbbell"
             ],
             "primary_muscles": [
-              "biceps"
+              "chest"
+            ]
+          },
+          {
+            "name": "Plank przedni",
+            "exercise_id": "plank",
+            "sets": 2,
+            "reps": "45-60 s",
+            "type": "isolation",
+            "pattern": "core",
+            "level": "beginner",
+            "equipment": [
+              "bodyweight"
+            ],
+            "primary_muscles": [
+              "abs"
             ]
           }
         ]
@@ -1288,20 +1315,20 @@
     "scheduled_days": 4,
     "target_days": 4,
     "total_exercises": 20,
-    "total_sets": 62,
-    "total_minutes": 175,
+    "total_sets": 63,
+    "total_minutes": 177,
     "sets_per_group": {
       "klatka": 11,
-      "plecy": 17,
-      "barki": 20,
-      "biceps": 4,
+      "plecy": 18,
+      "barki": 21,
+      "biceps": 3,
       "triceps": 3,
       "nogi": 17,
       "brzuch": 7
     },
     "sessions_per_group": {
       "klatka": 2,
-      "plecy": 4,
+      "plecy": 2,
       "barki": 2,
       "biceps": 2,
       "triceps": 2,
@@ -1309,11 +1336,11 @@
       "brzuch": 2
     },
     "push_sets": 14,
-    "pull_sets": 18,
+    "pull_sets": 19,
     "diagnostics": [
       "Uwzględniono ograniczenia zdrowotne/przeciwwskazania: knee.",
-      "Objętość poniżej celu: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), przydzielono 12 (brakuje 1). Grupa barki boczne: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 4 serii (główne 4 + pomocnicze 0), przydzielono 8 (brakuje 4). Grupa biceps: 4 serii (główne 4 + pomocnicze 0), przydzielono 6 (brakuje 2). Grupa triceps: 3 serii (główne 0 + pomocnicze 3), przydzielono 6 (brakuje 3). Grupa czworogłowe: 0 serii (główne 0 + pomocnicze 0), przydzielono 14 (brakuje 14). Grupa dwugłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 12 (brakuje 6). Grupa glutes: 2 serii (główne 0 + pomocnicze 2), przydzielono 12 (brakuje 10). Grupa łydki: 9 serii (główne 9 + pomocnicze 0), przydzielono 10 (brakuje 1).",
-      "Uwaga objętości: Grupa plecy: 17 serii (główne 10 + pomocnicze 7), powyżej przydziału 15, w suficie 20. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 6, w suficie 10."
+      "Objętość poniżej celu: Grupa klatka: 11 serii (główne 11 + pomocnicze 0), przydzielono 12 (brakuje 1). Grupa barki boczne: 10 serii (główne 9 + pomocnicze 1), przydzielono 11 (brakuje 1). Grupa front_delts: 6 serii (główne 3 + pomocnicze 3), przydzielono 10 (brakuje 4). Grupa rear_delts: 5 serii (główne 4 + pomocnicze 1), przydzielono 8 (brakuje 3). Grupa biceps: 3 serii (główne 2 + pomocnicze 1), przydzielono 6 (brakuje 3). Grupa triceps: 3 serii (główne 0 + pomocnicze 3), przydzielono 6 (brakuje 3). Grupa czworogłowe: 0 serii (główne 0 + pomocnicze 0), przydzielono 14 (brakuje 14). Grupa dwugłowe: 6 serii (główne 6 + pomocnicze 0), przydzielono 12 (brakuje 6). Grupa glutes: 2 serii (główne 0 + pomocnicze 2), przydzielono 12 (brakuje 10). Grupa łydki: 9 serii (główne 9 + pomocnicze 0), przydzielono 10 (brakuje 1).",
+      "Uwaga objętości: Grupa plecy: 18 serii (główne 13 + pomocnicze 5), powyżej przydziału 15, w suficie 20. Grupa brzuch: 7 serii (główne 6 + pomocnicze 1), powyżej przydziału 6, w suficie 10."
     ],
     "days": [
       {
@@ -1346,8 +1373,7 @@
             "pattern": "horizontal_pull",
             "level": "beginner",
             "equipment": [
-              "cable",
-              "machine"
+              "cable"
             ],
             "primary_muscles": [
               "back"
@@ -1378,8 +1404,7 @@
             "pattern": "vertical_pull",
             "level": "beginner",
             "equipment": [
-              "cable",
-              "machine"
+              "cable"
             ],
             "primary_muscles": [
               "lats"
@@ -1487,7 +1512,7 @@
       {
         "day": "Czwartek",
         "focus": "upper_b",
-        "minutes": 53,
+        "minutes": 55,
         "exercises": [
           {
             "name": "Wyciskanie sztangi na ławce skosnej",
@@ -1515,6 +1540,22 @@
             "level": "intermediate",
             "equipment": [
               "barbell"
+            ],
+            "primary_muscles": [
+              "back"
+            ]
+          },
+          {
+            "name": "Wiosłowanie hantlami na ławce skosnej",
+            "exercise_id": "chest_supported_row",
+            "sets": 3,
+            "reps": "6-12",
+            "type": "compound",
+            "pattern": "horizontal_pull",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell",
+              "bench"
             ],
             "primary_muscles": [
               "back"
@@ -1563,21 +1604,6 @@
             ],
             "primary_muscles": [
               "rear_delts"
-            ]
-          },
-          {
-            "name": "Uginania hantlami naprzemiennie",
-            "exercise_id": "alternating_dumbbell_curl",
-            "sets": 2,
-            "reps": "10-20",
-            "type": "isolation",
-            "pattern": "isolation",
-            "level": "beginner",
-            "equipment": [
-              "dumbbell"
-            ],
-            "primary_muscles": [
-              "biceps"
             ]
           }
         ]
@@ -1673,22 +1699,22 @@
     "scheduled_days": 3,
     "target_days": 3,
     "total_exercises": 16,
-    "total_sets": 51,
-    "total_minutes": 179,
+    "total_sets": 50,
+    "total_minutes": 175,
     "sets_per_group": {
       "klatka": 11,
-      "plecy": 17,
-      "barki": 12,
-      "biceps": 3,
+      "plecy": 16,
+      "barki": 14,
+      "biceps": 1,
       "triceps": 4,
       "nogi": 25,
-      "brzuch": 3
+      "brzuch": 2
     },
     "sessions_per_group": {
       "klatka": 3,
       "plecy": 3,
       "barki": 3,
-      "biceps": 2,
+      "biceps": 1,
       "triceps": 3,
       "nogi": 3,
       "brzuch": 1
@@ -1696,8 +1722,8 @@
     "push_sets": 14,
     "pull_sets": 13,
     "diagnostics": [
-      "Objętość poniżej celu: Grupa barki boczne: 3 serii (główne 2 + pomocnicze 1), przydzielono 9 (brakuje 6). Grupa front_delts: 7 serii (główne 3 + pomocnicze 4), przydzielono 8 (brakuje 1). Grupa rear_delts: 1 serii (główne 0 + pomocnicze 1), przydzielono 6 (brakuje 5). Grupa biceps: 3 serii (główne 2 + pomocnicze 1), przydzielono 6 (brakuje 3). Grupa triceps: 4 serii (główne 0 + pomocnicze 4), przydzielono 6 (brakuje 2). Grupa brzuch: 3 serii (główne 3 + pomocnicze 0), przydzielono 4 (brakuje 1). Grupa czworogłowe: 7 serii (główne 7 + pomocnicze 0), przydzielono 10 (brakuje 3). Grupa dwugłowe: 7 serii (główne 6 + pomocnicze 1), przydzielono 9 (brakuje 2). Grupa łydki: 2 serii (główne 2 + pomocnicze 0), przydzielono 7 (brakuje 5).",
-      "Uwaga objętości: Grupa plecy: 17 serii (główne 11 + pomocnicze 6), powyżej przydziału 13, w suficie 20. Grupa glutes: 9 serii (główne 4 + pomocnicze 5), powyżej przydziału 8, w suficie 15."
+      "Objętość poniżej celu: Grupa barki boczne: 3 serii (główne 2 + pomocnicze 1), przydzielono 9 (brakuje 6). Grupa front_delts: 7 serii (główne 3 + pomocnicze 4), przydzielono 8 (brakuje 1). Grupa rear_delts: 3 serii (główne 2 + pomocnicze 1), przydzielono 6 (brakuje 3). Grupa biceps: 1 serii (główne 0 + pomocnicze 1), przydzielono 6 (brakuje 5). Grupa triceps: 4 serii (główne 0 + pomocnicze 4), przydzielono 6 (brakuje 2). Grupa brzuch: 2 serii (główne 2 + pomocnicze 0), przydzielono 4 (brakuje 2). Grupa czworogłowe: 7 serii (główne 7 + pomocnicze 0), przydzielono 10 (brakuje 3). Grupa dwugłowe: 7 serii (główne 6 + pomocnicze 1), przydzielono 9 (brakuje 2). Grupa łydki: 2 serii (główne 2 + pomocnicze 0), przydzielono 7 (brakuje 5).",
+      "Uwaga objętości: Grupa plecy: 16 serii (główne 11 + pomocnicze 5), powyżej przydziału 13, w suficie 20. Grupa glutes: 9 serii (główne 4 + pomocnicze 5), powyżej przydziału 8, w suficie 15."
     ],
     "days": [
       {
@@ -1804,15 +1830,15 @@
             ]
           },
           {
-            "name": "Pike push-up",
-            "exercise_id": "pike_pushup",
+            "name": "Wyciskanie hantli nad głowę stojąc",
+            "exercise_id": "standing_dumbbell_press",
             "sets": 3,
             "reps": "3-6",
             "type": "compound",
             "pattern": "vertical_push",
-            "level": "intermediate",
+            "level": "beginner",
             "equipment": [
-              "bodyweight"
+              "dumbbell"
             ],
             "primary_muscles": [
               "front_delts"
@@ -1849,21 +1875,6 @@
             ]
           },
           {
-            "name": "Uginania młotkowe",
-            "exercise_id": "hammer_curl",
-            "sets": 2,
-            "reps": "8-12",
-            "type": "isolation",
-            "pattern": "isolation",
-            "level": "beginner",
-            "equipment": [
-              "dumbbell"
-            ],
-            "primary_muscles": [
-              "biceps"
-            ]
-          },
-          {
             "name": "Wspięcia na palce stojąc",
             "exercise_id": "standing_calf_raise",
             "sets": 2,
@@ -1877,13 +1888,28 @@
             "primary_muscles": [
               "calves"
             ]
+          },
+          {
+            "name": "Odwodzenie hantli w opadzie",
+            "exercise_id": "reverse_fly_db",
+            "sets": 2,
+            "reps": "8-12",
+            "type": "isolation",
+            "pattern": "isolation",
+            "level": "beginner",
+            "equipment": [
+              "dumbbell"
+            ],
+            "primary_muscles": [
+              "rear_delts"
+            ]
           }
         ]
       },
       {
         "day": "Piątek",
         "focus": "full_body_a",
-        "minutes": 60,
+        "minutes": 56,
         "exercises": [
           {
             "name": "Przysiad goblet z hantlem",
@@ -1950,7 +1976,7 @@
           {
             "name": "Plank przedni",
             "exercise_id": "plank",
-            "sets": 3,
+            "sets": 2,
             "reps": "45-60 s",
             "type": "isolation",
             "pattern": "core",

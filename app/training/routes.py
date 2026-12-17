@@ -3158,6 +3158,7 @@ def training_session_ui():
 .status{color:var(--muted);margin:10px 0 16px}.error{color:var(--danger)}.success{color:var(--good)}
 .progress-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}.progress-row{display:flex;justify-content:space-between;gap:12px;font-weight:700}.bar{height:8px;background:#252c3a;border-radius:99px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
 .exercise{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:12px 0}.exercise.active{border-color:#6545a8}.head{display:flex;justify-content:space-between;gap:12px;align-items:start}.title{font-size:19px;font-weight:800}.target{color:var(--muted);margin-top:5px}.tag{font-size:12px;padding:6px 9px;border-radius:99px;background:#222a38;color:var(--muted);white-space:nowrap}.sets{display:grid;gap:9px;margin-top:16px}.set{display:grid;grid-template-columns:58px 1fr 1fr 100px 82px;gap:8px;align-items:center;background:#0e131d;border:1px solid var(--line);border-radius:12px;padding:9px}.set.saved{border-color:#245c49}.set b{font-size:12px;color:var(--muted)}.set input,.set textarea{width:100%;padding:9px;background:#090d15;border:1px solid var(--line);color:var(--text);border-radius:8px}.set textarea{resize:vertical;min-height:38px}.save{border:0;background:var(--accent);color:#fff;padding:9px 10px;border-radius:8px;font-weight:800;cursor:pointer}.save.done{background:#173d30}.save:disabled{opacity:.55;cursor:wait}.complete{width:100%;margin-top:16px;background:var(--good);color:#07130e;border:0;padding:13px;border-radius:11px;font-weight:900;cursor:pointer}.complete:disabled{opacity:.5}.hidden{display:none}.empty{text-align:center;padding:28px;color:var(--muted)}.meta{font-size:12px;color:var(--muted);margin-top:7px}
+.set.incomplete{border-color:#765b20}.set-options{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}.set-options textarea{flex:1 1 260px;min-width:0}.incomplete-toggle{display:flex;align-items:center;gap:6px;min-height:38px;color:var(--warn);font-size:12px;white-space:nowrap}.incomplete-toggle input{width:auto;accent-color:var(--warn)}.save.incomplete{background:#4b3915;color:#ffe4a3}
 @media(max-width:700px){.wrap{padding:18px 11px 55px}.top{align-items:flex-start}.top h1{font-size:23px}.set{grid-template-columns:48px 1fr 1fr}.set input:nth-of-type(3),.set textarea{grid-column:1/-1}.set .save{grid-column:1/-1}.head{align-items:flex-start}}
 </style></head><body><main class="wrap">
 <div class="top"><h1>Trening</h1><a class="back" href="/app#my-day">← Mój dzień</a></div>
@@ -3208,8 +3209,8 @@ async function api(url,opts={}){return fetch(url,{...opts,headers:{...headers,..
 function completedCount(){return (current?.sets||[]).filter(x=>x.completed).length}
 function plannedCount(){return (current?.planned?.exercises||[]).reduce((n,x)=>n+Math.max(0,Number(x.sets||0)),0)}
 function renderProgress(){
- const done=completedCount(), total=plannedCount(), pct=total?Math.round(done/total*100):0;
- progressEl.innerHTML='<div class="progress-row"><span>Wykonanie</span><span>'+done+' / '+total+' serii · '+pct+'%</span></div><div class="bar"><i style="width:'+pct+'%"></i></div><div class="meta">'+(current?.status==='active'?'Sesja jest zapisana na serwerze. Możesz odświeżyć stronę i wznowić.':'Sesja ukończona.')+'</div>';
+ const done=completedCount(), incomplete=(current?.sets||[]).filter(x=>!x.completed).length, total=plannedCount(), pct=total?Math.round(done/total*100):0;
+ progressEl.innerHTML='<div class="progress-row"><span>Wykonanie</span><span>'+done+' / '+total+' serii · '+pct+'%'+(incomplete?' · '+incomplete+' nieukończone':'')+'</span></div><div class="bar"><i style="width:'+pct+'%"></i></div><div class="meta">'+(current?.status==='active'?'Sesja jest zapisana na serwerze. Możesz odświeżyć stronę i wznowić.':'Sesja ukończona.')+'</div>';
  completeEl.disabled=current?.status!=='active'||done===0||saving;
 }
 function render(){
@@ -3221,16 +3222,17 @@ function render(){
   const done=logged.filter(s=>s.completed).length;
   const ghost=ghosts[ex.exercise_key];
   const ghostInfo=ghost?'<div class="meta" style="color:var(--accent);font-size:11px;margin-top:4px;">👻 Poprzednio: śr. '+ghost.average_weight_kg+' kg × '+ghost.average_reps+' powt. ('+ghost.completed_sets+' serii)</div>':''+(ex.effort==='submaximal'?'<div class="meta" style="color:var(--warn);font-size:11px;margin-top:4px">Submaksymalny wysiłek · zostaw zapas (RIR), nie trenuj do upadku</div>':'');
-  return '<section class="exercise '+(done<Number(ex.sets||0)?'active':'')+'"><div class="head"><div><div class="title">'+(ei+1)+'. '+esc(ex.exercise_name)+'</div><div class="target">Cel: '+ex.sets+' × '+esc(ex.reps_label||ex.reps)+(ex.weight_kg?' · '+ex.weight_kg+' kg':'')+(ex.rpe?' · RPE '+ex.rpe:'')+'</div>'+(ex.weight_instruction?'<div class="meta" style="color:var(--warn);font-size:11px;margin-top:4px">'+esc(ex.weight_instruction)+'</div>':'')+ghostInfo+'</div><span class="tag">'+done+'/'+ex.sets+' serie</span></div><div class="sets">'+Array.from({length:Math.max(0,Number(ex.sets||0))},(_,i)=>{
+   const incomplete=logged.filter(s=>!s.completed).length;
+   return '<section class="exercise '+(done<Number(ex.sets||0)?'active':'')+'"><div class="head"><div><div class="title">'+(ei+1)+'. '+esc(ex.exercise_name)+'</div><div class="target">Cel: '+ex.sets+' × '+esc(ex.reps_label||ex.reps)+(ex.weight_kg?' · '+ex.weight_kg+' kg':'')+(ex.rpe?' · RPE '+ex.rpe:'')+'</div>'+(ex.weight_instruction?'<div class="meta" style="color:var(--warn);font-size:11px;margin-top:4px">'+esc(ex.weight_instruction)+'</div>':'')+ghostInfo+'</div><span class="tag">'+done+'/'+ex.sets+' serie'+(incomplete?' · '+incomplete+' nieukończone':'')+'</span></div><div class="sets">'+Array.from({length:Math.max(0,Number(ex.sets||0))},(_,i)=>{
    const n=i+1,old=logged.find(s=>s.set_number===n),safe=encodeURIComponent(ex.exercise_key);
    const defaultWeight=(old?.actual_weight_kg??ex.weight_kg??ghost?.average_weight_kg??0);
    const defaultReps=(old?.actual_reps??ex.reps??ghost?.average_reps??0);
-   return '<div class="set '+(old?.completed?'saved':'')+'"><b>Seria '+n+'</b>'+
+    return '<div class="set '+(old?.completed?'saved':old?'incomplete':'')+'"><b>Seria '+n+'</b>'+
     '<input id="r-'+safe+'-'+n+'" type="number" min="0" max="1000" value="'+defaultReps+'" aria-label="Powtórzenia" '+(current.execution_blocked?'disabled':'')+'>'+
     '<input id="w-'+safe+'-'+n+'" type="number" min="0" max="10000" step="0.5" value="'+defaultWeight+'" aria-label="Ciężar kg" '+(current.execution_blocked?'disabled':'')+'>'+
     '<input id="p-'+safe+'-'+n+'" type="number" min="1" max="10" value="'+(old?.actual_rpe??'')+'" placeholder="RPE" aria-label="RPE" '+(current.execution_blocked?'disabled':'')+'>'+
-    '<button class="save '+(old?.completed?'done':'')+'" '+(current.execution_blocked?'disabled':'')+' data-key="'+esc(ex.exercise_key)+'" data-set="'+n+'">'+(old?.completed?'Edytuj / zapisz':'Zapisz serię')+'</button>'+
-    '<textarea id="n-'+safe+'-'+n+'" maxlength="1000" placeholder="Notatka">'+esc(old?.note||'')+'</textarea></div>';
+     '<button class="save '+(old?.completed?'done':old?'incomplete':'')+'" '+(current.execution_blocked?'disabled':'')+' data-key="'+esc(ex.exercise_key)+'" data-set="'+n+'">'+(old?(old.completed?'Edytuj / zapisz':'Zapisz nieukończoną serię'):'Zapisz serię')+'</button>'+
+     '<div class="set-options"><label class="incomplete-toggle"><input id="i-'+safe+'-'+n+'" type="checkbox" '+(old&&!old.completed?'checked':'')+' '+(current.execution_blocked?'disabled':'')+'> Nieukończona</label><textarea id="n-'+safe+'-'+n+'" maxlength="1000" placeholder="Notatka">'+esc(old?.note||'')+'</textarea></div></div>';
   }).join('')+'</div></section>'
  }).join(''):'<div class="progress-card empty">Brak ćwiczeń w snapshotcie tej sesji.</div>';
  renderProgress();
@@ -3250,15 +3252,15 @@ async function logSet(key,n,button){
  const reps=Number(document.getElementById('r-'+safe+'-'+n).value||0);
  const weight=Number(document.getElementById('w-'+safe+'-'+n).value||0);
  const raw=document.getElementById('p-'+safe+'-'+n).value;
- const rpe=raw?Number(raw):null, note=document.getElementById('n-'+safe+'-'+n).value||'';
+  const rpe=raw?Number(raw):null, note=document.getElementById('n-'+safe+'-'+n).value||'', completed=!document.getElementById('i-'+safe+'-'+n).checked;
  saving=true;button.disabled=true;setStatus('Zapisywanie serii…');
  try{
-  const r=await api('/app/training/sessions/'+encodeURIComponent(current.id)+'/sets',{method:'POST',body:JSON.stringify({exercise_key:key,set_number:n,actual_reps:reps,actual_weight_kg:weight,actual_rpe:rpe,completed:true,note})});
+  const r=await api('/app/training/sessions/'+encodeURIComponent(current.id)+'/sets',{method:'POST',body:JSON.stringify({exercise_key:key,set_number:n,actual_reps:reps,actual_weight_kg:weight,actual_rpe:rpe,completed,note})});
   const d=await r.json();
   if(!r.ok)throw new Error(d.detail||'Nie udało się zapisać serii.');
   const idx=current.sets.findIndex(x=>x.exercise_key===key&&x.set_number===n);
   if(idx>=0)current.sets[idx]=d.set;else current.sets.push(d.set);
-  setStatus('Seria '+n+' zapisana.','success');render();startRest(90);focusNext();
+  setStatus(completed?'Seria '+n+' zapisana.':'Seria '+n+' zapisana jako nieukończona.',completed?'success':'');render();startRest(90);focusNext();
  }catch(e){setStatus(e.message,'error')}finally{saving=false;renderProgress()}
 }
 completeEl.onclick=async()=>{
