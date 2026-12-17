@@ -614,9 +614,15 @@ def app_get_plan(
             if isinstance(workout, dict):
                 for ex in workout.get("exercises", []):
                     if isinstance(ex, dict):
-                        all_exercises.append(ex)
+                        all_exercises.append({**ex, "day": day_entry.get("day", "")})
 
-        compat_results = validate_plan_exercises(user, all_exercises)
+        raw_day_equipment = (raw.get("_planner") or {}).get("day_equipment_map", {})
+        equipment_by_day = {
+            str(day): set(items)
+            for day, items in raw_day_equipment.items()
+            if isinstance(day, str) and isinstance(items, list)
+        } if isinstance(raw_day_equipment, dict) else None
+        compat_results = validate_plan_exercises(user, all_exercises, equipment_by_day)
         incompatible = [r for r in compat_results if not r.compatible]
         result["equipment_compatible"] = len(incompatible) == 0
         result["incompatible_exercises"] = [

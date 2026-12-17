@@ -10,6 +10,8 @@ Ten katalog zawiera dokumenty opisujące aktualną architekturę, wymagania dome
 3. **[Plan produktu EVOLVE](../EVOLVE_PRODUCT_PLAN.md)** — kierunek i kolejność rozwoju całej aplikacji.
 4. **[Instrukcje dla agentów](../AGENTS.md)** — zasady bezpiecznej pracy z repozytorium.
 
+**[Roadmapa implementacji](EVOLVE_IMPLEMENTATION_ROADMAP.md)** — bieżące priorytety wdrożeniowe, kryteria ukończenia i status potwierdzony w lokalnym kodzie.
+
 ## Dokumenty techniczne według obszaru
 
 ### Generowanie planów i ćwiczenia

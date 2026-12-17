@@ -73,13 +73,21 @@ def get_exercise_required_equipment(exercise_key_or_name: str) -> set[str] | Non
     return set(ex.equipment or [])
 
 
-def is_exercise_compatible(user: Any, exercise_key_or_name: str) -> EquipmentCompatibilityResult:
+def is_exercise_compatible(
+    user: Any,
+    exercise_key_or_name: str,
+    available_equipment: set[str] | None = None,
+) -> EquipmentCompatibilityResult:
     """Sprawdź czy ćwiczenie jest kompatybilne ze sprzętem użytkownika.
 
     Dla ćwiczeń nieznanych (brak w bazie) zwraca compatible=False z reason.
     Nie zakłada kompatybilności dla braku metadanych.
     """
-    user_eq = normalize_user_equipment(user)
+    user_eq = (
+        {item for item in available_equipment if item in EQUIPMENT}
+        if available_equipment is not None
+        else normalize_user_equipment(user)
+    )
     required = get_exercise_required_equipment(exercise_key_or_name)
 
     ex = get_exercise(exercise_key_or_name)
@@ -144,7 +152,11 @@ def is_exercise_compatible(user: Any, exercise_key_or_name: str) -> EquipmentCom
     )
 
 
-def validate_plan_exercises(user: Any, exercises: list[dict[str, Any]]) -> list[EquipmentCompatibilityResult]:
+def validate_plan_exercises(
+    user: Any,
+    exercises: list[dict[str, Any]],
+    equipment_by_day: dict[str, set[str]] | None = None,
+) -> list[EquipmentCompatibilityResult]:
     """Waliduj wszystkie ćwiczenia w planie. Zwróć listę wyników (niezgodne i zgodne)."""
     results: list[EquipmentCompatibilityResult] = []
     for item in exercises:
@@ -152,7 +164,10 @@ def validate_plan_exercises(user: Any, exercises: list[dict[str, Any]]) -> list[
             continue
         name = item.get("name") or item.get("exercise_name") or ""
         key = item.get("exercise_key") or item.get("id") or name
-        results.append(is_exercise_compatible(user, key or name))
+        day_equipment = None
+        if equipment_by_day:
+            day_equipment = equipment_by_day.get(str(item.get("day") or ""))
+        results.append(is_exercise_compatible(user, key or name, day_equipment))
     return results
 
 

@@ -307,3 +307,40 @@ def test_plan_equipment_incompatible_status():
         "barbell" in str(e.get("missing_equipment", []))
         for e in body.get("incompatible_exercises", [])
     )
+
+
+def test_current_plan_equipment_status_uses_scheduled_location_equipment():
+    plan = {
+        **PLAN_WITH_DUMBBELL,
+        "_planner": {
+            "day_equipment_map": {
+                "Wtorek": ["dumbbell", "bench", "pullup_bar", "bands", "bodyweight"]
+            }
+        },
+    }
+    plan["days"][0]["workout"]["exercises"] = [
+        {
+            "exercise_key": "negative_pullup",
+            "name": "Podciąganie negatywne na drążku",
+            "sets": 3,
+            "reps": "5",
+        },
+        {
+            "exercise_key": "band_pushdown",
+            "name": "Prostowanie ramion z gumą oporową",
+            "sets": 3,
+            "reps": "12",
+        },
+    ]
+    _, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+        weekly_plan_json=plan,
+    )
+
+    response = client.get("/app/plan/current", headers=_auth_headers(token))
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["equipment_compatible"] is True
+    assert body["incompatible_exercises"] == []
