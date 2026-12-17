@@ -2170,6 +2170,29 @@ def test_decide_next_step_explosiveness_goal_without_explosive_exercise_progress
     assert res["next_weight"] > 60.0, f"oczekiwano wzrostu: {res['next_weight']}"
 
 
+def test_decide_next_step_small_dumbbell_large_relative_step():
+    """Dla hantli 2.0 kg ze skokiem 2.0 kg (+100%) nie wymuszaj skoku na 4.0 kg od razu przy 20 powt."""
+    res_at_20 = decide_next_step(
+        current_weight=2.0, current_reps=20, reps_min=10, reps_max=20,
+        average_rpe=7.0, completion_pct=100.0, equipment=["dumbbell"],
+        target_rir=3, goal="masa mięśniowa", exercise_key="lateral_raise",
+        dumbbell_increment_kg=2.0,
+    )
+    assert res_at_20["action"] == "progress_reps"
+    assert res_at_20["next_weight"] == 2.0
+    assert res_at_20["next_reps"] == 21
+
+    res_at_23 = decide_next_step(
+        current_weight=2.0, current_reps=23, reps_min=10, reps_max=20,
+        average_rpe=7.0, completion_pct=100.0, equipment=["dumbbell"],
+        target_rir=3, goal="masa mięśniowa", exercise_key="lateral_raise",
+        dumbbell_increment_kg=2.0,
+    )
+    assert res_at_23["action"] == "progress_load"
+    assert res_at_23["next_weight"] == 4.0
+    assert res_at_23["next_reps"] == 10
+
+
 # ── 12b. E2E tests: progression flow respects the goal ──────────────────────
 
 

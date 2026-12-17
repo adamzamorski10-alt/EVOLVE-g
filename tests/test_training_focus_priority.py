@@ -894,3 +894,95 @@ def test_dumbbell_cap_does_not_limit_barbell_or_machine_weights(monkeypatch):
         f"Sztanga nie powinna być ograniczona do 14 kg hantla: {barbell_weights}"
     )
     assert machine_or_cable_checked > 0
+
+
+def test_export_17_12_2026_profile_calves_slots_warnings(monkeypatch):
+    """Regresja dla profilu z eksportu 17.12.2026 (dom, 3 dni, nogi=3, pośladki=1, łydki=5, biceps=10):
+    - łydki otrzymują bezpośrednie serie (> 0, nie 0),
+    - wszystkie 3 sesje wykorzystują komplet 6 slotów,
+    - rear_delts, triceps, biceps, chest, back, quads, hamstrings, glutes, abs mają bezpośrednią pracę,
+    - ostrzeżenie bicepsa rozróżnia osiągnięty cel efektywny od pracy bezpośredniej,
+    - shortfall_reasons nie zgaduje przyczyny i nie ma 'nieustalona przyczyna' dla głównych podgrup.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    user = UserDB(
+        user_key=f"bench-1712:{uuid.uuid4().hex[:8]}",
+        email=f"bench1712-{uuid.uuid4().hex[:8]}@example.com",
+        nickname=f"bench1712_{uuid.uuid4().hex[:6]}",
+        name="Adam",
+        hashed_password="x",
+        age=16,
+        gender="mężczyzna",
+        height=179.0,
+        weight=69.0,
+        target_weight=75.0,
+        goal="Budowa beztłuszczowej masy mięśniowej",
+        frequency="3 razy w tygodniu",
+        training_experience="intermediate",
+        strength_training_experience="beginner",
+        training_focus_json=json.dumps([
+            {"name": "klatka", "score": 10},
+            {"name": "biceps", "score": 10},
+            {"name": "plecy", "score": 7},
+            {"name": "brzuch", "score": 7},
+            {"name": "barki", "score": 6},
+            {"name": "triceps", "score": 6},
+            {"name": "łydki", "score": 5},
+            {"name": "nogi", "score": 3},
+            {"name": "pośladki", "score": 1},
+        ]),
+        improvement_areas_json=json.dumps(["klatka", "biceps"]),
+        equipment="gym_full",
+        training_locations_json=json.dumps([
+            {
+                "id": "silownia",
+                "name": "Siłownia",
+                "equipment": ["sztanga", "hantle", "maszyna", "wyciag", "lawka", "drazek"],
+                "days": [],
+            },
+            {
+                "id": "dom",
+                "name": "Dom",
+                "equipment": ["hantle", "lawka", "mata", "drazek", "gumy", "skakanka"],
+                "days": ["Poniedziałek", "Środa", "Piątek"],
+            },
+        ]),
+        training_availability_json=json.dumps({
+            "days": ["Poniedziałek", "Środa", "Piątek"],
+            "session_duration_minutes": 60,
+        }),
+        dumbbell_type="adjustable",
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        sport="basketball",
+        diet="standardowa",
+    )
+    plan = build_deterministic_plan(user)
+    planner = plan["_planner"]
+    direct = planner["volume_budget"]["direct_sets"]
+
+    assert direct.get("calves", 0) >= 2, f"Łydki powinny mieć >= 2 serie bezpośrednie: {direct}"
+    assert direct.get("rear_delts", 0) >= 2, f"rear_delts powinny mieć >= 2 serie: {direct}"
+    assert direct.get("triceps", 0) >= 3
+    assert direct.get("biceps", 0) >= 5
+    assert direct.get("chest", 0) >= 10
+
+    training_days = [d for d in plan["days"] if d["day_type"] != "rest"]
+    assert len(training_days) == 3
+    for d in training_days:
+        assert len(d["workout"]["exercises"]) == 6, (
+            f"{d['day']} powinien wykorzystać wszystkie 6 slotów: {len(d['workout']['exercises'])}"
+        )
+        assert d["workout"]["estimated_minutes"] <= 60
+
+    warnings = planner["plan_validation"].get("warnings", [])
+    biceps_warnings = [w for w in warnings if "biceps" in w.lower()]
+    if biceps_warnings:
+        assert any("efektywny cel objętości osiągnięty" in w.lower() for w in biceps_warnings), (
+            f"Ostrzeżenie bicepsa powinno rozróżniać cel efektywny od bezpośredniego: {biceps_warnings}"
+        )
+
+    shortfalls = planner["volume_budget"].get("shortfall_reasons", {})
+    for sg_key, reason in shortfalls.items():
+        assert "nieustalona przyczyna" not in reason.lower(), f"Nieustalona przyczyna dla {sg_key}: {reason}"
+

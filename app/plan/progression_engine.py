@@ -340,6 +340,20 @@ def decide_next_step(
                 "next_reps": current_reps,
                 "reason": f"Brak potwierdzonego pełnego zakresu ({reps_max}) przy obecnym ciężarze  -  utrzymuję {current_weight} kg, nie zwiększam obciążenia.",
             }
+        # Ochrona przed zbyt dużym względnym skokiem ciężaru (np. hantle 2 kg -> 4 kg = +100%).
+        # Gdy pojedynczy krok sprzętu przekracza 25% bieżącego ciężaru, najpierw wydłużamy
+        # zakres powtórzeń (do reps_max + 3), zanim wymusimy skok obciążenia.
+        if current_weight > 0 and (step / current_weight) > 0.25 and current_reps < reps_max + 3:
+            target_reps = current_reps + 1
+            return {
+                "action": "progress_reps",
+                "next_weight": current_weight,
+                "next_reps": target_reps,
+                "reason": (
+                    f"Krok sprzętu (+{step} kg) to duży względny skok przy {current_weight} kg "
+                    f"(+{step / current_weight:.0%}) — zamiast skoku ciężaru dodaję +1 powtórzenie (cel: {target_reps})."
+                ),
+            }
         # Siła / hipertrofia / inne: podnieś ciężar o 1 krok, wróć do dolnej granicy zakresu powtórzeń.
         # Eksplozywność jest obsługiwana wcześniej (ćwiczenia eksplozywne utrzymują receptę),
         # więc tutaj docierają tylko zwykłe ćwiczenia siłkowe  -  progresja bez zmian.

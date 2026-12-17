@@ -2774,6 +2774,10 @@ def _ensure_high_priority_coverage(
                     has_other_work = (rem_curr - rem_sets) >= 2
                     if not (is_dup or is_over_alloc or (current_direct == 0 and (has_other_work or (score >= 6 and rem_score < score)))):
                         continue
+                    # Nie usuwaj jedynego ćwiczenia bezpośredniego dla podgrupy z przydzielonym budżetem,
+                    # chyba że zastępująca partia ma wyraźnie wyższy priorytet (>= 6).
+                    if rem_alloc > 0 and (rem_curr - rem_sets) <= 0 and score < 6:
+                        continue
                     rem_min = rem_sets * _SET_EXECUTION_MIN + max(0, rem_sets - 1) * _goal_rest_interval(goal_category) + _TRANSITION_MIN
                     new_minutes = day_info[dn]["minutes"] - rem_min + est_min
                     if session_duration_minutes is not None and new_minutes > session_duration_minutes:
@@ -3227,21 +3231,29 @@ def validate_final_plan(
             )
 
     # --- 10. Częściowa realizacja wysokich priorytetów ---
-    partial_priorities: list[tuple[str, int, int, int]] = []
+    partial_priorities: list[tuple[str, int, int, int, float]] = []
     for polish, score in priority_scores.items():
         if score >= 7:
             matched_keys = [vk for vk, pl in _VOLUME_KEY_TO_POLISH.items() if pl == polish]
             for volume_key in matched_keys:
                 direct = volume_sets.get(volume_key, 0)
                 allocated = allocated_by_muscle.get(volume_key, 0)
+                effective = round(direct + secondary_volume.get(volume_key, 0.0), 2)
                 if 0 < direct < allocated:
                     label = f"{polish}:{volume_key}" if len(matched_keys) > 1 else polish
-                    partial_priorities.append((label, score, direct, allocated))
-    for polish, score, direct, allocated in partial_priorities:
-        warnings.append(
-            f"Wysoki priorytet ({score}/10): '{polish}' — częściowa realizacja "
-            f"({direct} z {allocated} przydzielonych serii bezpośrednich)."
-        )
+                    partial_priorities.append((label, score, direct, allocated, effective))
+    for polish, score, direct, allocated, effective in partial_priorities:
+        if effective >= allocated:
+            warnings.append(
+                f"Wysoki priorytet ({score}/10): '{polish}' — efektywny cel objętości osiągnięty "
+                f"({effective:.1f}/{allocated} serii efektywnych), choć praca bezpośrednia jest mniejsza "
+                f"od pierwotnego przydziału ({direct} z {allocated} serii bezpośrednich)."
+            )
+        else:
+            warnings.append(
+                f"Wysoki priorytet ({score}/10): '{polish}' — niedobór objętości "
+                f"({direct} z {allocated} serii bezpośrednich, efektywnie {effective:.1f}/{allocated})."
+            )
 
     # --- Klasyfikacja ogólna ---
     if errors:
@@ -3958,14 +3970,22 @@ def build_split_plan(
         # Obciążenie specyficzne dla partii ciała oraz redukcje objętości są
         # obsługiwane w późniejszych etapach integracji sport-regeneracja.
         def _slot_sg_key(_sl: dict[str, Any]) -> str | None:
+            if _sl.get("subgroup"):
+                return str(_sl["subgroup"])
             _g = _sl.get("group", "")
-            _pids = set(_sl.get("prefer_ids") or [])
+            _pids = _sl.get("prefer_ids") or []
             if _sl.get("calf_slot") or "standing_calf_raise" in _pids:
                 return "calves"
+            for _pid in _pids:
+                _peo = get_exercise(_pid)
+                if _peo and _peo.primary_muscles:
+                    _psg = _volume_subgroup(_peo.primary_muscles)
+                    if _psg:
+                        return _psg
             if _g == "barki":
-                if _pids & {"face_pull", "rear_delt_fly", "band_pull_apart", "reverse_fly_db"}:
+                if set(_pids) & {"face_pull", "rear_delt_fly", "band_pull_apart", "reverse_fly_db"}:
                     return "rear_delts"
-                return "front_delts" if _sl.get("kind") == "compound" else "side_delts"
+                return "front_delts" if _sl.get("kind") == "compound" or _sl.get("pattern") == "vertical_push" else "side_delts"
             if _g == "nogi":
                 return "hamstrings" if _sl.get("pattern") == "hinge" else "quads"
             return {"klatka": "chest", "plecy": "back", "biceps": "biceps", "triceps": "triceps", "brzuch": "abs"}.get(_g)
@@ -4003,7 +4023,25 @@ def build_split_plan(
                     and _eo.movement_pattern == "hinge"
                 )
                 if _hinge_count >= 2:
+                    tracked_shortfalls.setdefault(
+                        "hamstrings",
+                        f"pominięto 3. slot hinge w {day_name} (niski priorytet nóg/pośladków, 2 hinge już w tygodniu)",
+                    )
                     continue
+            if (
+                is_repeat_template
+                and "full_body" in template_name
+                and slot.get("pattern") == "squat"
+                and priority_scores.get("nogi", 5) <= 3
+                and priority_scores.get("pośladki", 5) <= 3
+                and volume_sets.get("quads", 0) >= 3
+                and volume_sets.get("glutes", 0) >= 3
+            ):
+                tracked_shortfalls.setdefault(
+                    "quads",
+                    f"pominięto powtórzony slot przysiadu w {day_name} (niski priorytet nóg/pośladków, miejsce dla innych partii)",
+                )
+                continue
             if slot.get("calf_slot") and "full_body" in template_name:
                 calves_target_low = volume_targets.get("calves", (0, 0))[0]
                 calves_actual = volume_sets.get("calves", 0)
@@ -4011,6 +4049,10 @@ def build_split_plan(
                 calves_polish = _VOLUME_KEY_TO_POLISH.get("calves", "łydki")
                 calves_high_prio = priority_scores.get(calves_polish, 0) >= 7
                 if calf_sessions_in_full_body >= 1 and (calves_actual >= calves_target_low or not calves_high_prio):
+                    tracked_shortfalls.setdefault(
+                        "calves",
+                        f"limit 1 sesji łydek w full_body przy priorytecie < 7 ({day_name})",
+                    )
                     continue
 
             # Obciążenie sportowe: w dniach z wysokim obciążeniem nóg (np.
@@ -4026,6 +4068,9 @@ def build_split_plan(
                 and slot.get("group") == "nogi"
                 and leg_fatigue
             ):
+                _lsk = _slot_sg_key(slot)
+                if _lsk:
+                    tracked_shortfalls.setdefault(_lsk, f"zmęczenie krzyżowe nóg po treningu sportowym ({day_name})")
                 continue
 
             # Planer objętości: jeśli objętość skuteczna podgrupy (główne + pomocnicze)
@@ -4076,6 +4121,10 @@ def build_split_plan(
                             # przekroczenie sufitu o jeden slot, aby zachować >=2 sesje.
                             allow_ceiling_breach = True
                     if not allow_ceiling_breach and effective_before + est_sets > effective_ceiling:
+                        tracked_shortfalls.setdefault(
+                            target_sg,
+                            f"osiągnięto sufit objętości efektywnej ({effective_ceiling} serii) w sesji {day_name}",
+                        )
                         continue
             # Dostosuj serie izolacji do priorytetu mięśnia (tylko gdy użytkownik zadeklarował priorytety).
             # Wysoki priorytet zwiększa serie; niski lub brak priorytetu nigdy nie obniża poniżej bazy.
@@ -4091,6 +4140,7 @@ def build_split_plan(
                 if score >= 7:
                     base_sets = slot.get("sets") or 3
                     slot["sets"] = base_sets + 1
+            _slot_rejections: list[dict[str, Any]] = []
             ex = _fill_slot(
                 slot, pool, day_equipment, avoid_exercises, strength_level,
                 used_names_session, used_patterns_in_session,
@@ -4107,6 +4157,7 @@ def build_split_plan(
                 is_minor=is_minor,
                 blocked_contraindications=blocked_contraindications,
                 continuity_keys=continuity_keys,
+                _rejection_log=_slot_rejections,
                 _diag_day_name=day_name,
                 _diag_slot_idx=slot_idx,
             )
@@ -4138,6 +4189,34 @@ def build_split_plan(
                         blocked_contraindications=blocked_contraindications,
                     )
                 if ex is None:
+                    _fsk = _slot_sg_key(slot)
+                    if _fsk:
+                        _rej_reasons = {str(r.get("reason", "")).lower() for r in _slot_rejections}
+                        if is_repeat_template and slot.get("prefer_ids"):
+                            tracked_shortfalls.setdefault(
+                                _fsk,
+                                f"powtórzony szablon ({template_name}) — brak nowego wariantu w {day_name}",
+                            )
+                        elif any("equipment" in rr or "sprzęt" in rr for rr in _rej_reasons):
+                            tracked_shortfalls.setdefault(
+                                _fsk,
+                                f"brak wymaganego sprzętu w sesji {day_name}",
+                            )
+                        elif any("level" in rr or "poziom" in rr for rr in _rej_reasons):
+                            tracked_shortfalls.setdefault(
+                                _fsk,
+                                f"brak ćwiczeń dla poziomu {strength_level} w sesji {day_name}",
+                            )
+                        elif any("avoid" in rr or "contraind" in rr or "przeciw" in rr for rr in _rej_reasons):
+                            tracked_shortfalls.setdefault(
+                                _fsk,
+                                f"przeciwwskazania lub wykluczenia użytkownika w sesji {day_name}",
+                            )
+                        else:
+                            tracked_shortfalls.setdefault(
+                                _fsk,
+                                f"brak pasującego ćwiczenia w sesji {day_name}",
+                            )
                     continue
             # --- H-GEN-SLOT: wynik doboru ćwiczenia na slocie ---
             _event(
@@ -4217,6 +4296,11 @@ def build_split_plan(
             if (is_beginner or is_minor) and ex_obj and ex_obj.id == "negative_pullup":
                 sets_val = min(sets_val, 2)
             if is_beginner and ex_obj and "calves" in (ex_obj.primary_muscles or []):
+                if sets_val > 2:
+                    tracked_shortfalls.setdefault(
+                        "calves",
+                        "limit 2 serii na ćwiczenie łydek dla początkującego oraz max 1 sesja w full_body",
+                    )
                 sets_val = min(sets_val, 2)
             # Zmęczenie krzyżowe z poprzedniego dnia sportowego: zmniejsz serie
             # złożonych nóg o jedną (minimum 1), aby dać dolnej części ciała czas
@@ -4233,9 +4317,6 @@ def build_split_plan(
             # kondycjonowanie. Jakość ruchu nad ilością  -  nie maksymalne liftingi.
             if goal_category == "explosiveness" and ex_obj and _is_explosive_exercise(ex_obj):
                 sets_val = min(sets_val, 3)
-            # R21: policz sesje ze wspieciami na palce w full_body
-            if "full_body" in template_name and ex_obj and "calves" in (ex_obj.primary_muscles or []):
-                calf_sessions_in_full_body += 1
 
             # Warstwa tygodniowa: ogranicz serie bezpośrednie podgrupy do
             # budżetu sesji, łącznego budżetu sesji (czas) oraz pozostałego
@@ -4352,8 +4433,19 @@ def build_split_plan(
                             # i przejdź bezpośrednio do przydziału serii.
                             _skip_hard_cap = True
                         else:
+                            if _weekly_subgroup:
+                                tracked_shortfalls.setdefault(_weekly_subgroup, f"wyczerpano budżet i brak alternatywy ({day_name})")
                             continue
                     else:
+                        if _weekly_subgroup:
+                            if _ceil_rem <= 0:
+                                tracked_shortfalls.setdefault(_weekly_subgroup, f"osiągnięto sufit objętości ({ceiling_by_muscle.get(_weekly_subgroup, 0)} serii)")
+                            elif _total_cap <= 0:
+                                tracked_shortfalls.setdefault(_weekly_subgroup, f"osiągnięto limit serii w sesji {day_name} (czas {session_duration_minutes} min)")
+                            elif _weekly_cap <= 0:
+                                tracked_shortfalls.setdefault(_weekly_subgroup, f"wyczerpano tygodniowy budżet serii dla {_weekly_subgroup}")
+                            else:
+                                tracked_shortfalls.setdefault(_weekly_subgroup, f"wyczerpano budżet sesyjny w sesji {day_name}")
                         continue
                 if not _skip_hard_cap:
                     sets_val = min(sets_val, _hard_cap)
@@ -4407,6 +4499,9 @@ def build_split_plan(
             if ex_obj and _is_unilateral_exercise(ex_obj):
                 session_minutes_so_far += _UNILATERAL_EXTRA_MIN
             selected_exercises.append(ex_with_sets)
+            # R21: policz sesje ze wspięciami na palce dopiero po faktycznym dodaniu ćwiczenia do sesji
+            if "full_body" in template_name and ex_obj and "calves" in (ex_obj.primary_muscles or []):
+                calf_sessions_in_full_body += 1
             used_names_session.add(ex["name"])
             used_names_global.add(ex["name"])
             if _weekly_subgroup and _weekly_subgroup in volume_targets and not _is_lower_back_hinge:
@@ -4919,6 +5014,20 @@ def build_split_plan(
                                 f"Startuj od {round(_start_weight, 1)} kg{_db_unit} (szacunkowo — pierwsza sesja to kalibracja). "
                                 f"Dobierz tak, aby ukończyć wszystkie serie z RIR {prescription['target_rir']}."
                             )
+                            if (
+                                "dumbbell" in _ex_eq
+                                and _dumbbell_inc is not None
+                                and float(_dumbbell_inc) > 0
+                                and (float(_dumbbell_inc) / _start_weight) > 0.25
+                            ):
+                                _inc_val = round(float(_dumbbell_inc), 1)
+                                _next_w = round(_start_weight + float(_dumbbell_inc), 1)
+                                ex["progression_rule"] = (
+                                    f"{ex.get('progression_rule', '')} "
+                                    f"Przy małym ciężarze ({round(_start_weight, 1)} kg) skok o +{_inc_val} kg (do {_next_w} kg) "
+                                    f"jest duży względnie — po osiągnięciu {reps_str} najpierw dodaj 2-3 powtórzenia lub zwolnij tempo, "
+                                    f"zanim zwiększysz ciężar."
+                                ).strip()
                         else:
                             ex["weight_kg"] = 0.0
                             ex["weight_basis"] = "bodyweight"
@@ -5219,8 +5328,8 @@ def build_split_plan(
                 _wp_notes = [n for n in (getattr(weekly_plan, "notes", None) or []) if n.startswith(f"{_sk}:")]
                 if _wp_notes:
                     shortfall_reasons[_sk] = _wp_notes[0]
-                elif any((d.get("workout") or {}).get("exercises") and len(d["workout"]["exercises"]) >= exercise_limit for d in days if d.get("day_type") != "rest"):
-                    shortfall_reasons[_sk] = f"limit {exercise_limit} ćwiczeń w sesji przy wyższych priorytetach"
+                elif _dir_val > 0:
+                    shortfall_reasons[_sk] = f"struktura splitu ({split_key}) zaplanowała {_dir_val} z {_alloc_val} serii bezpośrednich"
                 else:
                     shortfall_reasons[_sk] = "nieustalona przyczyna"
     volume_budget = {
