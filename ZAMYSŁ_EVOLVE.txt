@@ -1,5 +1,9 @@
 # EVOLVE — Główna wizja produktu i docelowy kierunek rozwoju
 
+> **AKTUALIZACJA 2026-12-17 — WAŻNE:** ten plik jest starszą, historyczną wizją i zawiera pomysły oraz zakresy, które mogły się zmienić. Obowiązującym opisem docelowego produktu, nawigacji, zakresu koszykówki i kolejności rozwoju jest [docs/EVOLVE_PRODUCT_VISION.md](docs/EVOLVE_PRODUCT_VISION.md). W szczególności: obecnie rozwijamy wyłącznie koszykówkę jako sport, trening siłowy i koszykarski mają wspólny harmonogram oraz odrębne loggery, a najbliższym etapem jest Training Experience & Management. Nie implementuj sprzecznych lub historycznych punktów z tego dokumentu bez sprawdzenia aktualnej wizji i kodu.
+
+---
+
 **Typ dokumentu:** Główna specyfikacja wizji produktu  
 **Projekt:** EVOLVE  
 **Główny cel:** Stworzenie osobistego systemu wspierającego rozwój sportowy, trening siłowy, koszykówkę, regenerację, odżywianie i długoterminowe osiąganie celów.  
