@@ -987,6 +987,30 @@ _EXERCISES_RAW = [
 "description_status": "reviewed",
         },
     {
+        "id": "standing_dumbbell_press",
+        "name_pl": "Wyciskanie hantli nad głowę stojąc",
+        "name_en": "Standing dumbbell overhead press",
+        "aliases": ["wyciskanie hantli stojąc", "żołnierskie hantlami", "ohp hantle"],
+        "primary_muscles": ["front_delts"],
+        "secondary_muscles": ["side_delts", "triceps"],
+        "movement_pattern": "vertical_push",
+        "equipment": ["dumbbell"],
+        "level": "beginner",
+        "type": "compound",
+        "contraindications": ["shoulder", "low_back"],
+        "sets_range": "3",
+        "reps_range": "8-12",
+        "description": {
+            "summary": "Wyciskanie hantli nad głowę stojąc angażuje przedni i boczny akton barków, tricepsy oraz mięśnie stabilizujące tułowia. Nie wymaga ławki.",
+            "setup": "Stań na szerokość bioder, napnij brzuch i pośladki, trzymaj hantle na wysokości barków z łokciami lekko przed linią tułowia.",
+            "execution": ["Wyciśnij hantle pionowo nad głowę bez odchylania tułowia w tył.", "Na szczycie utrzymaj łokcie lekko ugięte (bez przeprostu).", "Opuść hantle kontrolowanie z powrotem na wysokość barków."],
+            "cues": ["Pośladki i brzuch napięte przez całą serię", "Nie wypychaj żeber do przodu", "Tor ruchu pionowy blisko głowy"],
+            "common_mistakes": ["Przeprostowanie odcinka lędźwiowego", "Wyciskanie przed siebie zamiast nad środek głowy"],
+            "breathing": "Wdech przed ruchem lub w dół, wydech przy wyciskaniu."
+        },
+        "description_status": "reviewed",
+    },
+    {
         "id": "arnold_press",
         "name_pl": "Arnold press",
         "name_en": "Arnold press",
@@ -3224,8 +3248,9 @@ SELECTION_RANK: dict[str, dict[str, int]] = {
         "seated_dumbbell_press": 1,
         "overhead_press": 2,
         "machine_shoulder_press": 3,  # beginner-friendly, bezpieczny dla stawow
-        "arnold_press": 4,
-        "pike_pushup": 5,
+        "standing_dumbbell_press": 4,
+        "arnold_press": 5,
+        "pike_pushup": 6,
     },
     "vertical_pull": {
         "lat_pulldown": 1,

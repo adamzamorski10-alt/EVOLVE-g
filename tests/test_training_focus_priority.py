@@ -986,3 +986,82 @@ def test_export_17_12_2026_profile_calves_slots_warnings(monkeypatch):
     for sg_key, reason in shortfalls.items():
         assert "nieustalona przyczyna" not in reason.lower(), f"Nieustalona przyczyna dla {sg_key}: {reason}"
 
+
+def test_limited_home_no_bench_and_40_min_time_cap(monkeypatch):
+    """Regresja dla:
+    1) domu bez ławki i drążka (['hantle', 'mata', 'gumy']) -> valid=True, używa standing_dumbbell_press, brak sprzętu niedostępnego,
+    2) limitu 40 minut na siłowni -> wszystkie sesje <= 40 min i valid=True.
+    """
+    monkeypatch.setenv("PLAN_GENERATOR", "v2")
+    from app.exercises.data import get_exercise
+
+    u_home = UserDB(
+        user_key=f"home-nobench:{uuid.uuid4().hex[:8]}",
+        email=f"homenobench-{uuid.uuid4().hex[:8]}@example.com",
+        nickname=f"homenobench_{uuid.uuid4().hex[:6]}",
+        name="Home",
+        hashed_password="x",
+        age=22,
+        gender="mężczyzna",
+        weight=74.0,
+        goal="masa mięśniowa",
+        frequency="3 razy w tygodniu",
+        training_experience="beginner",
+        strength_training_experience="beginner",
+        training_focus_json=json.dumps([
+            {"name": "klatka", "score": 7}, {"name": "plecy", "score": 7},
+            {"name": "nogi", "score": 6}, {"name": "brzuch", "score": 6},
+        ]),
+        available_equipment_json=json.dumps(["hantle", "mata", "gumy"]),
+        equipment="hantle,mata,gumy",
+        training_availability_json=json.dumps({"days": ["Poniedziałek", "Środa", "Piątek"], "session_duration_minutes": 50}),
+        dumbbell_max_kg_per_dumbbell=14.0,
+        dumbbell_increment_kg=2.0,
+        diet="standardowa",
+    )
+    p_home = build_deterministic_plan(u_home)
+    assert p_home["_planner"]["plan_validation"]["structural_validation_passed"] is True
+    home_ids = []
+    allowed_eq = {"bodyweight", "dumbbell", "mat", "bands"}
+    for d in p_home["days"]:
+        if d["day_type"] == "rest":
+            continue
+        assert d["workout"]["estimated_minutes"] <= 50
+        for ex in d["workout"]["exercises"]:
+            home_ids.append(ex["exercise_id"])
+            eo = get_exercise(ex["exercise_id"])
+            assert eo is not None and set(eo.equipment or []) <= allowed_eq, (
+                f"Niedostępny sprzęt dla {ex['exercise_id']}: {eo.equipment if eo else None}"
+            )
+    assert "standing_dumbbell_press" in home_ids
+
+    u_40 = UserDB(
+        user_key=f"cap40:{uuid.uuid4().hex[:8]}",
+        email=f"cap40-{uuid.uuid4().hex[:8]}@example.com",
+        nickname=f"cap40_{uuid.uuid4().hex[:6]}",
+        name="Fast",
+        hashed_password="x",
+        age=30,
+        gender="mężczyzna",
+        weight=78.0,
+        goal="masa mięśniowa",
+        frequency="3 razy w tygodniu",
+        training_experience="intermediate",
+        strength_training_experience="intermediate",
+        training_focus_json=json.dumps([
+            {"name": "klatka", "score": 8}, {"name": "plecy", "score": 8}, {"name": "nogi", "score": 7},
+        ]),
+        available_equipment_json=json.dumps(["sztanga", "hantle", "maszyna", "wyciag", "lawka", "drazek"]),
+        equipment="sztanga,hantle,maszyna,wyciag,lawka,drazek",
+        training_availability_json=json.dumps({"days": ["Poniedziałek", "Środa", "Piątek"], "session_duration_minutes": 40}),
+        diet="standardowa",
+    )
+    p_40 = build_deterministic_plan(u_40)
+    assert p_40["_planner"]["plan_validation"]["structural_validation_passed"] is True
+    for d in p_40["days"]:
+        if d["day_type"] == "rest":
+            continue
+        assert d["workout"]["estimated_minutes"] <= 40, (
+            f"{d['day']} przekroczył 40 min: {d['workout']['estimated_minutes']}"
+        )
+

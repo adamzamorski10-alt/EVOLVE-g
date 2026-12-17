@@ -4904,6 +4904,20 @@ def build_split_plan(
             if not removed:
                 break
             minutes = _calculate_estimated_minutes(exs, goal_category)
+        # Jeśli sesja nadal przekracza limit czasu po zdjęciu zbędnych izolacji,
+        # zmniejsz liczbę serii ćwiczeń złożonych od końca (najpierw > 3, potem > 2),
+        # zamiast skracać przerwy lub usuwać kluczowe wzorce ruchowe.
+        for _min_comp_sets in (3, 2):
+            while minutes > session_cap:
+                shaved_comp = False
+                for i in range(len(exs) - 1, -1, -1):
+                    if int(exs[i].get("sets") or 0) > _min_comp_sets:
+                        exs[i]["sets"] = int(exs[i]["sets"]) - 1
+                        shaved_comp = True
+                        break
+                if not shaved_comp:
+                    break
+                minutes = _calculate_estimated_minutes(exs, goal_category)
         day["workout"]["exercises"] = exs
         day["workout"]["estimated_minutes"] = round(minutes)
         day["workout"]["session_exceeds_cap"] = minutes > session_cap
