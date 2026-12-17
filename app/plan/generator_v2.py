@@ -1139,6 +1139,10 @@ def _build_coaching_prescription(
     is_pure_bodyweight = bool(ex_eq) and ex_eq <= {"bodyweight"}
 
     if is_timed:
+        if is_minor or is_beginner or recovery_low:
+            target_rir = "zapas 10-15 s (pełna kontrola pozycji)"
+        else:
+            target_rir = "zapas 5-10 s (stop przed utratą pozycji)"
         progression_rule = (
             f"Wydłużaj czas utrzymania pozycji aż wykonasz górną granicę ({reps_str}) "
             f"we wszystkich seriach z pełną kontrolą."

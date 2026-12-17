@@ -440,3 +440,7 @@ def test_generate_invalidates_stale_git_sha_and_exports_new_plan():
     assert "calves: bezp=2" in body
     assert "Odwodzenie hantli w opadzie" in body
     assert "Wejścia na ławkę z hantlami" not in body
+    assert "zapas 10-15 s (pełna kontrola pozycji)" in body
+    assert "RIR zapas" not in body
+    assert "Brak szczegółowych zapisów intensywności/regeneracji." not in body
+    assert "Docelowa intensywność w sesjach:" in body

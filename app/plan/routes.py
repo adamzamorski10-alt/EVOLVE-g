@@ -953,7 +953,10 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
             target_rpe = _export_value(ex.get("target_rpe"))
             intensity_parts = []
             if target_rir and target_rir != "—":
-                intensity_parts.append(f"RIR {target_rir}")
+                if "zapas" in target_rir.lower() or str(ex.get("tempo") or "").lower() == "izometria":
+                    intensity_parts.append(target_rir)
+                else:
+                    intensity_parts.append(f"RIR {target_rir}")
             if target_rpe and target_rpe != "—":
                 intensity_parts.append(f"RPE {target_rpe}")
             lines.append("       Docelowe wysiłek: " + (" / ".join(intensity_parts) if intensity_parts else "—"))
@@ -1022,6 +1025,35 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
         rec = assessment_inputs.get("recovery_score")
         if rec is not None:
             recovery_notes.append(f"Wynik regeneracji z oceny: {rec} / 10")
+        else:
+            recovery_notes.append("Wynik regeneracji z oceny: nie podano (zastosowano bezpieczne parametry bazowe).")
+
+    seen_rirs: list[str] = []
+    seen_rpes: list[str] = []
+    seen_efforts: list[str] = []
+    for day in training_days:
+        w = day.get("workout") or {}
+        for ex in (w.get("exercises") or []):
+            if not isinstance(ex, dict):
+                continue
+            r_val = str(ex.get("target_rir") or "").strip()
+            if r_val and "zapas" not in r_val.lower() and r_val not in seen_rirs:
+                seen_rirs.append(r_val)
+            p_val = str(ex.get("target_rpe") or "").strip()
+            if p_val and p_val not in seen_rpes:
+                seen_rpes.append(p_val)
+            ef_val = str(ex.get("effort") or "").strip()
+            if ef_val and ef_val not in seen_efforts:
+                seen_efforts.append(ef_val)
+    if seen_rirs or seen_rpes or seen_efforts:
+        parts = []
+        if seen_rirs:
+            parts.append(f"RIR {', '.join(seen_rirs)}")
+        if seen_rpes:
+            parts.append(f"RPE {', '.join(seen_rpes)}")
+        if seen_efforts:
+            parts.append(f"wysiłek: {', '.join(seen_efforts)}")
+        intensity_notes.append("Docelowa intensywność w sesjach: " + " | ".join(parts) + ".")
 
     lines.append("Zasady progresji:")
     if progression_rules:
