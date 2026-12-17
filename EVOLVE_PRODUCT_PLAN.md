@@ -1,11 +1,13 @@
 # EVOLVE — Product Plan
 
+> **Aktualizacja 2026-12-17:** obowiązującą, szczegółową wizją nawigacji, modułów i kolejności dalszego rozwoju jest [docs/EVOLVE_PRODUCT_VISION.md](docs/EVOLVE_PRODUCT_VISION.md). Training Quality 2.0 został zamknięty; najbliższy etap to Training Experience & Management. Historyczne checkpointy poniżej zachowano dla kontekstu — nie są automatycznie aktualnym statusem. Aktualny punkt odniesienia: `main` / `be341b5a8c266a0ed833cc6edb2fcd3cc5966f80`.
+
 **Status:** Active — reliability and training-system quality focus  
 **Baseline:** EVOLVE-g / Training-coach  
 **Default branch:** main  
-**Product phase:** Stabilize the existing core loop → improve generator and whole-plan adaptation → Training Quality 2.0 (volume, intensity, starting weights)  
-**Last reviewed:** 2026-12-11  
-**Current repository snapshot:** public `main` at `e1288362a92aff896fed7dca0dcb0927b11cfd40`
+**Product phase:** Training Quality 2.0 complete → Training Experience & Management  
+**Last reviewed:** 2026-12-17  
+**Current repository snapshot:** public `main` at `be341b5a8c266a0ed833cc6edb2fcd3cc5966f80`
 
 > **Current checkpoint (2026-12-10):** The repository already contains generator v2, real training execution/history, progression, adaptive-plan revisions, recovery constraints, goals, Decision Engine and TODAY integration. The current public `main` CI is failing (run #845); the current-state report records exact failures. The local Training Intelligence Lab Phase 0 commit `d1b1753` was not present on public `main` during review, so it must be synchronized before agents rely on its evaluator/diagnostics. See [docs/EVOLVE_CURRENT_STATE.md](docs/EVOLVE_CURRENT_STATE.md) for the code map, confirmed status, blockers and next steps. Historical checkpoints below are retained as history, not as the current status ledger.
 
@@ -718,3 +720,14 @@ Recovery now has a usable loop:
 3. Complete EV-022 in a controlled browser/runtime environment.
 4. Return to the quality of generated training and long-term adaptation, using existing diagnostic and benchmark assets once synchronized.
 5. Keep AI Coach/AI Manager and unrelated feature expansion deferred until the core training system is reliable.
+
+
+## 15. Product Direction Update — 2026-12-17
+
+The product vision and agreed navigation are now maintained in [docs/EVOLVE_PRODUCT_VISION.md](docs/EVOLVE_PRODUCT_VISION.md). It is the authoritative reference for future UX scope and sequencing. This product plan remains the broader strategy and historical decision record.
+
+**Current stage:** Training Quality 2.0 is complete. Move to Training Experience & Management: make the existing Plan → Start → Execute → Log → Complete → History flow reliably usable. Inspect existing implementation before creating or replacing functionality.
+
+**Scope decisions:** basketball is the only sport in current scope; strength and basketball sessions share scheduling/session lifecycle but use specialized loggers; desktop uses sidebar navigation and mobile uses bottom navigation; EVOLVE proposes the schedule and the user can edit it; check-in remains accessible from Today and must be verified end-to-end; Nutrition and Recovery are separate later modules. AI-assisted plan import, plan scoring and exercise/drill media are deferred enhancements.
+
+**Working rule:** every substantial stage must create visible user value. Avoid repeated micro-audits, speculative refactors and parallel systems. Verify a real user flow and report concrete outcomes before moving on.
