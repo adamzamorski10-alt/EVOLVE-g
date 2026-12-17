@@ -3414,7 +3414,15 @@ def _has_meaningful_performance(
     equipment: list[str] | None,
 ) -> bool:
     """Czy sesja dostarczyła znaczące dane wydajnościowe do kalibracji rekordu."""
-    has_valid_reps = any(int(s.actual_reps or 0) > 0 for s in sets_for_key)
+    completed_with_reps = [s for s in sets_for_key if int(s.actual_reps or 0) > 0]
+    if len(completed_with_reps) >= 2:
+        has_valid_reps = True
+    elif len(completed_with_reps) == 1:
+        # Pojedyncza seria musi dostarczyć reprezentatywnego wysiłku (min. 3 powtórzenia),
+        # aby uniknąć kalibracji na przypadkowej, niepełnej serii.
+        has_valid_reps = int(completed_with_reps[0].actual_reps or 0) >= 3
+    else:
+        has_valid_reps = False
     if not has_valid_reps:
         return False
     eq_set = {str(e).lower().strip() for e in (equipment or [])}
