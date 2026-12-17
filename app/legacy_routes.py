@@ -3053,12 +3053,12 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
             continue
         d = l.log_date.isoformat() if hasattr(l.log_date, "isoformat") else str(l.log_date)
         if d not in measurement_map:
-            measurement_map[d] = {"date": d, "waist_cm": None, "chest_cm": None}
+            measurement_map[d] = {"date": d, "waist": None, "chest": None}
         if l.waist_cm is not None:
-            measurement_map[d]["waist_cm"] = l.waist_cm
+            measurement_map[d]["waist"] = l.waist_cm
         if l.chest_cm is not None:
-            measurement_map[d]["chest_cm"] = l.chest_cm
-    measurements_list = sorted(measurement_map.values(), key=lambda m: m["date"])[-30:]
+            measurement_map[d]["chest"] = l.chest_cm
+    measurement_entries_list = sorted(measurement_map.values(), key=lambda m: m["date"])[-30:]
 
     return {
         "weight_entries": weight_entries,
@@ -3078,7 +3078,7 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
         "injuries": injuries_list,
         "last_weight_change": user.last_weight_change,
         # ── Body measurements from check-ins ──────────────────────────────
-        "measurements": measurements_list,
+        "measurement_entries": measurement_entries_list,
         "strength_progression": strength_progression,
         "shooting_stats": shooting_stats,
         "assessment_history": assessment_history,
