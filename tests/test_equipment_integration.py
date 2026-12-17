@@ -109,6 +109,7 @@ def _seed_user(
     *,
     equipment="dumbbells",
     available_equipment=None,
+    training_locations=None,
     weekly_plan_json=None,
 ) -> tuple[str, str]:
     suffix = uuid.uuid4().hex[:10]
@@ -133,6 +134,8 @@ def _seed_user(
     }
     if available_equipment is not None:
         fields["available_equipment_json"] = json.dumps(available_equipment)
+    if training_locations is not None:
+        fields["training_locations_json"] = json.dumps(training_locations)
     if weekly_plan_json is not None:
         fields["weekly_plan_json"] = json.dumps(weekly_plan_json)
     user = UserDB(**fields)
@@ -192,6 +195,34 @@ def test_put_plan_accepts_compatible_dumbbell():
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["status"] == "ok"
+
+
+def test_put_plan_validates_against_configured_day_equipment():
+    _, token = _seed_user(
+        equipment="bodyweight",
+        available_equipment=["bodyweight"],
+        training_locations=[{"id": "home", "name": "Dom", "equipment": ["dumbbell", "bench"]}],
+    )
+    plan = json.loads(json.dumps(PLAN_WITH_DUMBBELL))
+    plan["_planner"] = {"day_equipment_map": {"Wtorek": ["dumbbell", "bench"]}}
+
+    response = client.put("/app/plan/current", headers=_auth_headers(token), json={"plan": plan})
+
+    assert response.status_code == 200, response.text
+
+
+def test_put_plan_does_not_trust_unconfigured_day_equipment():
+    _, token = _seed_user(
+        equipment="bodyweight",
+        available_equipment=["bodyweight"],
+        training_locations=[{"id": "home", "name": "Dom", "equipment": ["bodyweight"]}],
+    )
+    plan = json.loads(json.dumps(PLAN_WITH_DUMBBELL))
+    plan["_planner"] = {"day_equipment_map": {"Wtorek": ["dumbbell", "bench"]}}
+
+    response = client.put("/app/plan/current", headers=_auth_headers(token), json={"plan": plan})
+
+    assert response.status_code == 422, response.text
 
 
 # ── POST /app/plan/swap ───────────────────────────────────────────────

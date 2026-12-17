@@ -25,7 +25,13 @@ from app.training.history import list_completed_training_history
 from app.training.progress import build_progress_evidence
 from app.plan.rolling import build_rolling_horizon
 from app.models import AssessmentDB, UserDB
-from app.schemas import PlanGenerateRequest, PlanSwapRequest, TrainingAvailabilityRequest, WeeklyPlanSaveRequest
+from app.schemas import (
+    PlanGenerationProfileOverrides,
+    PlanGenerateRequest,
+    PlanSwapRequest,
+    TrainingAvailabilityRequest,
+    WeeklyPlanSaveRequest,
+)
 
 # --- EVOLVE Training Intelligence Lab  -  diagnostyka generowania ---
 from app.diagnostics.context import capture as _diag_capture, DiagnosticContext as _DiagCtx
@@ -177,6 +183,59 @@ def _profile_inputs(user: UserDB) -> dict:
         "health_limitations": user.health_limitations,
         "injuries": getattr(user, "injuries", None),
     }
+
+
+def _apply_plan_generation_overrides(
+    user: UserDB,
+    profile: PlanGenerationProfileOverrides | None,
+    availability: TrainingAvailabilityRequest | None,
+) -> None:
+    """Apply validated Plan form inputs to an isolated user copy or commit target."""
+    if profile is not None:
+        if profile.frequency is not None:
+            user.frequency = profile.frequency
+        for field, storage_field in (
+            ("training_focus", "training_focus_json"),
+            ("improvement_areas", "improvement_areas_json"),
+            ("available_equipment", "available_equipment_json"),
+            ("training_locations", "training_locations_json"),
+        ):
+            value = getattr(profile, field)
+            if value is not None:
+                normalized = [
+                    item.model_dump() if hasattr(item, "model_dump") else item
+                    for item in value
+                ]
+                user.set_list(storage_field, normalized)
+        if profile.dumbbell_max_kg_per_dumbbell is not None:
+            user.dumbbell_max_kg_per_dumbbell = profile.dumbbell_max_kg_per_dumbbell
+        if profile.dumbbell_increment_kg is not None:
+            user.dumbbell_increment_kg = profile.dumbbell_increment_kg
+
+    if availability is not None:
+        normalized_days = [_normalize_weekday(day) for day in availability.days]
+        if any(day is None for day in normalized_days):
+            raise HTTPException(status_code=422, detail="Podaj prawidłowe dni tygodnia po polsku.")
+        days = list(dict.fromkeys(day for day in normalized_days if day is not None))
+        if not days:
+            raise HTTPException(status_code=422, detail="Wybierz co najmniej jeden dzień dostępności.")
+        windows: dict[str, dict] = {}
+        for raw_day, window in availability.windows.items():
+            day = _normalize_weekday(raw_day)
+            if day is None or day not in days:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Okna godzinowe mogą dotyczyć wyłącznie zaznaczonych dni.",
+                )
+            windows[day] = window.model_dump()
+        user.set_dict(
+            "training_availability_json",
+            {
+                "days": days,
+                "windows": windows,
+                "session_duration_minutes": availability.session_duration_minutes,
+            },
+        )
 
 
 def _assessment_inputs(assessment: AssessmentDB | None) -> dict | None:
@@ -388,7 +447,18 @@ def app_generate_plan(
     user: UserDB = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    if not _is_profile_ready_for_plan(user):
+    # Rebuild a detached model instance instead of model_copy(): SQLAlchemy
+    # instrumentation can otherwise keep the clone's attribute state tied to
+    # the request session's ORM identity.
+    planning_user = UserDB(
+        **{field: getattr(user, field) for field in UserDB.model_fields}
+    )
+    _apply_plan_generation_overrides(
+        planning_user,
+        payload.profile_overrides,
+        payload.availability,
+    )
+    if not _is_profile_ready_for_plan(planning_user):
         raise HTTPException(status_code=400, detail="Najpierw uzupełnij pełny profil.")
 
     assessment = session.exec(
@@ -397,9 +467,10 @@ def app_generate_plan(
         .order_by(AssessmentDB.assessment_version.desc(), AssessmentDB.created_at.desc())
     ).first()
 
-    profile_inputs = _profile_inputs(user)
+    profile_inputs = _profile_inputs(planning_user)
     assessment_inputs = _assessment_inputs(assessment)
     current = user.get_dict("weekly_plan_json") if user.weekly_plan_json else {}
+    plan = current
     current_provenance = current.get("_evolve_core", {}) if isinstance(current, dict) else {}
     planning_progress = _planning_progress_evidence(session, user.id)
     progress_fingerprint = _planning_progress_fingerprint(planning_progress)
@@ -410,7 +481,13 @@ def app_generate_plan(
         or current_provenance.get("progress_fingerprint") != progress_fingerprint
         or (current_git_sha is not None and current_provenance.get("git_sha") != current_git_sha)
     )
-    reused_existing = bool(user.weekly_plan_json) and not payload.force and not stale
+    has_overrides = payload.profile_overrides is not None or payload.availability is not None
+    reused_existing = (
+        bool(user.weekly_plan_json)
+        and not payload.force
+        and not stale
+        and not has_overrides
+    )
 
     if not reused_existing:
         # --- Diagnostyka: otocz generowanie kontekstem trace ---
@@ -426,7 +503,7 @@ def app_generate_plan(
         )
         try:
             with _diag_capture(_diag_ctx):
-                plan = build_deterministic_plan(user, assessment, planning_progress)
+                plan = build_deterministic_plan(planning_user, assessment, planning_progress)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -501,21 +578,30 @@ def app_generate_plan(
             detail = "Plan nie przeszedł walidacji końcowej: " + "; ".join(blocking_errors)
             raise HTTPException(status_code=400, detail=detail) from None
 
-        user.set_dict("weekly_plan_json", plan)
-        user.updated_at = datetime.now()
-        try:
-            session.add(user)
-            session.commit()
-            session.refresh(user)
-        except SQLAlchemyError as exc:
-            session.rollback()
-            raise HTTPException(status_code=500, detail="Database error - please try again later") from exc
+        if not payload.preview:
+            _apply_plan_generation_overrides(
+                user,
+                payload.profile_overrides,
+                payload.availability,
+            )
+            user.set_dict("weekly_plan_json", plan)
+            user.updated_at = datetime.now()
+            try:
+                session.add(user)
+                session.commit()
+                session.refresh(user)
+            except SQLAlchemyError as exc:
+                session.rollback()
+                raise HTTPException(status_code=500, detail="Database error - please try again later") from exc
+
+    result_plan = plan if payload.preview else user.get_dict("weekly_plan_json")
 
     return {
         "status": "ok",
-        "plan": user.get_dict("weekly_plan_json"),
+        "plan": result_plan,
         "personalization_level": "assessed" if assessment else "profile_only",
         "reused_existing": reused_existing,
+        "preview": payload.preview,
     }
 
 
@@ -1152,15 +1238,27 @@ def app_save_plan(
 
     # Walidacja kompatybilności sprzętowej wszystkich ćwiczeń przed zapisem.
     all_exercises: list[dict] = []
+    raw_day_equipment = (plan.get("_planner") or {}).get("day_equipment_map", {})
+    configured_equipment = {
+        str(item).strip().lower()
+        for location in user.get_list("training_locations_json")
+        if isinstance(location, dict)
+        for item in (location.get("equipment") or [])
+    }
+    equipment_by_day = {
+        str(day): {str(item).strip().lower() for item in items} & configured_equipment
+        for day, items in raw_day_equipment.items()
+        if isinstance(day, str) and isinstance(items, list)
+    } if isinstance(raw_day_equipment, dict) else None
     for day_entry in plan.get("days", []):
         workout = day_entry.get("workout") if isinstance(day_entry, dict) else None
         if isinstance(workout, dict):
             for ex in workout.get("exercises", []):
                 if isinstance(ex, dict):
-                    all_exercises.append(ex)
+                    all_exercises.append({**ex, "day": day_entry.get("day", "")})
 
     incompatible = [
-        r for r in validate_plan_exercises(user, all_exercises) if not r.compatible
+        r for r in validate_plan_exercises(user, all_exercises, equipment_by_day) if not r.compatible
     ]
     if incompatible:
         raise HTTPException(

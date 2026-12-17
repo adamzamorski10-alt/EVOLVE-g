@@ -1,8 +1,8 @@
 # EVOLVE — Implementation Roadmap
 
 **Updated:** 2026-12-17
-**Baseline:** local `main` at `9ac2112181d7e34926de004a3c0a9b2153b81782`
-**Status:** active; user changes in the working tree are preserved.
+**Baseline:** local `main` at `d2d32ff46074dfc833c18f5450aadf55352b0154`
+**Status:** active; synchronized with `origin/main` before implementation.
 
 This roadmap turns [the product vision](EVOLVE_PRODUCT_VISION.md) into measurable delivery steps. Status is based on the code and checks actually reviewed in this working tree, not historical stage reports. Nutrition and Recovery are maintenance-only for this roadmap; keep existing data and behavior intact.
 
@@ -11,6 +11,9 @@ This roadmap turns [the product vision](EVOLVE_PRODUCT_VISION.md) into measurabl
 | Priority | Outcome | Completion criteria | Status |
 |---|---|---|---|
 | P0 — Restore access | Plan status reflects the equipment available on each scheduled training day, and valid plans no longer lock the Training flow. | Regression test covers day-specific equipment; an actually incompatible exercise remains reported; Plan and Training open for a compatible current plan. | **In progress** — endpoint behavior and equipment regression tests pass; browser confirmation of both navigation paths remains pending. |
+| P1 — EVOLVE Smart creator | One strength-only creation flow with schedule, time, location/equipment, muscle map, preview, library save and explicit activation. | No custom/sport mode in creator UI; per-day equipment matches generation and validation; generated plans reviewed on representative profiles; preview/save/activation and session snapshots verified. | **In progress** — UI/API preview uses isolated settings and does not persist plan/profile; API activation persists both together; browser confirmation and review of generated plan quality remain pending. |
+| P1 — Active plan editor | Edit settings and exercises with preview and accepted, versioned updates. | Existing settings load; adjust current/rebuild; targeted substitutions and exercise parameter/order/add/remove edits; session snapshot/history unchanged. | **Not started** — existing custom editor is a legacy builder path, not yet the specified editor. |
+| P2 — Plan library and versions | Safely inspect, save, activate and remove saved plans; restore previous accepted versions. | Library details and activation flow verified; accepted plan changes can be restored; deleting a library item cannot delete active/history data. | **Not started** — current saved plan modal is present; its end-to-end behavior and ownership/version guarantees need verification. |
 | P1 — Strength core loop | Deliver `Plan → Start → Log → Complete → History` reliably. | Focused API/UI/E2E checks confirm start, refresh/resume, planned-vs-actual set logging, completion, and user-scoped history; no plan-level false blocker. | **In progress** — existing session API/UI and persistence are present; real end-to-end verification is still needed. |
 | P1 — Plan quality and equipment | Generated sessions match the equipment actually assigned to their day/location and remain practically executable. | Review the supplied 2026-12-17 export; reproduce its reported equipment cases; correct selection at source; regression checks cover profile-only and location-specific equipment, substitution, and time/volume constraints. | **Blocked on artifact** — no training-plan export file was found in the workspace; inspect as soon as it is available. |
 | P1 — Progress screen | Make strength and basketball progress legible and usable on desktop and phone. | No clipped/overlapping content or broken typography; labels, units and period are clear; empty and populated data states work; values derive from canonical completed results. | **Not started** — UI/API inspection and runtime capture required. |
@@ -20,6 +23,21 @@ This roadmap turns [the product vision](EVOLVE_PRODUCT_VISION.md) into measurabl
 
 ## Current implementation slice
 
+### Plan module — Stage 1 complete in code; runtime review pending
+
+- **Confirmed:** the frontend Plan Builder had a visible Smart/Custom mode switch, sport options for basketball/football/running, and per-day Sport selection. Its default state was basketball, so the local unauthenticated fallback could create sport sessions in the strength plan.
+- **Changed:** removed the visible mode switch and sport configuration from the creation flow, set the creator default to strength-only, and retained the legacy editor/data/functions for compatibility. The muscle map remains interactive and now explains priority as relative emphasis rather than a volume command.
+- **Changed:** added an explicit non-persisting preview option and typed plan input overrides to `POST /app/plan/generate`; EVOLVE Smart previews use an isolated profile copy without writing profile or availability. The user action to activate persists the accepted settings and plan in one database commit. Regression coverage proves preview isolation and explicit activation.
+- **Confirmed equipment behavior:** generator v2 records `day_equipment_map`; `/app/plan/current` validates exercises against that persisted per-day map (commit `36235b0`). Location/day assignment remains available in EVOLVE Smart.
+- **Remaining:** verify plan quality on representative generated profiles, ensure a real session starts from the activated plan, and confirm the preview/save/activation flow in a browser. Browser access was unavailable in this environment.
+
+### Plan module — Stage 2 started
+
+- **Confirmed:** the legacy editor scheduled server persistence with a debounce, showed success immediately, and refreshed status before server confirmation. `PUT /app/plan/current` also dropped the day from exercise validation and ignored the per-day location equipment map.
+- **Implemented locally:** editor save now awaits the API write before showing success or refreshing plan status. If the server rejects/fails, the local draft is retained and the UI reports that synchronization failed. The saved plan carries its configured per-day equipment map; the API binds each exercise to its day and intersects that map with equipment from the account's saved locations, so client-supplied gear cannot bypass ownership/configuration.
+- **Verification:** `.venv\\Scripts\\python.exe -m pytest tests/test_equipment_integration.py tests/test_plan_builder_ui.py tests/test_smart_plan_input_integrity.py tests/test_equipment_validator.py tests/test_plan_regression.py test_training_e2e_flow.py tests/test_training_focus_priority.py` → **65 passed**. `git diff --check` passes. Runtime browser verification remains unavailable.
+- **Remaining:** legacy editor still needs the specified exercise parameter/add/remove/reorder/targeted replacement workflow and settings preview/current-vs-rebuild choice. Verify browser save failure messaging and session snapshots once browser access is available.
+
 ### P0: Equipment status false blocker
 
 - **Finding:** the generator stores `_planner.day_equipment_map`, but `/app/plan/current` previously validated every exercise only against the profile's global equipment list. That disagrees with generation for sessions assigned to a specific location and causes the UI's shared plan-status gate to block Training.
@@ -28,11 +46,13 @@ This roadmap turns [the product vision](EVOLVE_PRODUCT_VISION.md) into measurabl
 
 ## Working sequence after P0
 
-1. Reproduce the user's exported plan and close the equipment/selection defect at the generator source; review plan practicality as well as validator output.
-2. Verify the complete strength session lifecycle and fix the first confirmed break in that path.
-3. Inspect and repair Progress presentation, using canonical results and responsive states.
-4. Audit Profile fields and remove only verified duplicates from the interface; preserve stored values and API compatibility.
-5. Audit Sport's basketball profile, drill catalog, session recording and progress. Improve one connected user outcome using existing canonical systems.
-6. Verify Today and check-in persistence/consumption, then improve its daily summary without expanding Nutrition or Recovery scope.
+1. Finish Stage 1: make plan generation a non-mutating preview until the user saves or activates; verify the generated plan, per-day equipment, and browser preview/save/activation flow.
+2. Finish the active-plan editor with targeted replacement, parameter/add/remove/reorder controls and safe plan revisions.
+3. Verify the complete strength session lifecycle and fix the first confirmed break in that path.
+4. Complete library inspection/activation/version restore.
+5. Inspect and repair Progress presentation, using canonical results and responsive states.
+6. Audit Profile fields and remove only verified duplicates from the interface; preserve stored values and API compatibility.
+7. Audit Sport's basketball profile, drill catalog, session recording and progress. Improve one connected user outcome using existing canonical systems.
+8. Verify Today and check-in persistence/consumption, then improve its daily summary without expanding Nutrition or Recovery scope.
 
 Each step closes only when its criteria have evidence (targeted tests and, where UI behavior changes, a real browser/runtime check). Update this file when evidence changes a status. Do not claim full CI or production behavior from focused checks.

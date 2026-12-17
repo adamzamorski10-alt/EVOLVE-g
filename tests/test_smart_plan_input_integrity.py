@@ -246,3 +246,77 @@ def test_invalid_availability_payload_is_rejected():
         "/app/plan/availability", json=bad, headers=_auth_headers(token)
     )
     assert put_res.status_code in (400, 422), f"Błędna dostępność powinna zostać odrzucona: {put_res.text}"
+
+
+def test_smart_plan_preview_does_not_replace_active_plan():
+    """Preview is isolated; explicit activation persists its settings and plan."""
+    _, token = _seed_user()
+    headers = _auth_headers(token)
+
+    existing_plan = {
+        "days": [
+            {
+                "day": "Wtorek",
+                "day_type": "rest",
+                "workout": {"title": "Plan aktywny", "exercises": []},
+            }
+        ]
+    }
+    save_res = client.put("/app/plan/current", json={"plan": existing_plan}, headers=headers)
+    assert save_res.status_code == 200, save_res.text
+
+    preview_res = client.post(
+        "/app/plan/generate",
+        json={
+            "force": True,
+            "preview": True,
+            "profile_overrides": _smart_profile_payload(),
+            "availability": _smart_availability_payload(),
+        },
+        headers=headers,
+    )
+    assert preview_res.status_code == 200, preview_res.text
+    preview = preview_res.json()
+    assert preview["preview"] is True
+    assert preview["plan"].get("days")
+
+    current_res = client.get("/app/plan/current", headers=headers)
+    assert current_res.status_code == 200, current_res.text
+    current = current_res.json()
+    assert current["days"][0]["workout"]["title"] == "Plan aktywny"
+
+    profile_before_activation = client.get("/app/profile", headers=headers).json()
+    nutrition_targets_before_activation = (
+        profile_before_activation.get("calories_target"),
+        profile_before_activation.get("protein_target"),
+    )
+    assert profile_before_activation.get("available_equipment") == []
+    assert profile_before_activation.get("training_locations") == []
+    availability_before_activation = client.get("/app/plan/availability", headers=headers).json()
+    assert availability_before_activation == {}
+
+    activate_res = client.post(
+        "/app/plan/generate",
+        json={
+            "force": True,
+            "preview": False,
+            "profile_overrides": _smart_profile_payload(),
+            "availability": _smart_availability_payload(),
+        },
+        headers=headers,
+    )
+    assert activate_res.status_code == 200, activate_res.text
+    assert activate_res.json()["preview"] is False
+
+    profile_after_activation = client.get("/app/profile", headers=headers).json()
+    assert profile_after_activation["training_focus"] == SMART_FOCUS
+    assert profile_after_activation["available_equipment"] == SMART_EQUIPMENT
+    assert profile_after_activation["training_locations"] == SMART_LOCATIONS
+    assert (
+        profile_after_activation.get("calories_target"),
+        profile_after_activation.get("protein_target"),
+    ) == nutrition_targets_before_activation
+    availability_after_activation = client.get("/app/plan/availability", headers=headers).json()
+    assert availability_after_activation["days"] == _smart_availability_payload()["days"]
+    current_after_activation = client.get("/app/plan/current", headers=headers).json()
+    assert current_after_activation["days"][0]["workout"]["title"] != "Plan aktywny"

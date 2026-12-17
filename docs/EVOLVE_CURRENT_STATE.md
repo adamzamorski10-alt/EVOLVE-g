@@ -386,3 +386,15 @@ Rozróżniać plan, wykonanie, subiektywne zmęczenie, check-in i trend. Pojedyn
 
 ### Reguła aktualizacji dokumentacji
 Po każdym zamkniętym większym etapie zaktualizować ten checkpoint, Product Plan i dokumentację domenową, jeśli zmieniły się fakty. Nie kopiować historycznych statusów jako bieżących. Nowy agent ma sprawdzić SHA, lokalne zmiany, testy i rzeczywisty kod przed wyciąganiem wniosków.
+
+### Implementacja modułu Plan — checkpoint 2026-12-17
+
+- Repozytorium zsynchronizowano fast-forwardem do `d2d32ff46074dfc833c18f5450aadf55352b0154`; working tree był czysty przed zmianami.
+- Kreator EVOLVE Smart jest ograniczany do tworzenia planów siłowych: ukryto tryb tworzenia custom, sekcję sportową i wybór sportu dla dnia. Backendowe pola, istniejące profile sportowe, legacy edytor i funkcje biblioteki pozostały zachowane.
+- Zachowano mapę ciała, priorytety 1–10, ustawianie dni/czasu/lokalizacji i sprzętu per dzień. Dodano wyjaśnienie względnego znaczenia priorytetu mięśniowego.
+- `POST /app/plan/generate` obsługuje `preview: true` i przyjmuje typed settings overrides. EVOLVE Smart używa izolowanej kopii profilu dla podglądu bez zapisu profilu, dostępności ani `weekly_plan_json`. Jawna aktywacja zapisuje zatwierdzone ustawienia oraz plan w jednej transakcji; regresja pokrywa izolację i aktywację.
+- Potwierdzony backendowy błąd walidacji sprzętu per dzień został poprawiony w commit `36235b0`; testy sprzętu są częścią weryfikacji bieżącego etapu.
+- Ograniczenie do dalszej pracy: przeglądarka nie była dostępna w środowisku testowym, więc nie potwierdzono wizualnie kreatora ani całego interaktywnego przepływu. Jakość planu dla wielu rzeczywistych profili i start sesji po aktywacji wymagają jeszcze praktycznej walidacji.
+- Etap 2 rozpoczęty: zapis edytora czeka teraz na odpowiedź API; przy błędzie zachowuje lokalny szkic i nie pokazuje fałszywego sukcesu. `PUT /app/plan/current` waliduje ćwiczenia w kontekście dnia oraz sprzętu zapisanych lokalizacji, odrzucając sprzęt spoza konfiguracji konta.
+- Weryfikacja zmian Etapu 2: celowany zestaw 65 testów przeszedł (`tests/test_equipment_integration.py`, `tests/test_plan_builder_ui.py`, `tests/test_smart_plan_input_integrity.py`, `tests/test_equipment_validator.py`, `tests/test_plan_regression.py`, `test_training_e2e_flow.py`, `tests/test_training_focus_priority.py`). Nie uruchomiono pełnego CI; przeglądarka pozostaje niedostępna.
+- Brakujące elementy edytora: wybór trafnych zamienników, edycja parametrów ćwiczeń, dodawanie/usuwanie/zmiana kolejności oraz wybór dostosowania bieżącego planu albo przebudowy. Następny priorytet to audyt i wdrożenie tej ścieżki bez zmiany snapshotów rozpoczętych sesji.

@@ -10446,10 +10446,20 @@
           },
         };
       });
+      const locationList = typeof getProfileLocations === 'function' ? getProfileLocations() : [];
+      const dayEquipmentMap = {};
+      dayKeys.forEach(day => {
+        const config = p?._planBuilderConfig?.[day];
+        const selected = (config?.locations || [])
+          .map(id => locationList.find(location => String(location.id || location.name) === String(id)))
+          .filter(Boolean);
+        if (selected.length) dayEquipmentMap[day] = [...new Set(selected.flatMap(location => location.equipment || []))];
+      });
       return {
         days,
         diet,
         training,
+        ...(Object.keys(dayEquipmentMap).length ? { _planner: { day_equipment_map: dayEquipmentMap } } : {}),
         generated_at: new Date().toISOString(),
         source: 'frontend_saved',
       };
@@ -10495,9 +10505,7 @@
       clearTimeout(_planPersistTimer);
       const weeklyPlan = buildWeeklyPlanFromProfile(p);
       try { localStorage.setItem('fitai_weekly_plan', JSON.stringify(weeklyPlan)); } catch (e) { }
-      _sendWeeklyPlanToBackend(weeklyPlan, true).catch(function (error) {
-        console.warn('[FitAI] Plan sync flush failed:', error);
-      });
+      return _sendWeeklyPlanToBackend(weeklyPlan, true);
     }
     function saveLogs() {
       var userId = localStorage.getItem('fitai_user_id');
@@ -14178,7 +14186,9 @@
         Pon: 60, Wt: 60, Śr: 60, Czw: 60, Pt: 60, Sob: 60, Niedz: 60
       },
       equipment: 'gym',
-      sport: 'basketball',
+      // Kreator Plan służy obecnie do planowania treningu siłowego.
+      // Dane sportowe pozostają w profilu i modułach sportowych.
+      sport: 'none',
       sportFocus: ['jump', 'speed'],
       sportPriorities: {
         three_point: 5, mid_range: 5, layup: 5, dribbling: 5,
@@ -14205,7 +14215,6 @@
     function setPlanBuilderMode(mode) {
       _smartPlanState.mode = mode;
       const smartTab = document.getElementById('pbModeSmartTab');
-      const customTab = document.getElementById('pbModeCustomTab');
       const smartContainer = document.getElementById('pbSmartModeContainer');
       const customContainer = document.getElementById('pbCustomModeContainer');
       const smartActions = document.getElementById('pbSmartActions');
@@ -14219,26 +14228,12 @@
           smartTab.style.boxShadow = '0 0 14px rgba(0,229,255,0.15)';
           smartTab.className = 'py-2 px-3 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-2 transition-all';
         }
-        if (customTab) {
-          customTab.style.background = 'transparent';
-          customTab.style.borderColor = 'transparent';
-          customTab.style.color = '#94a3b8';
-          customTab.style.boxShadow = 'none';
-          customTab.className = 'py-2 px-3 rounded-lg text-xs md:text-sm font-medium flex items-center justify-center gap-2 transition-all text-gray-400 hover:text-white';
-        }
         if (smartContainer) smartContainer.classList.remove('hidden');
         if (customContainer) customContainer.classList.add('hidden');
         if (smartActions) smartActions.classList.remove('hidden');
         if (customActions) customActions.classList.add('hidden');
         initSmartPlanBuilder();
       } else {
-        if (customTab) {
-          customTab.style.background = 'linear-gradient(135deg,rgba(0,229,255,0.2),rgba(124,58,237,0.22))';
-          customTab.style.borderColor = 'rgba(0,229,255,0.45)';
-          customTab.style.color = '#00e5ff';
-          customTab.style.boxShadow = '0 0 14px rgba(0,229,255,0.15)';
-          customTab.className = 'py-2 px-3 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-2 transition-all';
-        }
         if (smartTab) {
           smartTab.style.background = 'transparent';
           smartTab.style.borderColor = 'transparent';
@@ -14309,8 +14304,6 @@
     function initSmartPlanBuilder() {
       const p = getCurrentProfile ? getCurrentProfile() : null;
       if (p) {
-        if (typeof p.sport === 'string') _smartPlanState.sport = p.sport;
-        _initializeSmartSportPriorities(p);
         if (p.equipment && p.equipment.length > 0) {
           const eqStr = p.equipment.join(',').toLowerCase();
           if (eqStr.includes('barbell') || eqStr.includes('gym')) _smartPlanState.equipment = 'gym';
@@ -14322,8 +14315,6 @@
       renderSmartDaysPicker();
       renderSmartDayLocationRows();
       renderSmartDurationPicker();
-      renderSmartSportButtons();
-      renderSmartSportFocus();
       selectSmartMuscle(_smartPlanState.activeMuscle || 'klatka');
       attachAnatomySvgEvents();
       updateSmartAnatomyColors();
@@ -14398,14 +14389,7 @@
         return `<div class="rounded-xl p-3" style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.08);">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs font-bold text-white">${PB_DAY_NAMES[day] || day}</span>
-            <div class="flex items-center gap-2">
-              <select onchange="setSmartDayType('${day}',this.value)" class="text-[10px] rounded-lg px-2 py-1 text-gray-300"
-                style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);">
-                ${[['auto', 'Automatycznie'], ['strength', 'Siła'], ['sport', 'Sport']].map(([value, label]) =>
-          `<option value="${value}" ${(_smartPlanState.dayTypes[day] || 'auto') === value ? 'selected' : ''}>${label}</option>`).join('')}
-              </select>
-              <span class="text-[10px] text-cyan-300">${selected.size} miejsc</span>
-            </div>
+            <span class="text-[10px] text-cyan-300">${selected.size} miejsc</span>
           </div>
           <div class="flex items-center gap-2 mb-2">
             <label class="text-[10px] text-gray-500">Czas:</label>
@@ -14765,7 +14749,7 @@
       return map[fullDay] || fullDay;
     }
 
-    async function _generateSmartPlanFromBackend(showToastMsg) {
+    async function _generateSmartPlanFromBackend(showToastMsg, persistPlan = false) {
       var token = localStorage.getItem('fitai_token');
       if (!token) return false;
       var seq = ++_smartBackendSeq;
@@ -14788,40 +14772,12 @@
       var sessionDuration = durations.length ? Math.round(durations.reduce(function (a, b) { return a + b; }, 0) / durations.length) : 60;
 
       try {
-        try {
-          var availRes = await fetch(base + '/app/plan/availability', {
-            method: 'PUT',
-            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ days: fullDays, windows: {}, session_duration_minutes: sessionDuration })
-          });
-          if (!availRes.ok) {
-            var availDetail = '';
-            try { var availD = await availRes.json(); availDetail = availD.detail || ''; } catch {}
-            var availMsg = 'Nie udało się zapisać dostępności treningowej: ' + (availDetail || availRes.status);
-            if (container) {
-              container.innerHTML = '<div class="p-4 rounded-xl text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10">'
-                + '<p class="font-bold mb-1">⚠️ ' + availMsg + '</p>'
-                + '</div>';
-            }
-            if (showToastMsg && typeof showToast === 'function') showToast('⚠️ ' + availMsg, 'warning');
-            return false;
-          }
-        } catch (err) {
-          console.error('[EVOLVE Smart] Błąd dostępności:', err);
-          if (container) {
-            container.innerHTML = '<div class="p-4 rounded-xl text-xs text-red-300 border border-red-500/30 bg-red-500/10">❌ Błąd połączenia z serwerem podczas zapisywania dostępności treningowej.</div>';
-          }
-          return false;
-        }
-
         var sortedPriorities = Object.entries(_smartPlanState.musclePriorities || {}).sort(function (a, b) { return b[1] - a[1]; });
         // Przekazuj obiekty {name, score} zamiast samych nazw, aby backend mógł
         // użyć rzeczywistych ocen 1–10 (nie tylko kolejności na liście).
         // Starszy format (sam string) nadal jest obsługiwany po stronie backendu.
         var trainingFocus = sortedPriorities.map(function (e) { return { name: e[0], score: e[1] }; });
         var improvementAreas = sortedPriorities.filter(function (e) { return e[1] >= 8; }).map(function (e) { return e[0]; });
-        var sport = (_smartPlanState.sport && _smartPlanState.sport !== 'none') ? _smartPlanState.sport : '';
-
         var profileLocs = typeof getProfileLocations === 'function' ? getProfileLocations() : [];
         var updatedLocations = null;
         if (Array.isArray(profileLocs) && profileLocs.length) {
@@ -14838,55 +14794,32 @@
           });
         }
 
-        // Pobierz aktualny profil użytkownika, aby przekazać kompletne ustawienia sprzętowe
-        // przed wygenerowaniem planu. Nie tworzymy drugiego źródła prawdy – czytamy
-        // te same wartości, które są już zapisane w profilu użytkownika.
+        // Przekaż aktualne ustawienia jako wejścia planu. Backend używa kopii
+        // profilu do podglądu i zapisuje je dopiero przy jawnej aktywacji.
         var curProf = typeof getCurrentProfile === 'function' ? getCurrentProfile() : null;
         var curEquip = curProf && Array.isArray(curProf.equipment) ? curProf.equipment.filter(Boolean) : [];
         var curDumbbellMax = curProf && curProf.dumbbellMaxKg != null ? Number(curProf.dumbbellMaxKg) : null;
         var curDumbbellInc = curProf && curProf.dumbbellIncKg != null ? Number(curProf.dumbbellIncKg) : null;
 
-        var profilePayload = {
+        var profileOverrides = {
           frequency: fullDays.length + ' razy w tygodniu',
           training_focus: trainingFocus,
           improvement_areas: improvementAreas,
           available_equipment: curEquip
         };
-        if (curDumbbellMax != null && Number.isFinite(curDumbbellMax) && curDumbbellMax >= 0) profilePayload.dumbbell_max_kg_per_dumbbell = curDumbbellMax;
-        if (curDumbbellInc != null && Number.isFinite(curDumbbellInc) && curDumbbellInc >= 0) profilePayload.dumbbell_increment_kg = curDumbbellInc;
-        if (sport) profilePayload.sport_focus = sport;
-        if (updatedLocations) profilePayload.training_locations = updatedLocations;
-
-        try {
-          var profRes = await fetch(base + '/app/profile', {
-            method: 'PUT',
-            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-            body: JSON.stringify(profilePayload)
-          });
-          if (!profRes.ok) {
-            var profDetail = '';
-            try { var profD = await profRes.json(); profDetail = profD.detail || ''; } catch {}
-            var profMsg = 'Nie udało się zapisać profilu: ' + (profDetail || profRes.status);
-            if (container) {
-              container.innerHTML = '<div class="p-4 rounded-xl text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10">'
-                + '<p class="font-bold mb-1">⚠️ ' + profMsg + '</p>'
-                + '</div>';
-            }
-            if (showToastMsg && typeof showToast === 'function') showToast('⚠️ ' + profMsg, 'warning');
-            return false;
-          }
-        } catch (err) {
-          console.error('[EVOLVE Smart] Błąd profilu:', err);
-          if (container) {
-            container.innerHTML = '<div class="p-4 rounded-xl text-xs text-red-300 border border-red-500/30 bg-red-500/10">❌ Błąd połączenia z serwerem podczas zapisywania profilu.</div>';
-          }
-          return false;
-        }
+        if (curDumbbellMax != null && Number.isFinite(curDumbbellMax) && curDumbbellMax >= 0) profileOverrides.dumbbell_max_kg_per_dumbbell = curDumbbellMax;
+        if (curDumbbellInc != null && Number.isFinite(curDumbbellInc) && curDumbbellInc >= 0) profileOverrides.dumbbell_increment_kg = curDumbbellInc;
+        if (updatedLocations) profileOverrides.training_locations = updatedLocations;
 
         var res = await fetch(base + '/app/plan/generate', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ force: true })
+          body: JSON.stringify({
+            force: true,
+            preview: !persistPlan,
+            profile_overrides: profileOverrides,
+            availability: { days: fullDays, windows: {}, session_duration_minutes: sessionDuration }
+          })
         });
         var data = await res.json().catch(function () { return {}; });
         if (seq !== _smartBackendSeq) return false;
@@ -15228,8 +15161,8 @@
           else alert(msg);
           return;
         }
-        if (!_smartPlanState._backendPlan) {
-          const ok = await _generateSmartPlanFromBackend(false);
+        if (!onlySaveToLibrary || !_smartPlanState._backendPlan) {
+          const ok = await _generateSmartPlanFromBackend(false, !onlySaveToLibrary);
           if (!ok) return;
         }
         const p = getCurrentProfile ? getCurrentProfile() : null;
@@ -15497,14 +15430,17 @@
       const titleEl = document.querySelector('#planBuilderModal h2');
       const subtitleEl = document.querySelector('#planBuilderModal p.text-xs.text-gray-400');
       const actionBtn = document.querySelector('#planBuilderModal button[onclick="applyBuiltPlan()"]');
+      const modeHeading = document.getElementById('planBuilderModeHeading');
       if (mode === 'edit') {
         if (titleEl) titleEl.innerHTML = '✏️ Edytuj Plan Treningowy';
         if (subtitleEl) subtitleEl.textContent = 'Modyfikuj konfigurację poszczególnych dni';
         if (actionBtn) actionBtn.innerHTML = '💾 Zapisz Zmiany';
+        if (modeHeading) modeHeading.textContent = 'Edytor istniejącego planu';
       } else {
         if (titleEl) titleEl.innerHTML = '💪 Kreator Planu Treningowego';
         if (subtitleEl) subtitleEl.textContent = 'Kliknij dzień żeby go skonfigurować';
         if (actionBtn) actionBtn.innerHTML = '🚀 Generuj i Zapisz Plan';
+        if (modeHeading) modeHeading.textContent = '🧠 EVOLVE Smart · Plan treningu siłowego';
       }
 
       const modal = document.getElementById('planBuilderModal');
@@ -16782,6 +16718,20 @@
         _updatePlanHistoryBadge();
       }
       localStorage.setItem('fitai_training_plan', JSON.stringify(newPlan));
+
+      try {
+        if (localStorage.getItem('fitai_token') && window.API_BASE && !window._suppressPlanPersist) {
+          await flushCurrentPlanPersist();
+        }
+      } catch (error) {
+        if (btn) { btn.disabled = false; btn.innerHTML = isEditMode ? '💾 Zapisz Zmiany' : '🚀 Generuj i Zapisz Plan'; }
+        const t = document.createElement('div');
+        t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:12px;font-size:13px;font-weight:600;z-index:9999;background:rgba(10,10,20,0.97);color:#fbbf24;border:1px solid rgba(251,191,36,0.3);';
+        t.textContent = 'Plan zachowano lokalnie, ale zapis na serwerze nie powiódł się: ' + (error.message || 'błąd połączenia');
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 6000);
+        return;
+      }
 
       if (btn) { btn.disabled = false; btn.innerHTML = isEditMode ? '💾 Zapisz Zmiany' : '🚀 Generuj i Zapisz Plan'; }
       closePlanBuilderModal();
@@ -34398,22 +34348,8 @@
         class="text-gray-500 hover:text-white text-2xl leading-none transition-colors">×</button>
     </div>
 
-    <!-- Mode Switcher Tabs -->
-    <div class="px-6 py-2.5 flex-shrink-0"
-      style="border-bottom:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.015);">
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl max-w-lg mx-auto"
-        style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);">
-        <button id="pbModeSmartTab" type="button" onclick="setPlanBuilderMode('smart')"
-          class="py-2 px-3 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-2 transition-all"
-          style="background:linear-gradient(135deg,rgba(0,229,255,0.2),rgba(124,58,237,0.22));border:1px solid rgba(0,229,255,0.45);color:#00e5ff;box-shadow:0 0 14px rgba(0,229,255,0.15);">
-          <span>🧠</span> Tryb Inteligentny (EVOLVE Smart)
-        </button>
-        <button id="pbModeCustomTab" type="button" onclick="setPlanBuilderMode('custom')"
-          class="py-2 px-3 rounded-lg text-xs md:text-sm font-medium flex items-center justify-center gap-2 transition-all text-gray-400 hover:text-white"
-          style="background:transparent;border:1px solid transparent;">
-          <span>🛠️</span> Tryb Indywidualny (Własny)
-        </button>
-      </div>
+    <div class="px-6 py-2.5 flex-shrink-0" style="border-bottom:1px solid rgba(255,255,255,0.06);">
+      <p id="planBuilderModeHeading" class="text-xs font-semibold text-cyan-300">🧠 EVOLVE Smart · Plan treningu siłowego</p>
     </div>
 
     <!-- ════ TRYB INTELIGENTNY (EVOLVE Smart Plan) ════ -->
@@ -34429,8 +34365,7 @@
           <div>
             <h3 class="text-sm font-bold text-white" style="font-family:'Syne',sans-serif;">Kreator Inteligentny (EVOLVE
               Smart Coach)</h3>
-            <p class="text-xs text-gray-400">Określ dostępność, zaznacz priorytety na sylwetce i cele sportowe – ułożymy
-              zbalansowany plan.</p>
+            <p class="text-xs text-gray-400">Określ dostępność i priorytety mięśniowe, a EVOLVE ułoży zbalansowany plan siłowy.</p>
           </div>
         </div>
         <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -34516,6 +34451,7 @@
           </div>
           <span class="text-xs text-gray-400">Kliknij partię na ciele, aby ustawić priorytet (1–10)</span>
         </div>
+        <p class="text-xs text-gray-500 mb-3">Priorytet oznacza względny nacisk w planie, a nie automatyczne narzucenie maksymalnej objętości. EVOLVE uwzględnia też równowagę, regenerację i dostępny czas.</p>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
           <!-- Wizualizacja Sylwetki (Przód & Tył) -->
@@ -34731,73 +34667,7 @@
         </div>
       </div>
 
-      <!-- KROK 3: Moduł Treningu Sportowego -->
-      <div class="p-5 rounded-2xl" style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);">
-        <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold px-2 py-0.5 rounded-full"
-              style="background:rgba(251,191,36,0.15);color:#fbbf24;border:1px solid rgba(251,191,36,0.3);">KROK
-              3</span>
-            <h4 class="text-sm font-bold text-white">Przygotowanie Sportowe & Cele Dyscypliny</h4>
-          </div>
-          <span class="text-xs text-gray-400">Połącz siłę z dynamiką i specyfiką sportu</span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-          <div class="md:col-span-4">
-            <label class="text-xs text-gray-400 block mb-2 font-medium">Dyscyplina wiodąca:</label>
-            <div id="smartSportSelector" class="space-y-1.5">
-              <button type="button" onclick="setSmartSport('basketball')"
-                class="smart-sport-btn w-full p-2.5 rounded-xl text-xs font-bold text-left flex items-center justify-between border transition-all"
-                data-sport="basketball">
-                <span class="flex items-center gap-2"><span>🏀</span> Koszykówka</span>
-                <span class="text-[10px] opacity-75">Drills & Wyskoki</span>
-              </button>
-              <button type="button" onclick="setSmartSport('football')"
-                class="smart-sport-btn w-full p-2.5 rounded-xl text-xs font-bold text-left flex items-center justify-between border transition-all"
-                data-sport="football">
-                <span class="flex items-center gap-2"><span>⚽</span> Piłka nożna</span>
-                <span class="text-[10px] opacity-75">Zwinność & Sprint</span>
-              </button>
-              <button type="button" onclick="setSmartSport('running')"
-                class="smart-sport-btn w-full p-2.5 rounded-xl text-xs font-bold text-left flex items-center justify-between border transition-all"
-                data-sport="running">
-                <span class="flex items-center gap-2"><span>🏃</span> Bieganie / Kondycja</span>
-                <span class="text-[10px] opacity-75">Tlenowa & Tempówka</span>
-              </button>
-              <button type="button" onclick="setSmartSport('none')"
-                class="smart-sport-btn w-full p-2.5 rounded-xl text-xs font-bold text-left flex items-center justify-between border transition-all"
-                data-sport="none">
-                <span class="flex items-center gap-2"><span>🚫</span> Tylko siłownia / Sylwetka</span>
-                <span class="text-[10px] opacity-75">Czysty trening siłowy</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Akcenty sportowe dla wybranego sportu -->
-          <div id="smartSportFocusArea" class="md:col-span-8 p-4 rounded-xl"
-            style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.08);">
-            <div class="flex items-center justify-between mb-2">
-              <h5 class="text-xs font-bold text-white uppercase tracking-wider">🎯 Na czym chcesz się skupić w sporcie?
-              </h5>
-              <span class="text-[10.5px] text-cyan-400 font-semibold">Zaznacz priorytety</span>
-            </div>
-            <div id="smartSportFocusChips" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-              <!-- generowane przez JS -->
-            </div>
-            <div class="mt-3 p-3 rounded-lg flex items-start gap-2 text-xs text-gray-400"
-              style="background:rgba(0,229,255,0.04);border:1px solid rgba(0,229,255,0.15);">
-              <span class="text-cyan-400 mt-0.5">💡</span>
-              <p id="smartSportHintText" class="text-[11px] leading-relaxed">
-                EVOLVE wplecie plyometrię i drille w dni niekolidujące z ciężkim przysiadem, chroniąc Twoje stawy
-                skokowe i kolana.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- KROK 4: Generowanie & Podgląd Planu -->
+      <!-- KROK 3: Generowanie & Podgląd Planu -->
       <div class="p-5 rounded-2xl" style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);">
         <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div class="flex items-center gap-2">
@@ -34828,7 +34698,7 @@
     </div>
     <!-- ════ KONIEC TRYB INTELIGENTNY ════ -->
 
-    <!-- ════ TRYB INDYWIDUALNY (Własny / Custom) ════ -->
+    <!-- Istniejący edytor planu; nie jest trybem tworzenia nowego planu. -->
     <div id="pbCustomModeContainer" class="hidden flex-1 overflow-y-auto flex flex-col">
       <div class="px-6 pt-5 flex-shrink-0">
         <!-- Szablony błyskawiczne -->
@@ -34882,7 +34752,7 @@
         <!-- generowane przez JS -->
       </div>
     </div>
-    <!-- ════ KONIEC TRYB INDYWIDUALNY ════ -->
+    <!-- ════ KONIEC EDYTORA PLANU ════ -->
 
     <!-- Modal Footer Actions -->
     <div class="px-6 py-4 flex items-center gap-3 flex-shrink-0" style="border-top:1px solid rgba(255,255,255,0.07);">

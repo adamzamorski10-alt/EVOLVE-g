@@ -569,8 +569,21 @@ class WeeklyPlanSaveRequest(BaseModel):
     plan: dict
 
 
+class PlanGenerationProfileOverrides(BaseModel):
+    frequency: Optional[str] = Field(default=None, max_length=80)
+    training_focus: Optional[list[Union[MusclePriority, str]]] = None
+    improvement_areas: Optional[list[Union[MusclePriority, str]]] = None
+    available_equipment: Optional[list[str]] = None
+    dumbbell_max_kg_per_dumbbell: Optional[float] = Field(default=None, ge=0, le=1000)
+    dumbbell_increment_kg: Optional[float] = Field(default=None, ge=0, le=50)
+    training_locations: Optional[list[dict[str, Any]]] = None
+
+
 class PlanGenerateRequest(BaseModel):
     force: bool = False
+    preview: bool = False
+    profile_overrides: Optional[PlanGenerationProfileOverrides] = None
+    availability: Optional[TrainingAvailabilityRequest] = None
 
 
 class PlanSwapRequest(BaseModel):
