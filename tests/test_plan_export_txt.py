@@ -344,3 +344,99 @@ def test_export_txt_uses_snapshot_not_current_profile():
     assert "Wiek: 28 lat" in body
     assert "Masa ciała: 80.0 kg" in body
     assert "Cel treningowy: masa mięśniowa" in body
+
+
+def test_generate_invalidates_stale_git_sha_and_exports_new_plan():
+    """Zmiana git_sha unieważnia zapisany weekly_plan_json nawet bez force=True,
+    a eksport TXT odzwierciedla nowy plan (łydki w Środę, reverse_fly_db w Piątek) i aktualny SHA."""
+    from app.models import AssessmentDB
+    from app.plan.routes import _assessment_inputs, _fingerprint, _get_git_sha, _planning_progress_fingerprint, _profile_inputs
+
+    uid = uuid.uuid4().hex[:8]
+    with Session(engine) as session:
+        user = UserDB(
+            user_key=f"stale-sha:{uid}",
+            email=f"stalesha-{uid}@example.com",
+            nickname=f"stalesha_{uid}",
+            name="Adam",
+            hashed_password="x",
+            age=16,
+            gender="mężczyzna",
+            height=179.0,
+            weight=69.0,
+            target_weight=75.0,
+            goal="Budowa beztłuszczowej masy mięśniowej",
+            frequency="3 razy w tygodniu",
+            training_experience="intermediate",
+            strength_training_experience="beginner",
+            training_focus_json=json.dumps([
+                {"name": "klatka", "score": 10}, {"name": "biceps", "score": 10},
+                {"name": "plecy", "score": 7}, {"name": "brzuch", "score": 7},
+                {"name": "barki", "score": 6}, {"name": "triceps", "score": 6},
+                {"name": "łydki", "score": 5}, {"name": "nogi", "score": 3}, {"name": "pośladki", "score": 1},
+            ]),
+            improvement_areas_json=json.dumps(["klatka", "biceps"]),
+            equipment="gym_full",
+            training_locations_json=json.dumps([
+                {"id": "silownia", "name": "Siłownia", "equipment": ["sztanga", "hantle", "maszyna", "wyciag", "lawka", "drazek"], "days": []},
+                {"id": "dom", "name": "Dom", "equipment": ["hantle", "lawka", "mata", "drazek", "gumy", "skakanka"], "days": ["Poniedziałek", "Środa", "Piątek"]},
+            ]),
+            training_availability_json=json.dumps({
+                "days": ["Poniedziałek", "Środa", "Piątek"],
+                "session_duration_minutes": 60,
+            }),
+            dumbbell_type="adjustable",
+            dumbbell_max_kg_per_dumbbell=14.0,
+            dumbbell_increment_kg=2.0,
+            sport_focus="basketball",
+            diet="standardowa",
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+
+        ass = AssessmentDB(
+            user_id=user.id,
+            assessment_version=1,
+            goal="Budowa beztłuszczowej masy mięśniowej",
+            sessions_per_week=3,
+            training_level="intermediate",
+            age=16,
+            weight_kg=69.0,
+        )
+        session.add(ass)
+        session.commit()
+        session.refresh(ass)
+
+        # Zasymuluj stary plan z 73d7247469 z identycznymi fingerprintami wejść
+        user.weekly_plan_json = json.dumps({
+            "days": [],
+            "_evolve_core": {
+                "schema_version": 2,
+                "planning_source": "deterministic-v2",
+                "git_sha": "73d72474695812db469101f388994d19a64f82ff",
+                "profile_fingerprint": _fingerprint(_profile_inputs(user)),
+                "assessment_fingerprint": _fingerprint(_assessment_inputs(ass)),
+                "progress_fingerprint": _planning_progress_fingerprint([]),
+            },
+        })
+        session.add(user)
+        session.commit()
+        user_id = user.id
+        user_email = user.email
+        user_role = user.role
+
+    token = create_access_token(user_id, user_email, user_role)
+    resp = client.post("/app/plan/generate", json={}, headers=_auth_headers(token))
+    assert resp.status_code == 200, resp.text
+    gen_data = resp.json()
+    assert gen_data.get("reused_existing") is False, "Plan powinien być przeliczony po zmianie git_sha"
+
+    body = _assert_export_ok(client.get("/app/plan/export-txt", headers=_auth_headers(token)))
+    expected_sha = str(_get_git_sha() or "")[:10]
+    if expected_sha:
+        assert f"Kod źródłowy (git): {expected_sha}" in body
+    assert "Wspięcia na palce stojąc" in body
+    assert "calves: bezp=2" in body
+    assert "Odwodzenie hantli w opadzie" in body
+    assert "Wejścia na ławkę z hantlami" not in body

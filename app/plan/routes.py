@@ -403,10 +403,12 @@ def app_generate_plan(
     current_provenance = current.get("_evolve_core", {}) if isinstance(current, dict) else {}
     planning_progress = _planning_progress_evidence(session, user.id)
     progress_fingerprint = _planning_progress_fingerprint(planning_progress)
+    current_git_sha = _get_git_sha()
     stale = (
         current_provenance.get("profile_fingerprint") != _fingerprint(profile_inputs)
         or current_provenance.get("assessment_fingerprint") != _fingerprint(assessment_inputs)
         or current_provenance.get("progress_fingerprint") != progress_fingerprint
+        or (current_git_sha is not None and current_provenance.get("git_sha") != current_git_sha)
     )
     reused_existing = bool(user.weekly_plan_json) and not payload.force and not stale
 
