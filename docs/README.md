@@ -4,6 +4,7 @@ Ten katalog zawiera dokumenty opisujące aktualną architekturę, wymagania dome
 
 ## Zacznij tutaj
 
+0. **[Docelowa wizja produktu i architektura UX](EVOLVE_PRODUCT_VISION.md)** — aktualnie uzgodniona nawigacja, zakres modułów, zasady integracji treningu siłowego i koszykówki oraz kolejność rozwoju. To nadrzędny dokument dla przyszłego UX.
 1. **[Aktualny stan repozytorium i handoff dla AI](EVOLVE_CURRENT_STATE.md)** — główny raport: co istnieje, jak działa, jakie są ograniczenia, co wymaga naprawy i gdzie kolejne AI powinno zacząć pracę.
 2. **[Kierunek systemu treningu siłowego](STRENGTH_TRAINING_SYSTEM_DIRECTION.md)** — wymagania produktowe dotyczące generatora, ćwiczeń, obciążeń, progresji, bezpieczeństwa i walidacji.
 3. **[Plan produktu EVOLVE](../EVOLVE_PRODUCT_PLAN.md)** — kierunek i kolejność rozwoju całej aplikacji.
