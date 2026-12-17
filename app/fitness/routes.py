@@ -1114,6 +1114,10 @@ def daily_checkin(
                 existing.mood = log.mood
             if log.weight is not None:
                 existing.weight = log.weight
+            if log.waist_cm is not None:
+                existing.waist_cm = log.waist_cm
+            if log.chest_cm is not None:
+                existing.chest_cm = log.chest_cm
             # Nowe pola — aktualizuj tylko jeśli podane
             if log.sleep_hours is not None:
                 existing.sleep_hours = log.sleep_hours
@@ -1158,6 +1162,8 @@ def daily_checkin(
                 workout=log.workout,
                 mood=log.mood,
                 weight=log.weight,
+                waist_cm=log.waist_cm,
+                chest_cm=log.chest_cm,
                 sleep_hours=log.sleep_hours,
                 sleep_quality=log.sleep_quality,
                 sleep_start=log.sleep_start,

@@ -19637,7 +19637,7 @@
     }
 
     function loadPlanForDay() {
-      const p = getCurrentProfile();
+      const p = getCurrentProfile() || {};
       const day = getCurrentDayKey();
       const excl = p.exclusions || [];
       // Use date-based key as Single Source of Truth
@@ -19657,7 +19657,7 @@
       }
 
       if (state.planSubtab === 'diet' || state.planSubtab === 'myplan' || !state.planSubtab) {
-        const enriched = (typeof getEnrichedProfile === 'function') ? getEnrichedProfile() : p;
+        const enriched = ((typeof getEnrichedProfile === 'function') ? getEnrichedProfile() : p) || p;
         let rawMeals = (p.dietPlan?.[day] || []);
         let meals = planFilter(rawMeals, excl);
 
@@ -30408,9 +30408,13 @@
         pr.className = 'text-xl font-extrabold text-cyan-400';
         pr.style.fontFamily = "'Syne',sans-serif";
         pr.textContent = item.best_weight_kg + ' kg';
+        const plannedW = item.planned_weight_kg && item.planned_weight_kg > 0 ? ' (plan ' + item.planned_weight_kg + ' kg)' : '';
+        pr.textContent = item.best_weight_kg + ' kg' + plannedW;
         const reps = document.createElement('p');
         reps.className = 'text-xs text-gray-400 mt-0.5';
         reps.textContent = item.best_reps + ' powt. · 1RM: ~' + item.estimated_1rm + ' kg';
+        const plannedR = item.planned_reps && item.planned_reps > 0 ? ' (plan ' + item.planned_reps + ' powt.)' : '';
+        reps.textContent = item.best_reps + ' powt.' + plannedR + ' · 1RM: ~' + item.estimated_1rm + ' kg';
 
         top.appendChild(name);
         top.appendChild(pr);

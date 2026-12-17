@@ -644,8 +644,8 @@ def _compute_streak_days_from_logs(logs: list[DailyLogDB]) -> int:
     expected = date.today()
     for day_str in unique_days:
         try:
-            d = date.fromisoformat(day_str)
-        except ValueError:
+            d = day_str if isinstance(day_str, date) else date.fromisoformat(str(day_str))
+        except (ValueError, TypeError):
             continue
         if d == expected:
             streak += 1
@@ -2878,6 +2878,8 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
                     "exercise_name": ex_key.replace("-", " ").title(),
                     "best_weight_kg": weight,
                     "best_reps": reps,
+                    "planned_weight_kg": round(float(st.planned_weight_kg or 0), 1),
+                    "planned_reps": int(st.planned_reps or 0),
                     "estimated_1rm": e1rm,
                     "latest_date": ex_date,
                     "history": [],
@@ -2886,6 +2888,8 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
             if weight > entry["best_weight_kg"] or (weight == entry["best_weight_kg"] and reps > entry["best_reps"]):
                 entry["best_weight_kg"] = weight
                 entry["best_reps"] = reps
+                entry["planned_weight_kg"] = round(float(st.planned_weight_kg or 0), 1)
+                entry["planned_reps"] = int(st.planned_reps or 0)
             if e1rm > entry["estimated_1rm"]:
                 entry["estimated_1rm"] = e1rm
             if ex_date > entry["latest_date"]:
@@ -2894,6 +2898,8 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
                 "date": ex_date,
                 "weight_kg": weight,
                 "reps": reps,
+                "planned_weight_kg": round(float(st.planned_weight_kg or 0), 1),
+                "planned_reps": int(st.planned_reps or 0),
                 "estimated_1rm": e1rm,
             })
 
@@ -2907,28 +2913,34 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
         ex_date = er.session_date or date.today().isoformat()
         if ex_name not in strength_map:
             strength_map[ex_name] = {
-                "exercise_key": ex_name.lower().replace(" ", "-"),
-                "exercise_name": ex_name,
-                "best_weight_kg": weight,
-                "best_reps": reps,
+                    "exercise_key": ex_name.lower().replace(" ", "-"),
+                    "exercise_name": ex_name,
+                    "best_weight_kg": weight,
+                    "best_reps": reps,
+                    "planned_weight_kg": 0.0,
+                    "planned_reps": 0,
+                    "estimated_1rm": e1rm,
+                    "latest_date": ex_date,
+                    "history": [],
+                }
+            entry = strength_map[ex_name]
+            if weight > entry["best_weight_kg"] or (weight == entry["best_weight_kg"] and reps > entry["best_reps"]):
+                entry["best_weight_kg"] = weight
+                entry["best_reps"] = reps
+                entry["planned_weight_kg"] = 0.0
+                entry["planned_reps"] = 0
+            if e1rm > entry["estimated_1rm"]:
+                entry["estimated_1rm"] = e1rm
+            if ex_date > entry["latest_date"]:
+                entry["latest_date"] = ex_date
+            entry["history"].append({
+                "date": ex_date,
+                "weight_kg": weight,
+                "reps": reps,
+                "planned_weight_kg": 0.0,
+                "planned_reps": 0,
                 "estimated_1rm": e1rm,
-                "latest_date": ex_date,
-                "history": [],
-            }
-        entry = strength_map[ex_name]
-        if weight > entry["best_weight_kg"] or (weight == entry["best_weight_kg"] and reps > entry["best_reps"]):
-            entry["best_weight_kg"] = weight
-            entry["best_reps"] = reps
-        if e1rm > entry["estimated_1rm"]:
-            entry["estimated_1rm"] = e1rm
-        if ex_date > entry["latest_date"]:
-            entry["latest_date"] = ex_date
-        entry["history"].append({
-            "date": ex_date,
-            "weight_kg": weight,
-            "reps": reps,
-            "estimated_1rm": e1rm,
-        })
+            })
 
     for item in strength_map.values():
         item["history"] = sorted(item["history"], key=lambda h: h["date"])[-15:]
@@ -3034,6 +3046,20 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
             "status": g.status,
         })
 
+    # ── Body measurements (waist, chest) from check-ins ──────────────────
+    measurement_map = {}
+    for l in all_logs:
+        if l.waist_cm is None and l.chest_cm is None:
+            continue
+        d = l.log_date.isoformat() if hasattr(l.log_date, "isoformat") else str(l.log_date)
+        if d not in measurement_map:
+            measurement_map[d] = {"date": d, "waist_cm": None, "chest_cm": None}
+        if l.waist_cm is not None:
+            measurement_map[d]["waist_cm"] = l.waist_cm
+        if l.chest_cm is not None:
+            measurement_map[d]["chest_cm"] = l.chest_cm
+    measurements_list = sorted(measurement_map.values(), key=lambda m: m["date"])[-30:]
+
     return {
         "weight_entries": weight_entries,
         "training_volume": training_volume,
@@ -3051,6 +3077,8 @@ def _compute_user_stats(user: UserDB, session: Session, days: int = 30) -> dict:
         "overload": overload,
         "injuries": injuries_list,
         "last_weight_change": user.last_weight_change,
+        # ── Body measurements from check-ins ──────────────────────────────
+        "measurements": measurements_list,
         "strength_progression": strength_progression,
         "shooting_stats": shooting_stats,
         "assessment_history": assessment_history,

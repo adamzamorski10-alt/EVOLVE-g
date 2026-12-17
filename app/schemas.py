@@ -288,6 +288,14 @@ class AppDailyCheckinRequest(BaseModel):
     mood: str = ""
     # Podstawowe dane liczbowe
     weight: Optional[float] = None
+    waist_cm: Optional[float] = Field(
+        default=None, ge=30, le=250,
+        description="Obwód talii w cm"
+    )
+    chest_cm: Optional[float] = Field(
+        default=None, ge=30, le=250,
+        description="Obwód klatki piersiowej w cm"
+    )
     water_ml: Optional[int] = Field(
         default=None, ge=0, le=10000,
         description="Spożyta woda w ml (zostanie przeliczona na litry)"
