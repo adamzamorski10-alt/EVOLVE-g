@@ -692,12 +692,16 @@ def get_training_trends(
             items = value["sets"]
             volume = sum(float(item.actual_weight_kg or 0) * int(item.actual_reps or 0) for item in items)
             best_weight = max((float(item.actual_weight_kg or 0) for item in items), default=0.0)
+            planned_weight = max((float(item.planned_weight_kg or 0) for item in items), default=0.0)
+            planned_reps = max((int(item.planned_reps or 0) for item in items), default=0)
             rpes = [float(item.actual_rpe) for item in items if item.actual_rpe is not None]
             points.append({
                 "session_id": value["session"].id,
                 "session_date": value["session"].session_date.isoformat(),
                 "volume_kg": round(volume, 2),
                 "best_weight_kg": round(best_weight, 2),
+                "planned_weight_kg": round(planned_weight, 2),
+                "planned_reps": planned_reps,
                 "average_rpe": round(sum(rpes) / len(rpes), 2) if rpes else None,
             })
         latest = points[0]
@@ -776,6 +780,16 @@ def get_training_records(
         best_weight_rows = [(item, training) for item, training in items if float(item.actual_weight_kg or 0) == best_weight]
         best_reps = max((int(item.actual_reps or 0) for item, _ in items), default=0)
         best_rep_rows = [(item, training) for item, training in items if int(item.actual_reps or 0) == best_reps]
+        planned_best_weight = max((float(item.planned_weight_kg or 0) for item, _ in items), default=0.0)
+        planned_best_weight_rows = (
+            [(item, training) for item, training in items if float(item.planned_weight_kg or 0) == planned_best_weight]
+            if planned_best_weight > 0 else []
+        )
+        planned_best_reps = max((int(item.planned_reps or 0) for item, _ in items), default=0)
+        planned_best_reps_rows = (
+            [(item, training) for item, training in items if int(item.planned_reps or 0) == planned_best_reps]
+            if planned_best_reps > 0 else []
+        )
         session_volumes = {}
         for item, training in items:
             session_volumes.setdefault(training.id, {"session": training, "volume": 0.0})
@@ -800,6 +814,17 @@ def get_training_records(
                 "value_kg": round(best_volume, 2),
                 "session_id": best_volume_row["session"].id if best_volume_row else None,
                 "session_date": best_volume_row["session"].session_date.isoformat() if best_volume_row else None,
+            },
+            "planned_best_weight": {
+                "value_kg": round(planned_best_weight, 2),
+                "session_id": planned_best_weight_rows[0][1].id if planned_best_weight_rows else None,
+                "session_date": planned_best_weight_rows[0][1].session_date.isoformat() if planned_best_weight_rows else None,
+            },
+            "planned_best_reps": {
+                "value": planned_best_reps,
+                "weight_kg": round(float(planned_best_reps_rows[0][0].planned_weight_kg or 0), 2) if planned_best_reps_rows else 0,
+                "session_id": planned_best_reps_rows[0][1].id if planned_best_reps_rows else None,
+                "session_date": planned_best_reps_rows[0][1].session_date.isoformat() if planned_best_reps_rows else None,
             },
         })
     records.sort(key=lambda item: item["exercise_name"])
