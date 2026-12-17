@@ -1,5 +1,7 @@
 # EVOLVE — aktualny stan repozytorium i przewodnik przekazania
 
+> **Uwaga o aktualności:** szczegółowa analiza techniczna w dalszej części dokumentu została sporządzona dla snapshotu z 10 grudnia 2026. Nie traktuj jej historycznych statusów CI, blockerów ani rekomendowanej kolejności jako bieżących. Najnowszy checkpoint produktowy znajduje się w sekcji „Aktualizacja kierunku produktu — 2026-12-17”, a docelowa wizja w [EVOLVE_PRODUCT_VISION.md](EVOLVE_PRODUCT_VISION.md).
+
 > **Stan analizy:** 10 grudnia 2026  
 > **Repozytorium:** [adamzamorski10-alt/EVOLVE-g](https://github.com/adamzamorski10-alt/EVOLVE-g)  
 > **Przeanalizowana gałąź:** `main`  
@@ -344,3 +346,43 @@ To raport statyczny dla publicznego snapshotu GitHub. Nie potwierdza:
 - zawartości lokalnego, niewypchniętego commita `d1b1753`.
 
 Przed wdrożeniem istotnych zmian trzeba ponownie sprawdzić aktualny SHA `main` i lokalny stan projektu.
+
+
+---
+
+## Aktualizacja kierunku produktu — 2026-12-17
+
+> **Ta sekcja zastępuje wcześniejsze checkpointy dotyczące bieżącego etapu i kolejności prac.** Szczegółowa wizja UX i zakresu produktu znajduje się w [EVOLVE_PRODUCT_VISION.md](EVOLVE_PRODUCT_VISION.md). Poniższe wcześniejsze sekcje techniczne opisują analizę historycznego snapshotu z 10 grudnia i nie powinny być traktowane jako aktualny stan CI ani aktualny priorytet.
+
+### Aktualny punkt odniesienia
+- Repozytorium: `adamzamorski10-alt/EVOLVE-g`
+- Gałąź: `main`
+- Najnowszy commit zwrócony przez GitHub podczas aktualizacji dokumentacji: `be341b5a8c266a0ed833cc6edb2fcd3cc5966f80`.
+- Poprzedni raport o CI i migracji dotyczył starszego snapshotu `e1288362...`; nie jest potwierdzeniem stanu CI na `be341b5`.
+- Według raportu wykonawczego Kilo Code dostarczonego 17 grudnia: Training Quality 2.0 zamknięto po naprawie profilu z ograniczonym sprzętem i limitu 40 minut; 6/6 profili przeszło walidację, wybrane testy zakończyły się wynikiem 463 passed, dodatkowy test cache/E2E 1 passed, a benchmark sześciu profili osiągnął 97–100/100. Są to wyniki raportowane przez Kilo Code, nie testy uruchomione ponownie podczas edycji tej dokumentacji.
+- Statusy CI dla nowego commita nie zostały potwierdzone w tej aktualizacji.
+
+### Aktualny etap produktu
+**Training Quality 2.0 — ZAKOŃCZONY.**
+
+Następny etap: **Training Experience & Management**. Skupić się na jednym spójnym przepływie:
+`PLAN → WYBÓR SESJI → START → LOGOWANIE → COMPLETE → HISTORIA → PODSUMOWANIE`.
+
+Repozytorium już zawiera mechanizmy sesji, zapisu serii, historii, progresji i adaptacji. Przed implementacją trzeba sprawdzić ich rzeczywisty stan i UI. Nie budować tych funkcji od zera ani nie tworzyć równoległych modeli bez wykazanego powodu.
+
+### Zatwierdzony kierunek UX
+- Desktop: boczna nawigacja; telefon: dolna nawigacja dla głównych sekcji.
+- Główne sekcje: Dziś, Plan, Trening, Sport (na razie tylko koszykówka), Postępy, Biblioteka, Odżywianie, Regeneracja, Profil.
+- Dziś zawiera szybki check-in, ale trwałe dane i analizę check-inów należy zweryfikować w Recovery.
+- Plan zarządza całym tygodniowym harmonogramem; EVOLVE proponuje, użytkownik swobodnie edytuje.
+- Trening ma wspólny szkielet sesji i osobne loggery dla siły oraz koszykówki.
+- Sport: najpierw rzuty, kozłowanie, wykończenie i atletyka; pozycja koszykarska wpływa na priorytety, ale nie jest sztywnym ograniczeniem.
+- Aktywności koszykarskie wykonane poza planem również można rejestrować.
+- Import planu z pomocą zewnętrznego AI, ocena planu i media instruktażowe są pomysłami na później.
+- Odżywianie i Regeneracja pozostają oddzielnymi modułami i nie są najbliższym priorytetem.
+
+### Zasady adaptacji obciążenia
+Rozróżniać plan, wykonanie, subiektywne zmęczenie, check-in i trend. Pojedynczy trening ani pojedynczy słaby check-in nie powinny automatycznie obniżać trudności każdej kolejnej sesji. Brak danych nie oznacza dobrej gotowości. Adaptacje mają być ograniczone, uzasadnione i uwzględniać typ kolejnej aktywności.
+
+### Reguła aktualizacji dokumentacji
+Po każdym zamkniętym większym etapie zaktualizować ten checkpoint, Product Plan i dokumentację domenową, jeśli zmieniły się fakty. Nie kopiować historycznych statusów jako bieżących. Nowy agent ma sprawdzić SHA, lokalne zmiany, testy i rzeczywisty kod przed wyciąganiem wniosków.
