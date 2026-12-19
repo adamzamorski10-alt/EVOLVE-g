@@ -1491,16 +1491,21 @@
     }
 
     @media(max-width:640px) {
-      #editPlanModal>div>div>div {
-        flex-direction: column;
+      #editPlanModal>.edit-plan-dialog {
+        height: 94dvh !important;
+        max-height: 94dvh;
       }
-
-      #editPlanModal .w-\[48\%\] {
-        width: 100%;
+      #editPlanModal .edit-plan-layout { flex-direction: column; overflow: hidden; }
+      #editPlanDayPanel {
+        width: 100% !important;
+        height: 40%;
+        min-height: 150px;
         border-right: none !important;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        max-height: 35vh;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       }
+      #editPlanCatalogPanel { min-height: 0; }
+      #editPlanModal .edit-plan-footer { padding: 10px 14px; gap: 8px; }
+      #editPlanModal #epImpactSummary { min-width: 100%; }
     }
 
     /* kitchen AI */
@@ -25462,13 +25467,13 @@
           });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(payload.detail || 'Nie udało się pobrać aktywnego planu.');
-          if (Array.isArray(payload.days) && payload.days.length) {
-            existingPlan = Object.fromEntries(PB_DAYS.map(shortDay => {
-              const fullDay = PB_DAY_NAMES[shortDay] || shortDay;
-              const entry = payload.days.find(item => item?.day === fullDay);
-              return [shortDay, Array.isArray(entry?.workout?.exercises) ? entry.workout.exercises : []];
-            }));
+          if (!Array.isArray(payload.days) || !payload.days.length) {
+            throw new Error('Nie znaleziono aktywnego planu na serwerze. Najpierw utwórz i aktywuj plan.');
           }
+          existingPlan = epTrainingPlanFromCanonical(payload);
+          p.trainingPlan = Object.fromEntries(PB_DAYS.map(day => [
+            day, existingPlan[day].map(item => ({ ...item })),
+          ]));
         } catch (error) {
           showToast(error.message || 'Nie udało się wczytać aktywnego planu.', 'warning');
           return;
@@ -25691,7 +25696,8 @@
         rest_seconds: current.rest_seconds, target_rir: current.target_rir,
       };
       _editPlanDraft[idx] = { ...current, ...alternative, ...prescription,
-        weight_kg: alternative.weight_kg ?? null,
+        weight_kg: alternative.weight_kg ?? 0,
+        weight: alternative.weight_kg ?? 0,
         calibration_required: alternative.weight_kg == null,
         alternatives: (current.alternatives || []).filter((_, i) => i !== alternativeIndex).concat([{
           exercise_key: current.exercise_key || current.exercise_id || current.id,
@@ -25745,52 +25751,121 @@
       target.textContent = `${_editPlanDraft.length} ćwiczeń · ${totalSets} serii · około ${estimatedMinutes} min (serie i przerwy; bez rozgrzewki)`;
     }
 
-    async function epPersistCanonicalPlan(profile) {
+    function epTrainingPlanFromCanonical(plan) {
+      const entries = Array.isArray(plan?.days) ? plan.days : [];
+      return Object.fromEntries(PB_DAYS.map(shortDay => {
+        const fullDay = PB_DAY_NAMES[shortDay] || shortDay;
+        const entry = entries.find(item => item?.day === fullDay);
+        const exercises = Array.isArray(entry?.workout?.exercises) ? entry.workout.exercises : [];
+        return [shortDay, exercises.map(item => ({ ...item }))];
+      }));
+    }
+
+    async function epFetchWithTimeout(url, options) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 20000);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          throw new Error('Serwer nie odpowiedział w ciągu 20 sekund. Szkic pozostał w edytorze; sprawdź połączenie i ponów zapis.');
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    async function epFetchCanonicalPlan(token) {
+      const response = await epFetchWithTimeout(window.API_BASE + '/app/plan/current', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof payload.detail === 'string'
+          ? payload.detail
+          : payload.detail?.message || JSON.stringify(payload.detail || '');
+        throw new Error(detail || `Nie udało się pobrać planu (HTTP ${response.status}).`);
+      }
+      if (!Array.isArray(payload.days) || !payload.days.length) {
+        throw new Error('Serwer nie zwrócił aktywnego planu.');
+      }
+      return payload;
+    }
+
+    function epExerciseIdentity(item) {
+      return String(item?.exercise_key || item?.exercise_id || item?.id || item?.name || '').trim().toLowerCase();
+    }
+
+    function epDayMatchesDraft(expected, actual) {
+      if (!Array.isArray(actual) || actual.length !== expected.length) return false;
+      return expected.every((item, index) => {
+        const saved = actual[index];
+        const expectedIdentity = epExerciseIdentity(item);
+        const savedIdentity = epExerciseIdentity(saved);
+        const expectedWeight = item.weight_kg ?? item.weight ?? null;
+        const savedWeight = saved.weight_kg ?? saved.weight ?? null;
+        return expectedIdentity === savedIdentity
+          && Number(saved.sets || 0) === Number(item.sets || 0)
+          && String(saved.reps_range ?? saved.reps ?? '') === String(item.reps_range ?? item.reps ?? '')
+          && (savedWeight == null && expectedWeight == null || Number(savedWeight) === Number(expectedWeight))
+          && Number(saved.rest_seconds ?? 90) === Number(item.rest_seconds ?? 90);
+      });
+    }
+
+    async function epPersistCanonicalPlan(shortDay, localItems, beforeWrite) {
       const token = localStorage.getItem('fitai_token');
-      if (!token || !window.API_BASE) return;
-      const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
-      const currentResponse = await fetch(window.API_BASE + '/app/plan/current', { headers: { Authorization: headers.Authorization } });
-      const currentPayload = await currentResponse.json().catch(() => ({}));
-      if (!currentResponse.ok || !Array.isArray(currentPayload.days) || !currentPayload.days.length) {
-        throw new Error(currentPayload.detail || 'Nie udało się odczytać aktywnego planu przed zapisem.');
+      if (!token) throw new Error('Zaloguj się ponownie, aby zapisać zmiany na serwerze.');
+      if (!window.API_BASE) throw new Error('Brak adresu API. Zmiany nie zostały zapisane.');
+
+      const fullDay = PB_DAY_NAMES[shortDay] || shortDay;
+      const currentPayload = await epFetchCanonicalPlan(token);
+      const previousDay = currentPayload.days.find(entry => entry?.day === fullDay);
+      if (!previousDay || !previousDay.workout || !Array.isArray(previousDay.workout.exercises)) {
+        throw new Error(`Dzień ${fullDay} nie występuje w aktywnym planie. Odśwież plan i spróbuj ponownie.`);
       }
       const next = JSON.parse(JSON.stringify(currentPayload));
-      for (const shortDay of PB_DAYS) {
-        const fullDay = PB_DAY_NAMES[shortDay] || shortDay;
-        const dayEntry = next.days.find(entry => entry?.day === fullDay);
-        if (!dayEntry) continue;
-        const localItems = Array.isArray(profile.trainingPlan?.[shortDay])
-          ? profile.trainingPlan[shortDay].filter(item => item && !item.hidden)
-          : [];
-        const existing = dayEntry.workout?.exercises || [];
-        const byKey = new Map(existing.map(item => [String(item.exercise_key || item.exercise_id || item.id || ''), item]));
-        const byName = new Map(existing.map(item => [String(item.name || '').trim().toLowerCase(), item]));
-        dayEntry.workout = dayEntry.workout || {};
-        dayEntry.workout.exercises = localItems.map(item => {
-          const key = String(item.exercise_key || item.exercise_id || item.id || '');
-          const base = byKey.get(key) || byName.get(String(item.name || '').trim().toLowerCase()) || {};
-          return {
-            ...base,
-            ...item,
-            exercise_key: item.exercise_key || base.exercise_key || item.exercise_id || base.exercise_id || item.id,
-            name: item.name || base.name,
-            weight_kg: item.weight_kg ?? item.weight ?? base.weight_kg ?? null,
-            rest_seconds: item.rest_seconds ?? base.rest_seconds ?? 90,
-          };
-        });
-        dayEntry.workout.title = dayEntry.workout.title || (localItems.length ? 'Trening' : 'Dzień regeneracji');
-      }
-      const saveResponse = await fetch(window.API_BASE + '/app/plan/current', {
-        method: 'PUT', headers, body: JSON.stringify({ plan: next }),
+      const dayEntry = next.days.find(entry => entry?.day === fullDay);
+      const existing = dayEntry.workout.exercises;
+      const byKey = new Map(existing.map(item => [String(item.exercise_key || item.exercise_id || item.id || ''), item]));
+      const byName = new Map(existing.map(item => [String(item.name || '').trim().toLowerCase(), item]));
+      dayEntry.workout.exercises = localItems.filter(item => item && !item.hidden).map(item => {
+        const key = String(item.exercise_key || item.exercise_id || item.id || '');
+        const base = byKey.get(key) || byName.get(String(item.name || '').trim().toLowerCase()) || {};
+        const { alternatives, ...persistedItem } = item;
+        return {
+          ...base,
+          ...persistedItem,
+          exercise_key: item.exercise_key || base.exercise_key || item.exercise_id || base.exercise_id || item.id,
+          name: item.name || base.name,
+          weight_kg: item.weight_kg ?? item.weight ?? base.weight_kg ?? null,
+          rest_seconds: item.rest_seconds ?? base.rest_seconds ?? 90,
+        };
+      });
+      dayEntry.workout.title = dayEntry.workout.title || (dayEntry.workout.exercises.length ? 'Trening' : 'Dzień regeneracji');
+      if (typeof beforeWrite === 'function') beforeWrite(currentPayload);
+
+      const saveResponse = await epFetchWithTimeout(window.API_BASE + '/app/plan/current', {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: next }),
       });
       const savePayload = await saveResponse.json().catch(() => ({}));
       if (!saveResponse.ok) {
         const detail = typeof savePayload.detail === 'string'
           ? savePayload.detail
-          : savePayload.detail?.message || 'Nie udało się zapisać aktywnego planu.';
-        throw new Error(detail);
+          : savePayload.detail?.message || JSON.stringify(savePayload.detail || '');
+        throw new Error(detail || `Nie udało się zapisać aktywnego planu (HTTP ${saveResponse.status}).`);
       }
-      return savePayload.plan;
+      if (!savePayload.plan || !Array.isArray(savePayload.plan.days)) {
+        throw new Error('Serwer nie potwierdził zapisu aktualnym planem. Odśwież plan przed kolejną próbą.');
+      }
+      const verified = await epFetchCanonicalPlan(token);
+      const verifiedDay = verified.days.find(entry => entry?.day === fullDay);
+      if (!verifiedDay || !epDayMatchesDraft(dayEntry.workout.exercises, verifiedDay.workout?.exercises)) {
+        throw new Error(`Serwer nie potwierdził zapisanych ćwiczeń na dzień ${fullDay}. Odśwież plan i spróbuj ponownie.`);
+      }
+      return { previousPlan: currentPayload, savedPlan: verified };
     }
 
     // --- Remove ---
@@ -26108,43 +26183,50 @@
       const saveButton = document.querySelector('#editPlanModal [onclick="saveEditedPlan()"]');
       if (saveButton) { saveButton.disabled = true; saveButton.textContent = 'Zapisywanie…'; }
       const p = getCurrentProfile();
-      if (!p) { _editPlanSaving = false; if (saveButton) saveButton.disabled = false; return; }
-      if (_editPlanDay) _editPlanDraftByDay[_editPlanDay] = _editPlanDraft.map(item => ({ ...item }));
-      const oldPlan = JSON.stringify(p.trainingPlan || {});
-      const nextPlan = Object.fromEntries(PB_DAYS.map(day => [day, (_editPlanDraftByDay[day] || []).map(item => ({ ...item }))]));
-      if (oldPlan !== JSON.stringify(nextPlan)) {
-        const historyKey = 'fitai_plan_history_' + p.id;
-        let history = [];
-        try { history = JSON.parse(localStorage.getItem(historyKey) || '[]'); } catch (error) { history = []; }
-        history.unshift({ isoDate: new Date().toISOString(), date: new Date().toLocaleString('pl-PL'), plan: JSON.parse(oldPlan), label: p.activePlanName || 'Poprzedni plan' });
-        try {
-          localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 20)));
-          _updatePlanHistoryBadge();
-        } catch (error) {
-          showToast('Nie udało się zabezpieczyć poprzedniej wersji planu. Zwolnij miejsce w pamięci aplikacji i ponów zapis.', 'warning');
-          _editPlanSaving = false;
-          if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Zapisz zmiany'; }
-          return;
-        }
-      }
-      p.trainingPlan = nextPlan;
-      saveState();
-      clearTimeout(_planPersistTimer);
-      try {
-        await epPersistCanonicalPlan(p);
-      } catch (error) {
-        showToast('Plan zachowano lokalnie, ale zapis na serwerze nie powiódł się. Możesz ponowić zapis.', 'warning');
+      if (!p) {
+        showToast('Nie znaleziono aktywnego profilu. Zmiany nie zostały zapisane.', 'warning');
         _editPlanSaving = false;
         if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Zapisz zmiany'; }
         return;
       }
-      state._planExercises = p.trainingPlan[_editPlanDay].filter(item => !item.hidden);
-      state.exerciseCount = state._planExercises.length;
-      closeEditPlanModal();
-      if (typeof refreshPlanStatus === 'function') await refreshPlanStatus();
-      renderPlanTraining();
-      showToast('✅ Zapisano plan. Wcześniejszy stan zachowano w historii.');
-      _editPlanSaving = false;
+      if (_editPlanDay) _editPlanDraftByDay[_editPlanDay] = _editPlanDraft.map(item => ({ ...item }));
+      try {
+        const result = await epPersistCanonicalPlan(_editPlanDay, _editPlanDraftByDay[_editPlanDay] || [], previousPlan => {
+          const historyKey = 'fitai_plan_history_' + p.id;
+          let history = [];
+          try { history = JSON.parse(localStorage.getItem(historyKey) || '[]'); } catch (error) { history = []; }
+          history.unshift({
+            isoDate: new Date().toISOString(),
+            date: new Date().toLocaleString('pl-PL'),
+            plan: epTrainingPlanFromCanonical(previousPlan),
+            label: p.activePlanName || 'Poprzedni plan',
+          });
+          try {
+            localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 20)));
+            _updatePlanHistoryBadge();
+          } catch (error) {
+            throw new Error('Nie udało się zabezpieczyć poprzedniej wersji planu. Zwolnij miejsce w pamięci aplikacji i ponów zapis.');
+          }
+        });
+        p.trainingPlan = epTrainingPlanFromCanonical(result.savedPlan);
+        clearTimeout(_planPersistTimer);
+        window._suppressPlanPersist = true;
+        try { saveState(); } finally { window._suppressPlanPersist = false; }
+        state._planExercises = p.trainingPlan[_editPlanDay].filter(item => !item.hidden);
+        state.exerciseCount = state._planExercises.length;
+        closeEditPlanModal();
+        if (typeof refreshPlanStatus === 'function') await refreshPlanStatus();
+        renderPlanTraining();
+        showToast('✅ Zapisano plan. Wcześniejszy stan zachowano w historii.');
+      } catch (error) {
+        showToast(error.message || 'Nie udało się zapisać planu. Szkic pozostał w edytorze.', 'warning');
+      } finally {
+        _editPlanSaving = false;
+        if (saveButton?.isConnected && !document.getElementById('editPlanModal')?.classList.contains('hidden')) {
+          saveButton.disabled = false;
+          saveButton.textContent = 'Zapisz zmiany';
+        }
+      }
     }
 
     // ═══════════════════════════════════════════════════════
@@ -30241,11 +30323,11 @@
   </div>
 
   <!-- ====== EDIT PLAN MODAL ====== -->
-  <div id="editPlanModal" class="fixed inset-0 z-[200] flex items-center justify-center p-3 md:p-6 hidden">
+  <div id="editPlanModal" class="fixed inset-0 z-[200] flex items-center justify-center p-2 md:p-4 hidden">
     <div class="absolute inset-0" style="background:rgba(0,0,0,0.88);backdrop-filter:blur(14px);"
       onclick="closeEditPlanModal()"></div>
-    <div class="relative w-full max-w-4xl flex flex-col rounded-3xl overflow-hidden"
-      style="background:#0e1019;border:1px solid rgba(0,229,255,0.2);box-shadow:0 0 100px rgba(0,229,255,0.08),0 32px 80px rgba(0,0,0,0.6);height:min(90vh,680px);">
+    <div class="edit-plan-dialog relative w-full max-w-6xl flex flex-col rounded-3xl overflow-hidden"
+      style="background:#0e1019;border:1px solid rgba(0,229,255,0.2);box-shadow:0 0 100px rgba(0,229,255,0.08),0 32px 80px rgba(0,0,0,0.6);height:min(92vh,840px);">
 
       <!-- ── Header ── -->
       <div class="flex items-center justify-between px-6 py-5"
@@ -30278,10 +30360,10 @@
       </div>
 
       <!-- ── Body: two-column layout ── -->
-      <div class="flex flex-1 min-h-0">
+      <div class="edit-plan-layout flex flex-1 min-h-0">
 
         <!-- LEFT: current plan list -->
-        <div class="flex flex-col" style="width:44%;border-right:1px solid rgba(255,255,255,0.07);">
+        <div id="editPlanDayPanel" class="flex flex-col min-h-0" style="width:44%;border-right:1px solid rgba(255,255,255,0.07);">
           <div class="px-5 pt-5 pb-3 flex items-center justify-between">
             <div>
               <p class="text-xs font-bold uppercase tracking-widest" style="color:#4b5563;letter-spacing:0.1em;">Plan
@@ -30301,7 +30383,7 @@
         </div>
 
         <!-- RIGHT: catalog panel -->
-        <div class="flex flex-col flex-1 min-w-0">
+        <div id="editPlanCatalogPanel" class="flex flex-col flex-1 min-w-0">
 
           <!-- Search bar -->
           <div class="px-5 pt-5 pb-4" style="border-bottom:1px solid rgba(255,255,255,0.05);">
@@ -30348,7 +30430,7 @@
       </div>
 
       <!-- ── Footer ── -->
-      <div class="flex flex-wrap items-center gap-3 px-6 py-4" style="border-top:1px solid rgba(255,255,255,0.07);background:rgba(0,0,0,0.2);">
+      <div class="edit-plan-footer flex flex-wrap items-center gap-3 px-6 py-4 flex-shrink-0" style="border-top:1px solid rgba(255,255,255,0.07);background:rgba(0,0,0,0.2);">
         <p id="epImpactSummary" class="flex-1 min-w-[220px] text-xs text-gray-400"></p>
         <button onclick="saveEditedPlan()"
           class="flex-1 btn-neon py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">

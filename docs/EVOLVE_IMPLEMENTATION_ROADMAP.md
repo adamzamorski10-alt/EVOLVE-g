@@ -63,3 +63,11 @@ Each step closes only when its criteria have evidence (targeted tests and, where
 - Porównanie `HEAD` (`c8a654c`) z working tree wykazało, że commit nie zawierał `openEditPlanModal()` mimo iż przycisk `#editPlanBtn` już ją wywoływał; stara `openPlanBuilderModal('edit')` nadal włączała Custom. Niezależny edytor znajdował się wyłącznie w niezacommitowanych zmianach z poprzedniego zadania. To wyjaśnia rozjazd między lokalnym kodem a interfejsem uruchamianym z commita/wdrożenia.
 - Aktualny working tree ma niezależny edytor, a teraz każda próba `openPlanBuilderModal('edit')` przekierowuje do `openEditPlanModal()` i wraca przed renderowaniem konfiguratora. Tytuł i akcje kreatora są już wyłącznie dla tworzenia. Nie zmieniono logiki generatora.
 - Test kontraktowy pilnuje routingu i braku przełączenia `edit` → `custom`; ukierunkowany zestaw 45 testów przeszedł. Przeglądarki nie można było uruchomić przez niedostępny host automatyzacji. Nie commitowano ani nie wdrażano zmian.
+
+
+### Etap 2 — poprawa trwałości zapisu i przestrzeni edytora (2026-12-19)
+
+- Usunięto ciche sukcesy, gdy brakowało auth/API, oraz ciche ignorowanie dnia, którego nie znaleziono w aktywnym planie. Zapis pobiera świeży plan, zmienia tylko wskazany dzień, wysyła `PUT`, ponownie pobiera plan i weryfikuje zapisane ćwiczenia/parametry przed zmianą lokalnego widoku. Błędy są pokazywane bez zamykania modala i draft pozostaje dostępny; request ma limit 20 s.
+- Odpowiedź po zapisie zasila profil/UI. Zachowano poprzednią kopię w istniejącym rejestrze historii, a rozpoczęte sesje zachowują snapshot. Test integracyjny potwierdza piątkową zamianę po GET oraz niezmieniony poniedziałek.
+- Zwiększono modal do max-width 6xl/840 px i poprawiono mobilny podział oraz wewnętrzne przewijanie.
+- Weryfikacja: 27 testów celowanych passed, 17 osadzonych skryptów JS parsuje się poprawnie; brak ręcznego browser smoke testu i pełnego CI.

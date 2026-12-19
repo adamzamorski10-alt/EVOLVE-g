@@ -197,6 +197,80 @@ def test_put_plan_accepts_compatible_dumbbell():
     assert body["status"] == "ok"
 
 
+def test_friday_exercise_edit_is_persisted_without_changing_other_days():
+    _, token = _seed_user(
+        equipment="dumbbells",
+        available_equipment=["dumbbell", "bench", "bodyweight"],
+    )
+    plan = {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "day_type": "workout",
+                "workout": {
+                    "title": "Poniedziałek",
+                    "exercises": [{
+                        "exercise_key": "dumbbell_bench_press",
+                        "name": "Wyciskanie hantli na ławce płaskiej",
+                        "sets": 3,
+                        "reps": "8-10",
+                        "weight_kg": 12,
+                        "rest_seconds": 90,
+                    }],
+                },
+            },
+            {
+                "day": "Piątek",
+                "day_type": "workout",
+                "workout": {
+                    "title": "Piątek",
+                    "exercises": [{
+                        "exercise_key": "dumbbell_bench_press",
+                        "name": "Wyciskanie hantli na ławce płaskiej",
+                        "sets": 3,
+                        "reps": "8-10",
+                        "weight_kg": 12,
+                        "rest_seconds": 90,
+                    }],
+                },
+            },
+        ],
+        "diet": {},
+        "training": {},
+        "source": "user_saved",
+    }
+    initial = client.put("/app/plan/current", headers=_auth_headers(token), json={"plan": plan})
+    assert initial.status_code == 200, initial.text
+    monday_before = initial.json()["plan"]["days"][0]
+
+    edited = json.loads(json.dumps(initial.json()["plan"]))
+    friday = next(day for day in edited["days"] if day["day"] == "Piątek")
+    friday["workout"]["exercises"][0].update({
+        "exercise_key": "incline_dumbbell_press",
+        "name": "Wyciskanie hantli na skosie dodatnim",
+        "sets": 4,
+        "reps": "10-12",
+        "weight_kg": 10,
+        "rest_seconds": 120,
+    })
+
+    saved = client.put("/app/plan/current", headers=_auth_headers(token), json={"plan": edited})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["plan"]["days"][1]["workout"]["exercises"][0]["exercise_key"] == "incline_dumbbell_press"
+
+    reopened = client.get("/app/plan/current", headers=_auth_headers(token))
+    assert reopened.status_code == 200, reopened.text
+    persisted = reopened.json()
+    saved_friday = next(day for day in persisted["days"] if day["day"] == "Piątek")
+    saved_exercise = saved_friday["workout"]["exercises"][0]
+    assert saved_exercise["exercise_key"] == "incline_dumbbell_press"
+    assert saved_exercise["sets"] == 4
+    assert saved_exercise["reps"] == "10-12"
+    assert saved_exercise["weight_kg"] == 10
+    assert saved_exercise["rest_seconds"] == 120
+    assert persisted["days"][0] == monday_before
+
+
 def test_put_plan_validates_against_configured_day_equipment():
     _, token = _seed_user(
         equipment="bodyweight",

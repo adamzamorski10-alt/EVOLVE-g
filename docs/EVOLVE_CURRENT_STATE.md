@@ -419,3 +419,14 @@ Po każdym zamkniętym większym etapie zaktualizować ten checkpoint, Product P
 - Weryfikacja: `.venv\Scripts\python.exe -m pytest tests/test_plan_builder_ui.py tests/test_equipment_integration.py tests/test_plan_export_txt.py tests/test_smart_plan_input_integrity.py tests/test_plan_regression.py test_training_e2e_flow.py` — **45 passed, 672 warnings**; `git diff --check` bez błędów. To nie jest pełne CI.
 - Próba wykrycia UI: `cua.getState()` zwróciło brak przeglądarek i błąd niedostępnego hosta automatyzacji. Nie przeprowadzono ręcznego przepływu ani nie potwierdzono aktualnie działającego wdrożenia.
 - Zgodnie z instrukcją użytkownika zmiany pozostają lokalne; nie wykonano commit ani push.
+
+
+### Trwały zapis edycji aktywnego planu — 2026-12-19
+
+- **Potwierdzony problem w przepływie klienta:** `epPersistCanonicalPlan()` zwracało sukces bez wykonania requestu, gdy brakowało tokena lub `API_BASE`; odpowiedź `PUT` była zwracana, ale ignorowana; brak pasującego dnia w planie powodował ciche pominięcie aktualizacji; edytor wysyłał wszystkie dni z lokalnego draftu, co mogło nadpisać zmiany równoległe. Przy błędzie kod wcześniej zapisywał draft lokalnie i pokazywał ogólny komunikat, przez co UI nie odzwierciedlał kanonicznego planu.
+- Zapis wymaga teraz aktywnego tokena i API, pobiera świeży `/app/plan/current`, waliduje obecność dokładnego dnia i zapisuje wyłącznie ten dzień. Następnie wymaga poprawnej odpowiedzi `PUT`, ponownie pobiera `/app/plan/current` i porównuje kolejność, identyfikatory ćwiczeń, serie, powtórzenia, ciężar i przerwy z draftem. Brak lub rozjazd danych zgłasza błąd; draft pozostaje otwarty do ponowienia.
+- Profil i widok Mój Plan aktualizują się z odpowiedzi odczytanej po zapisie; lokalna synchronizacja opóźniona jest wyciszona, aby nie wysłać drugiego zapisu. Brak odpowiedzi backendu ma limit 20 sekund. Zamiana zachowuje serię/powtórzenia/przerwę, ale ustawia ciężar nowego ćwiczenia na 0, jeśli Atlas nie podał wartości dla tego ćwiczenia.
+- Zachowano istniejącą kopię poprzedniego planu w `fitai_plan_history_{userId}`; kod startu sesji nadal zapisuje `planned_snapshot_json`. Test E2E potwierdza brak zmian snapshotu po edycji. Nie dodano nowej tabeli wersji.
+- Modal ma szerokość `max-w-6xl`, wysokość do 840 px, osobne przewijane sekcje i mobilny układ pionowy z niezasłaniającą stopką.
+- Nowy test integracyjny wykonuje zamianę ćwiczenia piątkowego, sprawdza odpowiedź `PUT`, ponowne `GET` i niezmieniony poniedziałek. Testy: `.venv\Scripts\python.exe -m pytest tests/test_plan_builder_ui.py tests/test_equipment_integration.py test_training_e2e_flow.py` — **27 passed, 296 warnings**; 17 skryptów inline przechodzi `node --check`; `git diff --check` bez błędów.
+- Nie wykonano testu ręcznego w przeglądarce ani pełnego CI. Testy API używają lokalnej testowej bazy; nie modyfikowano produkcyjnych danych.

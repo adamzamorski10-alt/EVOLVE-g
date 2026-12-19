@@ -88,3 +88,48 @@ def test_active_plan_editor_is_independent_and_supports_weekly_edits():
     assert "epPersistCanonicalPlan" in html
     assert "fitai_plan_history_" in html
     assert "Zapisano plan. Wcześniejszy stan zachowano w historii." in html
+
+
+def test_active_plan_editor_requires_and_verifies_canonical_backend_save():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    start = html.index("async function epPersistCanonicalPlan(")
+    end = html.index("// --- Remove ---", start)
+    persist = html[start:end]
+    save_start = html.index("async function saveEditedPlan()")
+    save_end = html.index("// EDIT DIET MODAL", save_start)
+    save = html[save_start:save_end]
+
+    assert "if (!token) throw new Error" in persist
+    assert "if (!window.API_BASE) throw new Error" in persist
+    assert "find(entry => entry?.day === fullDay)" in persist
+    assert "if (!previousDay" in persist
+    assert "method: 'PUT'" in persist
+    assert "const verified = await epFetchCanonicalPlan(token)" in persist
+    assert "epDayMatchesDraft" in persist
+    assert "return { previousPlan: currentPayload, savedPlan: verified }" in persist
+    assert "const result = await epPersistCanonicalPlan(_editPlanDay" in save
+    assert "p.trainingPlan = epTrainingPlanFromCanonical(result.savedPlan)" in save
+    assert "showToast(error.message" in save
+    assert "Plan zachowano lokalnie" not in save
+    assert "window._suppressPlanPersist = true" in save
+    replacement_start = html.index("function epReplaceWithAlternative(")
+    replacement_end = html.index("async function epLoadAlternatives(", replacement_start)
+    replacement = html[replacement_start:replacement_end]
+    assert "sets: current.sets" in replacement
+    assert "rest_seconds: current.rest_seconds" in replacement
+    assert "weight_kg: alternative.weight_kg ?? 0" in replacement
+
+
+def test_active_plan_editor_uses_more_space_with_mobile_internal_scrolling():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    start = html.index('<div id="editPlanModal"')
+    end = html.index('<!-- ====== ADD CUSTOM EXERCISE MODAL ====== -->', start)
+    modal = html[start:end]
+
+    assert "max-w-6xl" in modal
+    assert "height:min(92vh,840px)" in modal
+    assert 'id="editPlanDayPanel"' in modal
+    assert 'id="editPlanCatalogPanel"' in modal
+    assert "overflow-y-auto" in modal
+    assert "height: 94dvh" in html
+    assert "flex-shrink-0" in modal
