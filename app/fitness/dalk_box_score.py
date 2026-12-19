@@ -512,10 +512,11 @@ def parse_dalk_box_score(text: str) -> dict[str, Any]:
     if len(teams) > 2:
         errors.append("Mecz może zawierać maksymalnie dwie tabele drużyn.")
     for team in teams:
+        team_label = team.get("name") or f"Drużyna {team['team_index'] + 1}"
         team.pop("_header", None)
         team.pop("_delimiter", None)
         if not team["players"]:
-            errors.append(f"{team.get('name') or f'Drużyna {team['team_index'] + 1}'}: brak wierszy zawodników.")
+            errors.append(f"{team_label}: brak wierszy zawodników.")
         if not team.get("name"):
             warnings.append(f"Nie rozpoznano nazwy drużyny {team['team_index'] + 1}; będzie można ją uzupełnić.")
         if team["totals"] is None:
@@ -533,7 +534,8 @@ def parse_dalk_box_score(text: str) -> dict[str, Any]:
         for team in teams:
             names = [player["player_name"].casefold() for player in team["players"]]
             if len(names) != len(set(names)):
-                warnings.append(f"{team.get('name') or f'Drużyna {team['team_index'] + 1}'}: powtarzają się nazwy zawodników.")
+                team_label = team.get("name") or f"Drużyna {team['team_index'] + 1}"
+                warnings.append(f"{team_label}: powtarzają się nazwy zawodników.")
     return {
         "valid": not errors,
         "errors": errors,
