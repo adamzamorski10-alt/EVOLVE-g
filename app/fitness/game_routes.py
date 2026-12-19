@@ -21,6 +21,7 @@ from app.schemas import (
     BasketballGameResultRequest,
     BasketballGameUpdateRequest,
 )
+from app.sports.basketball_analytics import build_basketball_analytics
 
 
 router = APIRouter(prefix="/app/basketball", tags=["basketball-games"])
@@ -202,6 +203,29 @@ def _game_rows(session: Session, user_id: str, game_id: str) -> list[BasketballB
         )
         .order_by(BasketballBoxScoreDB.team_side, BasketballBoxScoreDB.row_index)
     ).all())
+
+
+@router.get("/analytics")
+def get_basketball_analytics(
+    period_start: Optional[str] = Query(default=None),
+    period_end: Optional[str] = Query(default=None),
+    comparison_start: Optional[str] = Query(default=None),
+    comparison_end: Optional[str] = Query(default=None),
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Read-only basketball progress analytics from canonical game, drill, and measurement data."""
+    try:
+        return build_basketball_analytics(
+            session=session,
+            user_id=user.id,
+            period_start=period_start,
+            period_end=period_end,
+            comparison_start=comparison_start,
+            comparison_end=comparison_end,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def _profile_match(user: UserDB, teams: list[dict[str, Any]]) -> dict[str, Any]:

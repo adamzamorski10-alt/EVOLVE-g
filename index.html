@@ -7172,15 +7172,35 @@
           style="background:rgba(255,255,255,0.04);border:1px solid var(--border);">
           <button class="sub-tab-btn btn-ghost px-4 py-2 rounded-lg text-sm transition-all" data-subtab="overview"
             onclick="showSubTab('overview')"
-            style="background:rgba(0,229,255,0.14);border:1px solid rgba(0,229,255,0.35);color:var(--cyan);">📈
-            Przegląd</button>
+            style="background:rgba(0,229,255,0.14);border:1px solid rgba(0,229,255,0.35);color:var(--cyan);">Podsumowanie</button>
           <button class="sub-tab-btn btn-ghost px-4 py-2 rounded-lg text-sm transition-all"
-            data-subtab="weekly-analysis" onclick="showSubTab('weekly-analysis')"
-            style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--muted);">📊
-            Analiza Tygodnia</button>
+            data-subtab="shooting" onclick="showSubTab('shooting')"
+            style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--muted);">Rzuty</button>
+          <button class="sub-tab-btn btn-ghost px-4 py-2 rounded-lg text-sm transition-all"
+            data-subtab="skills" onclick="showSubTab('skills')"
+            style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--muted);">Umiejętności</button>
+          <button class="sub-tab-btn btn-ghost px-4 py-2 rounded-lg text-sm transition-all"
+            data-subtab="physical" onclick="showSubTab('physical')"
+            style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--muted);">Przygotowanie fizyczne</button>
+          <button class="sub-tab-btn btn-ghost px-4 py-2 rounded-lg text-sm transition-all"
+            data-subtab="drills" onclick="showSubTab('drills')"
+            style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--muted);">Drille</button>
+          <button class="sub-tab-btn btn-ghost px-4 py-2 rounded-lg text-sm transition-all"
+            data-subtab="comparison" onclick="showSubTab('comparison')"
+            style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);color:var(--muted);">Porównanie okresów</button>
         </div>
 
+        <div id="subtab-shooting" class="subtab-panel hidden space-y-4"></div>
+        <div id="subtab-skills" class="subtab-panel hidden space-y-4"></div>
+        <div id="subtab-physical" class="subtab-panel hidden space-y-4"></div>
+        <div id="subtab-drills" class="subtab-panel hidden space-y-4"></div>
+        <div id="subtab-comparison" class="subtab-panel hidden space-y-4"></div>
+
         <div id="subtab-overview" class="subtab-panel space-y-6">
+
+          <div id="basketballProgressSummary" class="space-y-4">
+            <div class="glass p-5 rounded-2xl text-sm text-gray-500">Ładowanie analizy koszykarskiej…</div>
+          </div>
 
           <!-- KPI Cards -->
           <div class="grid grid-cols-3 gap-3" id="kpiCards">
@@ -10913,6 +10933,211 @@
     window.addEventListener('hashchange', showTabFromHash);
     let weeklyAnalysisData = null;
     let weeklyAnalysisLoading = null;
+    let basketballProgressData = null;
+
+    function basketballEscape(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    async function loadBasketballProgress(options) {
+      const token = localStorage.getItem('fitai_token');
+      if (!token) return;
+      const params = new URLSearchParams();
+      if (options && options.periodStart) params.set('period_start', options.periodStart);
+      if (options && options.periodEnd) params.set('period_end', options.periodEnd);
+      if (options && options.comparisonStart) params.set('comparison_start', options.comparisonStart);
+      if (options && options.comparisonEnd) params.set('comparison_end', options.comparisonEnd);
+      const base = (typeof API_BASE !== 'undefined') ? API_BASE : 'http://localhost:8000';
+      try {
+        const response = await fetch(base + '/app/basketball/analytics' + (params.toString() ? '?' + params.toString() : ''), {
+          headers: { 'Authorization': 'Bearer ' + token },
+          cache: 'no-store'
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Nie udało się pobrać analizy koszykarskiej.');
+        basketballProgressData = data;
+        renderBasketballProgress(data);
+      } catch (error) {
+        ['basketballProgressSummary', 'subtab-shooting', 'subtab-skills', 'subtab-physical', 'subtab-drills', 'subtab-comparison'].forEach(function(id) {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = '<div class="glass p-5 rounded-2xl text-sm" style="color:var(--warn);">' +
+            basketballEscape(error.message) + '</div>';
+        });
+      }
+    }
+
+    function basketballMetric(label, value, detail) {
+      return '<div class="glass p-4 rounded-2xl">' +
+        '<p class="text-xs font-bold uppercase tracking-wider" style="color:var(--muted);">' + basketballEscape(label) + '</p>' +
+        '<p class="text-2xl font-extrabold mt-2" style="font-family:\'Syne\',sans-serif;">' + basketballEscape(value) + '</p>' +
+        '<p class="text-xs mt-1" style="color:var(--muted);">' + basketballEscape(detail || '') + '</p></div>';
+    }
+
+    function renderBasketballProgress(data) {
+      const summary = data.summary || {};
+      const game = summary.latest_game;
+      const gameShots = summary.game_shooting || {};
+      const trainingShots = summary.training_shooting || {};
+      const latestMeasurement = summary.latest_measurement;
+      const missing = [];
+      if (summary.game_observations === 0) missing.push('wyniki meczów');
+      if (trainingShots.observations === 0) missing.push('rzuty treningowe');
+      if (summary.measurement_observations === 0) missing.push('pomiary fizyczne');
+      if (summary.drill_observations === 0) missing.push('wyniki drillów');
+
+      const summaryHtml =
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+        basketballMetric('Ostatni mecz', game ? (game.own_score + ':' + game.opponent_score) : 'Brak danych',
+          game ? basketballEscape(game.opponent + ' · ' + game.date) : 'Nie zapisano jeszcze meczu') +
+        basketballMetric('Mecze w okresie', summary.game_observations || 0,
+          'Zakres: ' + data.range.start + ' – ' + data.range.end) +
+        basketballMetric('Rzuty treningowe', trainingShots.attempts != null ? trainingShots.attempts : 0,
+          trainingShots.observations ? trainingShots.observations + ' obserwacji' : 'Brak obserwacji') +
+        basketballMetric('Pomiary', summary.measurement_observations || 0,
+          latestMeasurement ? 'Ostatni: ' + latestMeasurement.date : 'Brak pomiarów') +
+        '</div>' +
+        '<div class="glass p-4 rounded-2xl">' +
+        '<p class="text-sm font-bold">Najważniejsze braki danych</p>' +
+        '<p class="text-xs mt-2" style="color:var(--muted);">' +
+        (missing.length ? 'Brakuje jeszcze: ' + missing.join(', ') + '. Ten stan nie jest interpretowany jako wynik zerowy.' : 'Dane obejmują mecze, trening, pomiary i drille. Wnioski nadal wymagają wystarczającej liczby obserwacji.') +
+        '</p></div>';
+      document.getElementById('basketballProgressSummary').innerHTML = summaryHtml;
+
+      const shotItems = [
+        ['Rzuty za 2', (data.shooting.game.two || {})],
+        ['Rzuty za 3', (data.shooting.game.three || {})],
+        ['Rzuty wolne', (data.shooting.game.free_throw || {})]
+      ];
+      document.getElementById('subtab-shooting').innerHTML =
+        '<div class="grid grid-cols-1 md:grid-cols-3 gap-3">' +
+        shotItems.map(function(item) {
+          const value = item[1];
+          return basketballMetric(item[0], value.pct != null ? value.pct + '%' : 'Brak danych',
+            (value.made || 0) + '/' + (value.attempts || 0) + ' trafień/prób · Box Score');
+        }).join('') + '</div>' +
+        '<div class="glass p-5 rounded-2xl">' +
+        '<div class="text-sm font-bold mb-3">Rzuty treningowe i shot tracker</div>' +
+        (data.shooting.training.observations
+          ? '<p class="text-xs" style="color:var(--muted);">' + data.shooting.training.made + '/' +
+            data.shooting.training.attempts + ' trafień/prób; skuteczność ' +
+            (data.shooting.training.pct != null ? data.shooting.training.pct + '%' : 'brak') +
+            ' · ' + data.shooting.training.observations + ' obserwacji</p>'
+          : '<p class="text-sm" style="color:var(--muted);">Brak kanonicznych obserwacji treningowych.</p>') +
+        '</div>';
+
+      document.getElementById('subtab-skills').innerHTML =
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+        data.skills.map(function(skill) {
+          return '<div class="glass p-5 rounded-2xl">' +
+            '<div class="flex justify-between gap-3"><p class="font-bold">' + basketballEscape(skill.name) + '</p>' +
+            '<span class="text-xs px-2 py-1 rounded-lg" style="border:1px solid var(--border);color:var(--muted);">' +
+            (skill.sufficient ? 'Wystarczająca próba' : 'Za mało danych') + '</span></div>' +
+            '<p class="text-sm mt-3" style="color:var(--muted);">' + basketballEscape(skill.detail) + '</p>' +
+            '<p class="text-xs mt-2" style="color:var(--muted);">' + skill.observations + ' obserwacji · ocena 1–10 nie została przypisana</p></div>';
+        }).join('') + '</div>';
+
+      const physical = data.physical || {};
+      const directRows = (physical.history || []).map(function(row) {
+        return '<tr><td>' + basketballEscape(row.date) + '</td><td>' +
+          (row.standing_reach != null ? row.standing_reach + ' cm' : '—') + '</td><td>' +
+          (row.standing_jump_reach != null ? row.standing_jump_reach + ' cm' : '—') + '</td><td>' +
+          (row.standing_jump_height != null ? row.standing_jump_height + ' cm' : '—') + '</td><td>' +
+          (row.approach_jump_reach != null ? row.approach_jump_reach + ' cm' : '—') + '</td><td>' +
+          (row.approach_jump_height != null ? row.approach_jump_height + ' cm' : '—') + '</td></tr>';
+      }).join('');
+      document.getElementById('subtab-physical').innerHTML =
+        '<div class="glass p-5 rounded-2xl overflow-x-auto">' +
+        '<p class="text-sm font-bold mb-3">Historia pomiarów koszykarskich</p>' +
+        (directRows
+          ? '<table class="w-full text-xs" style="border-collapse:collapse"><thead><tr>' +
+            ['Data','Zasięg stojąc','Reach: wyskok z miejsca','Wyskok z miejsca*','Reach: rozbieg','Wyskok z rozbiegu*'].map(function(h) {
+              return '<th style="text-align:left;padding:8px;border-bottom:1px solid var(--border);">' + h + '</th>';
+            }).join('') + '</tr></thead><tbody>' + directRows + '</tbody></table>' +
+            '<p class="text-xs mt-3" style="color:var(--muted);">* wartość wyliczona jako różnica reachu wyskokowego i zasięgu stojąc z tego samego testu.</p>'
+          : '<p class="text-sm" style="color:var(--muted);">Brak pomiarów. EVOLVE nie dodaje fikcyjnych wyników ani testów.</p>') +
+        '</div>';
+
+      const drills = data.drills.drills || [];
+      document.getElementById('subtab-drills').innerHTML =
+        '<div class="glass p-5 rounded-2xl">' +
+        '<div class="flex justify-between gap-3 mb-4"><p class="text-sm font-bold">Historia wykonanych drillów</p>' +
+        '<span class="text-xs" style="color:var(--muted);">' + data.drills.observations + ' obserwacji</span></div>' +
+        (drills.length
+          ? drills.map(function(drill) {
+              const latest = drill.history[drill.history.length - 1] || {};
+              const result = latest.accuracy_pct != null ? latest.accuracy_pct + '%' :
+                (latest.time_seconds != null ? latest.time_seconds + ' s' : 'Wynik bezstandaryzowany');
+              return '<div class="p-4 rounded-xl mb-2" style="border:1px solid var(--border);">' +
+                '<div class="flex justify-between gap-3"><div><p class="font-bold">' + basketballEscape(drill.name) + '</p>' +
+                '<p class="text-xs mt-1" style="color:var(--muted);">' + basketballEscape(drill.category) + ' · ' +
+                drill.observations + ' wykonanie/a · ' + (drill.drill_id ? 'kanoniczny ID: ' + basketballEscape(drill.drill_id) : 'ID katalogowe nieznane') + '</p></div>' +
+                '<div class="text-right"><p class="font-bold">' + basketballEscape(result) + '</p><p class="text-xs" style="color:var(--muted);">' +
+                (drill.sufficient ? 'Próba wystarczająca do trendu' : 'Za mało wykonania do mocnego wniosku') + '</p></div></div></div>';
+            }).join('')
+          : '<p class="text-sm" style="color:var(--muted);">Brak wykonanych drillów. Nie pokazujemy pustych wykresów ani wymyślonych trendów.</p>') +
+        '</div>';
+
+      renderBasketballComparison(data);
+    }
+
+    function renderBasketballComparison(data) {
+      const today = new Date();
+      const toIso = function(date) { return date.toISOString().slice(0, 10); };
+      const end = new Date(today.getTime() - today.getTimezoneOffset() * 60000);
+      const refStart = new Date(end); refStart.setDate(refStart.getDate() - 29);
+      const previousEnd = new Date(refStart); previousEnd.setDate(previousEnd.getDate() - 1);
+      const previousStart = new Date(previousEnd); previousStart.setDate(previousStart.getDate() - 29);
+
+      document.getElementById('subtab-comparison').innerHTML =
+        '<div class="glass p-5 rounded-2xl">' +
+        '<p class="text-sm font-bold mb-3">Porównanie okresów</p>' +
+        '<div class="grid grid-cols-1 md:grid-cols-4 gap-3">' +
+        '<label class="text-xs">Porównywany okres od<br><input id="basketballRefStart" type="date" value="' + toIso(refStart) +
+        '" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);"></label>' +
+        '<label class="text-xs">do<br><input id="basketballRefEnd" type="date" value="' + toIso(end) +
+        '" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);"></label>' +
+        '<label class="text-xs">Okres poprzedni od<br><input id="basketballCompareStart" type="date" value="' + toIso(previousStart) +
+        '" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);"></label>' +
+        '<label class="text-xs">do<br><input id="basketballCompareEnd" type="date" value="' + toIso(previousEnd) +
+        '" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);"></label>' +
+        '</div><button type="button" onclick="applyBasketballComparison()" class="mt-3 px-4 py-2 rounded-xl text-xs font-bold" style="background:rgba(0,229,255,.12);border:1px solid rgba(0,229,255,.35);color:var(--cyan);">Porównaj</button>' +
+        '</div><div id="basketballComparisonResult"></div>';
+
+      if (data.comparison) renderBasketballComparisonResult(data.comparison);
+    }
+
+    function applyBasketballComparison() {
+      loadBasketballProgress({
+        periodStart: document.getElementById('basketballRefStart').value,
+        periodEnd: document.getElementById('basketballRefEnd').value,
+        comparisonStart: document.getElementById('basketballCompareStart').value,
+        comparisonEnd: document.getElementById('basketballCompareEnd').value
+      });
+    }
+
+    function renderBasketballComparisonResult(comparison) {
+      const el = document.getElementById('basketballComparisonResult');
+      if (!el) return;
+      const ref = comparison.reference_training || {};
+      const prev = comparison.training || {};
+      const refPct = ref.pct;
+      const prevPct = prev.pct;
+      const delta = (refPct != null && prevPct != null) ? (refPct - prevPct).toFixed(1) : null;
+      const sufficient = (ref.observations || 0) >= 3 && (prev.observations || 0) >= 3;
+      el.innerHTML = '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">' +
+        basketballMetric('Rzuty treningowe', refPct != null ? refPct + '%' : 'Brak danych',
+          'Porównywany okres: ' + (ref.observations || 0) + ' obserwacji; ' + (ref.attempts || 0) + ' prób') +
+        basketballMetric('Poprzedni okres', prevPct != null ? prevPct + '%' : 'Brak danych',
+          'Poprzedni okres: ' + (prev.observations || 0) + ' obserwacji; ' + (prev.attempts || 0) + ' prób') +
+        '</div><div class="glass p-4 rounded-2xl mt-3">' +
+        '<p class="text-sm font-bold">' + (delta == null ? 'Brak porównywalnych danych.' :
+          'Zmiana skuteczności: ' + (delta >= 0 ? '+' : '') + delta + ' pkt proc.') + '</p>' +
+        '<p class="text-xs mt-2" style="color:var(--muted);">' +
+        (sufficient ? 'Próba ma co najmniej 3 obserwacje w każdym okresie, ale nadal wymagane jest ostrożne interpretowanie.' :
+          'Próba jest za mała do mocnego wniosku o progresie.') + '</p></div>';
+    }
 
     function showSubTab(subtabId) {
       const normalized = subtabId === 'weekly' ? 'weekly-analysis' : subtabId;
@@ -13008,7 +13233,10 @@
           renderProfileTabs();
         }
       }
-      if (tabId === 'postepy') initCharts();
+      if (tabId === 'postepy') {
+        initCharts();
+        if (typeof loadBasketballProgress === 'function') loadBasketballProgress();
+      }
       if (tabId === 'kuchnia') { kitchenInit(); }
       if (tabId === 'assessment') { if (typeof window.loadEvolveAssessment === 'function') window.loadEvolveAssessment(); }
       if (tabId === 'recovery') { if (typeof window.loadEvolveRecoveryTab === 'function') window.loadEvolveRecoveryTab(); }
