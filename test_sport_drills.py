@@ -36,16 +36,16 @@ def _headers() -> dict[str, str]:
 def test_drill_search_and_target_bonus():
     headers = _headers()
 
-    search = client.get("/app/drills/search?q=rzut&sport=koszykówka&category=rzuty", headers=headers)
+    search = client.get("/app/drills/search?q=rzut&sport=koszykówka&category=Rzuty wolne", headers=headers)
     assert search.status_code == 200
     catalog = search.json()["catalog_drills"]
-    assert any(item["name"] == "Rzuty wolne — seria 10" for item in catalog)
+    assert any(item["name"] == "Rzuty wolne - seria z rutyną" for item in catalog)
 
     logged = client.post(
         "/app/drill-result",
         headers=headers,
         json={
-            "drill_name": "Rzuty wolne — seria 10",
+            "drill_name": "Rzuty wolne - seria z rutyną",
             "drill_sport": "koszykówka",
             "drill_category": "rzuty",
             "target_pct": 80,
@@ -64,6 +64,37 @@ def test_drill_search_and_target_bonus():
     history_search = client.get("/app/drills/search?q=rzut", headers=headers)
     assert history_search.status_code == 200
     assert history_search.json()["user_drills"][0]["total_sessions"] == 1
+
+
+def test_basketball_drill_catalog_filters_and_stable_ids():
+    headers = _headers()
+
+    catalog = client.get(
+        "/app/drills/catalog?sport=koszykówka&category=Ball handling&level=beginner",
+        headers=headers,
+    )
+    assert catalog.status_code == 200
+    payload = catalog.json()
+    assert payload["sport"] == "koszykówka"
+    assert len(payload["categories"]) >= 10
+    assert any(drill["id"] == "bball_stationary_crossover" for drill in payload["drills"])
+
+    detail = client.get(
+        "/app/drills/catalog/bball_stationary_crossover",
+        headers=headers,
+    )
+    assert detail.status_code == 200
+    drill = detail.json()
+    assert drill["name"] == "Crossover w miejscu"
+    assert drill["measurement"] == "czas + liczba błędów"
+    assert drill["progression"]
+    assert len(drill["execution"]) >= 4
+
+    missing = client.get(
+        "/app/drills/catalog/not-a-real-drill",
+        headers=headers,
+    )
+    assert missing.status_code == 404
 
 
 def test_drill_result_can_be_deleted_only_by_owner():

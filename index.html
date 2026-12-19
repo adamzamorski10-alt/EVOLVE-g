@@ -4685,11 +4685,27 @@
                         oninput="renderSportDrills()" class="flex-1 min-w-[180px] text-sm">
                       <select id="sportDrillCategory" onchange="renderSportDrills()" class="text-sm">
                         <option value="">Wszystkie kategorie</option>
-                        <option value="rzuty">Rzuty</option>
-                        <option value="drybling">Kozłowanie</option>
-                        <option value="podania">Podania</option>
-                        <option value="obrona">Obrona</option>
-                        <option value="motoryka">Motoryka</option>
+                        <option value="Rzuty za 3 punkty">Rzuty za 3 punkty</option>
+                        <option value="Półdystans">Półdystans</option>
+                        <option value="Rzuty wolne">Rzuty wolne</option>
+                        <option value="Catch and shoot">Catch and shoot</option>
+                        <option value="Rzuty po kozle">Rzuty po koźle</option>
+                        <option value="Ball handling">Ball handling</option>
+                        <option value="Zmiany kierunku i tempa">Zmiany kierunku i tempa</option>
+                        <option value="Wykończenia spod kosza">Wykończenia spod kosza</option>
+                        <option value="Wykończenia kontaktowe">Wykończenia kontaktowe</option>
+                        <option value="Podania i podejmowanie decyzji">Podania i podejmowanie decyzji</option>
+                        <option value="Obrona">Obrona</option>
+                        <option value="Footwork">Footwork</option>
+                        <option value="Szybkość i zwinność">Szybkość i zwinność</option>
+                        <option value="Wyskok i przygotowanie atletyczne">Wyskok i przygotowanie atletyczne</option>
+                        <option value="Sytuacje meczowe">Sytuacje meczowe</option>
+                      </select>
+                      <select id="sportDrillLevel" onchange="renderSportDrills()" class="text-sm" aria-label="Poziom trudności">
+                        <option value="">Wszystkie poziomy</option>
+                        <option value="beginner">Początkujący</option>
+                        <option value="intermediate">Średniozaawansowany</option>
+                        <option value="advanced">Zaawansowany</option>
                       </select>
                     </div>
                   </div>
@@ -27149,6 +27165,90 @@
         return;
       }
 
+      if (selectedSportKey === 'basketball') {
+        const drillQuery = (document.getElementById('sportDrillSearch')?.value || '').trim();
+        const drillCategory = (document.getElementById('sportDrillCategory')?.value || '').trim();
+        const drillLevel = (document.getElementById('sportDrillLevel')?.value || '').trim();
+        const escapeCatalogText = (value) => String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+        const params = new URLSearchParams({ sport: 'koszykówka' });
+        if (drillQuery) params.set('q', drillQuery);
+        if (drillCategory) params.set('category', drillCategory);
+        if (drillLevel) params.set('level', drillLevel);
+        container.innerHTML = '<div class="glass p-6 text-center text-gray-400">Ładowanie biblioteki drilli...</div>';
+
+        (async () => {
+          try {
+            const token = localStorage.getItem('fitai_token');
+            const response = await fetch(`/app/drills/catalog?${params.toString()}`, {
+              headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            if (!response.ok) throw new Error('Nie udało się pobrać biblioteki drilli');
+            const payload = await response.json();
+            const drills = Array.isArray(payload.drills) ? payload.drills : [];
+            const countEl = document.getElementById('sportDrillTotalCount');
+            if (countEl) countEl.textContent = `${drills.length} drilli`;
+
+            if (!drills.length) {
+              container.innerHTML = '<div class="glass p-8 text-center"><div class="text-white font-bold mb-2">Brak pasujących drilli</div><div class="text-xs text-gray-400">Zmień nazwę, kategorię lub poziom filtra.</div></div>';
+              return;
+            }
+
+            const levelLabels = {
+              beginner: 'Początkujący',
+              intermediate: 'Średniozaawansowany',
+              advanced: 'Zaawansowany',
+            };
+            container.innerHTML = `
+              <div class="glass rounded-2xl p-4 mb-4 flex items-center justify-between gap-4 flex-wrap">
+                <div><div class="font-bold text-white" style="font-family:'Syne',sans-serif;">Koszykówka</div><div class="text-xs text-gray-400">Kanoniczna biblioteka drilli</div></div>
+                <div class="text-xs text-gray-500">${drills.length} ćwiczeń</div>
+              </div>
+              <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+                ${drills.map((drill, index) => `
+                  <article class="glass rounded-2xl p-4 flex flex-col min-h-[220px]">
+                    <div class="flex items-start justify-between gap-3 mb-3">
+                      <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--cyan);">${escapeCatalogText(drill.category || '')}</div>
+                        <h3 class="text-base font-extrabold text-white mt-1">${escapeCatalogText(drill.name || '')}</h3>
+                      </div>
+                      <span class="text-[11px] px-2 py-1 rounded-full whitespace-nowrap" style="border:1px solid rgba(255,255,255,.12);color:var(--muted);">${escapeCatalogText(levelLabels[drill.level] || drill.level || '')}</span>
+                    </div>
+                    <p class="text-xs leading-relaxed flex-1" style="color:rgba(255,255,255,.68);">${escapeCatalogText(drill.goal || '')}</p>
+                    <div class="grid grid-cols-2 gap-2 mt-4 text-[11px]" style="color:var(--muted);">
+                      <div><span class="block text-white font-bold">${escapeCatalogText(drill.duration || '—')}</span>Czas</div>
+                      <div><span class="block text-white font-bold">${escapeCatalogText(drill.repetitions || drill.sets || '—')}</span>Zakres</div>
+                    </div>
+                    <div class="flex gap-2 mt-4">
+                      <button type="button" data-basketball-drill-index="${index}" data-basketball-action="info" class="btn-ghost px-3 py-2 rounded-xl text-xs font-bold flex-1">Szczegóły</button>
+                    </div>
+                  </article>
+                `).join('')}
+              </div>`;
+
+            container._basketballDrills = drills;
+            container.removeEventListener('click', window._basketballDrillsClickHandler);
+            window._basketballDrillsClickHandler = function (event) {
+              const button = event.target.closest('[data-basketball-action="info"]');
+              if (!button) return;
+              const index = Number(button.dataset.basketballDrillIndex);
+              const drill = container._basketballDrills?.[index];
+              if (drill && typeof window.showDrillInfo === 'function') window.showDrillInfo(drill);
+            };
+            container.addEventListener('click', window._basketballDrillsClickHandler);
+          } catch (error) {
+            container.innerHTML = '<div class="glass p-6 text-center text-red-300">Nie udało się pobrać biblioteki drilli.</div>';
+            const countEl = document.getElementById('sportDrillTotalCount');
+            if (countEl) countEl.textContent = '0 drilli';
+          }
+        })();
+        return;
+      }
+
       // Prefer authoritative SPORT_DRILLS if available
       const sd = window.SPORT_DRILLS || {};
       const sportData = sd[selectedSportKey];
@@ -27462,14 +27562,18 @@
       const equipmentText = equipmentArr.length ? equipmentArr.join(', ') : 'brak';
       const targetPct = safe(drill.target_pct || drill.success_rate || drill.efficiency_pct, '—');
 
-      let execution = String(drill.execution || drill.instructions || '').trim();
+      let execution = Array.isArray(drill.execution)
+        ? drill.execution.map(item => String(item).trim()).filter(Boolean).join('\n')
+        : String(drill.execution || drill.instructions || '').trim();
       if (!execution) execution = String(drill.description || drill.desc || '').trim();
       if (!execution) execution = 'Brak opisu wykonania.';
       if (execution !== 'Brak opisu wykonania.' && sentenceCount(execution) < 3) {
         execution = `${execution} Utrzymuj poprawną technikę przez cały ruch. Pracuj w kontrolowanym tempie i monitoruj jakość wykonania.`;
       }
 
-      const benefits = drill.benefits !== undefined ? drill.benefits : (drill.outcome !== undefined ? drill.outcome : null);
+      const benefits = drill.benefits !== undefined
+        ? drill.benefits
+        : (drill.outcome !== undefined ? drill.outcome : (Array.isArray(drill.skills) ? drill.skills : null));
       const progressionTip = String(drill.progression_tip || drill.progression || '').trim();
 
       const diffNorm = difficulty.toLowerCase();
@@ -27522,7 +27626,25 @@
       document.getElementById('drillInfoBadges').innerHTML = badges.join(' ');
       document.getElementById('drillInfoExecution').innerHTML = buildExecutionHtml(execution);
       document.getElementById('drillInfoBenefits').innerHTML = benefitsHtml;
-      document.getElementById('drillInfoExtras').textContent = `Czas: ${duration} | Sprzęt: ${equipmentText} | Skuteczność: ${targetPct}%`;
+      const locationText = safe(drill.location, '—');
+      const measurementText = safe(drill.measurement, '—');
+      const commonMistakes = asArray(drill.common_mistakes);
+      const variants = asArray(drill.variants);
+      const extrasParts = [
+        `Czas: ${duration}`,
+        `Sprzęt: ${equipmentText}`,
+        `Miejsce: ${locationText}`,
+        `Pomiar: ${measurementText}`,
+        `Cel: ${targetPct !== '—' ? targetPct + '%' : 'indywidualny'}`,
+      ];
+      let extrasHtml = `<div>${extrasParts.map(part => escapeHtml(part)).join(' | ')}</div>`;
+      if (commonMistakes.length) {
+        extrasHtml += `<div style="margin-top:8px;"><strong>Najczęstsze błędy:</strong><ul style="margin:4px 0 0;padding-left:18px;">${commonMistakes.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>`;
+      }
+      if (variants.length) {
+        extrasHtml += `<div style="margin-top:8px;"><strong>Warianty:</strong><ul style="margin:4px 0 0;padding-left:18px;">${variants.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>`;
+      }
+      document.getElementById('drillInfoExtras').innerHTML = extrasHtml;
 
       const progContainer = document.getElementById('drillInfoProgression');
       progContainer.innerHTML = progressionTip

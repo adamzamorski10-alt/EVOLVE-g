@@ -23,6 +23,11 @@ from app.config import (
     _XP_WORKOUT_LOGGED,
 )
 from app.database import engine, get_session
+from app.sports.drills import (
+    basketball_categories,
+    get_basketball_drill,
+    list_basketball_drills,
+)
 from app.fitness.calculations import (
     _XP_WATER_LOGGED,
     _xp_to_next_level,
@@ -175,34 +180,6 @@ _DAY_ALIASES_PL = {
     "ndz": 6,
     "niedziela": 6,
 }
-
-_SPORT_DRILL_CATALOG: list[dict[str, Any]] = [
-    {"name": "Rzuty za linią 3 pkt — runda 5 pozycji", "sport": "koszykówka", "category": "rzuty", "target_pct": 60, "total_attempts": 50},
-    {"name": "Rzuty wolne — seria 10", "sport": "koszykówka", "category": "rzuty", "target_pct": 80, "total_attempts": 100},
-    {"name": "Mid-range pull-up (step-back)", "sport": "koszykówka", "category": "rzuty", "target_pct": 55, "total_attempts": 40},
-    {"name": "Rzuty po wejściu (lay-up obie ręce)", "sport": "koszykówka", "category": "rzuty", "target_pct": 90, "total_attempts": 60},
-    {"name": "Catch-and-shoot off screen", "sport": "koszykówka", "category": "rzuty", "target_pct": 65, "total_attempts": 40},
-    {"name": "Spider Dribble", "sport": "koszykówka", "category": "drybling", "target_pct": 100, "total_attempts": None},
-    {"name": "Two-ball dribbling", "sport": "koszykówka", "category": "drybling", "target_pct": 100, "total_attempts": None},
-    {"name": "Figure-8 między nogami", "sport": "koszykówka", "category": "drybling", "target_pct": 100, "total_attempts": None},
-    {"name": "Crossover na szybkość (stoper)", "sport": "koszykówka", "category": "drybling", "target_pct": 100, "total_attempts": 60},
-    {"name": "Cone dribble", "sport": "koszykówka", "category": "drybling", "target_pct": 78, "total_attempts": 30},
-    {"name": "Outlet pass", "sport": "koszykówka", "category": "podania", "target_pct": 75, "total_attempts": 32},
-    {"name": "Three-man weave", "sport": "koszykówka", "category": "podania", "target_pct": 78, "total_attempts": 30},
-    {"name": "Shell defense", "sport": "koszykówka", "category": "obrona", "target_pct": 78, "total_attempts": 30},
-    {"name": "Weak-side defense", "sport": "koszykówka", "category": "obrona", "target_pct": 76, "total_attempts": 32},
-    {"name": "Sprint 30 m", "sport": "bieganie", "category": "sprint", "target_pct": None, "total_attempts": None},
-    {"name": "Bieg tempowy 1 km", "sport": "bieganie", "category": "wytrzymałość", "target_pct": None, "total_attempts": None},
-    {"name": "Slalom z piłką", "sport": "piłka nożna", "category": "drybling", "target_pct": 80, "total_attempts": 20},
-    {"name": "Podania po ziemi do celu", "sport": "piłka nożna", "category": "podania", "target_pct": 85, "total_attempts": 40},
-    {"name": "Serwis do stref", "sport": "tenis", "category": "serwis", "target_pct": 65, "total_attempts": 50},
-    {"name": "Forehand cross-court", "sport": "tenis", "category": "uderzenia", "target_pct": 70, "total_attempts": 40},
-    {"name": "Praca nóg na drabince", "sport": "boks", "category": "footwork", "target_pct": None, "total_attempts": None},
-    {"name": "Jab-cross na tarczach", "sport": "boks", "category": "technika", "target_pct": 85, "total_attempts": 60},
-    {"name": "Zagrywka flot", "sport": "siatkówka", "category": "zagrywka", "target_pct": 70, "total_attempts": 30},
-    {"name": "Przyjęcie po skosie", "sport": "siatkówka", "category": "przyjęcie", "target_pct": 75, "total_attempts": 40},
-]
-
 
 def _web_user_key(identity_id: str) -> str:
     return f"web:{identity_id}"
@@ -1761,15 +1738,46 @@ def log_drill_result(
     }
 
 
+@router.get("/drills/catalog", tags=["sport"])
+def get_drill_catalog(
+    sport: Optional[str] = None,
+    category: Optional[str] = None,
+    level: Optional[str] = None,
+    q: Optional[str] = None,
+    user: UserDB = Depends(get_current_user),
+):
+    """Browse the canonical basketball drill catalog."""
+    sport_norm = (sport or "").strip().lower()
+    if sport_norm and sport_norm not in {"koszykówka", "basketball"}:
+        return {"sport": sport, "categories": [], "drills": []}
+
+    drills = list_basketball_drills(q=q, category=category, level=level)
+    return {
+        "sport": "koszykówka",
+        "categories": basketball_categories(),
+        "drills": drills,
+    }
+
+
+@router.get("/drills/catalog/{drill_id}", tags=["sport"])
+def get_drill_detail(drill_id: str, user: UserDB = Depends(get_current_user)):
+    """Open one canonical drill by stable ID."""
+    drill = get_basketball_drill(drill_id)
+    if not drill:
+        raise HTTPException(status_code=404, detail="Drill not found")
+    return drill
+
+
 @router.get("/drills/search", tags=["sport"])
 def search_drills(
     sport: Optional[str] = None,
     category: Optional[str] = None,
+    level: Optional[str] = None,
     q: Optional[str] = None,
     user: UserDB = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    """Wyszukuje drille z historii użytkownika i statycznego katalogu."""
+    """Wyszukuje drille z historii użytkownika i kanonicznego katalogu."""
     try:
         q_norm = (q or "").strip().lower()
         sport_norm = (sport or "").strip().lower()
@@ -1795,15 +1803,11 @@ def search_drills(
                 }
             user_drills_map[name_key]["total_sessions"] += 1
 
-        catalog_drills = []
-        for item in _SPORT_DRILL_CATALOG:
-            if sport_norm and sport_norm not in str(item["sport"]).lower():
-                continue
-            if category_norm and category_norm not in str(item["category"]).lower():
-                continue
-            if q_norm and q_norm not in str(item["name"]).lower():
-                continue
-            catalog_drills.append(item)
+        catalog_drills = (
+            list_basketball_drills(q=q, category=category, level=level)
+            if not sport_norm or sport_norm in {"koszykówka", "basketball"}
+            else []
+        )
 
         return {
             "user_drills": list(user_drills_map.values()),

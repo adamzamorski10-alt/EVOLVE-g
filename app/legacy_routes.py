@@ -28,6 +28,8 @@ from sqlalchemy import text as _text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session, select
 
+from app.sports.drills import list_basketball_drills
+
 from app.auth import _rate_limit_key, get_current_user
 from app.config import AI_RATE_PER_HOUR, AI_RATE_PER_MINUTE, JWT_ALGORITHM, JWT_EXPIRE_MINUTES, JWT_SECRET_KEY
 from app.database import engine
@@ -360,74 +362,43 @@ def _enrich_exercises_with_progression(
 
 # ─── Sports Drills Database ───────────────────────────────────────────────────
 
+_LEGACY_CATEGORY_MAP = {
+    "Rzuty za 3 punkty": "rzuty",
+    "Rzuty wolne": "rzuty",
+    "Półdystans": "rzuty",
+    "Catch and shoot": "rzuty",
+    "Rzuty po kozle": "rzuty",
+    "Ball handling": "drybling",
+    "Zmiany kierunku i tempa": "drybling",
+    "Wykończenia spod kosza": "rzuty",
+    "Wykończenia kontaktowe": "rzuty",
+    "Podania i podejmowanie decyzji": "podania",
+    "Obrona": "obrona",
+    "Footwork": "drybling",
+    "Szybkość i zwinność": "motoryka",
+    "Wyskok i przygotowanie atletyczne": "motoryka",
+    "Sytuacje meczowe": "rzuty",
+}
+
+_LEGACY_BASKETBALL_DRILLS: dict[str, list[dict]] = {
+    "rzuty": [],
+    "drybling": [],
+    "podania": [],
+    "obrona": [],
+    "motoryka": [],
+}
+for _drill in list_basketball_drills():
+    _legacy_category = _LEGACY_CATEGORY_MAP.get(_drill["category"], "rzuty")
+    _LEGACY_BASKETBALL_DRILLS[_legacy_category].append({
+        "id": _drill["id"],
+        "name": _drill["name"],
+        "total_attempts": 20,
+        "description": _drill["goal"],
+        "progression_tip": _drill["progression"],
+    })
+
 SPORT_DRILLS_DB: dict[str, dict[str, list[dict]]] = {
-    "koszykówka": {
-        "rzuty": [
-            {
-                "name": "Rzuty osobiste",
-                "total_attempts": 20,
-                "description": "Standardowe rzuty wolne z linii rzutów osobistych.",
-                "progression_tip": "Cel: >=15/20 (75%) przez 2 sesje z rzędu -> zwiększ do 25 prób.",
-                "video_url": "https://www.youtube.com/embed/SYqEkm83i-s",
-            },
-            {
-                "name": "Rzuty za 3 punkty",
-                "total_attempts": 20,
-                "description": "5 rzutów z 4 różnych pozycji za łukiem (corners, wings, top).",
-                "progression_tip": "Cel: >=10/20 (50%) -> dodaj 5 prób lub utrudnij pozycje.",
-                "video_url": "https://www.youtube.com/embed/SfTLSvFkFak",
-            },
-            {
-                "name": "Rzuty z odchylenia",
-                "total_attempts": 15,
-                "description": "Mid-range pull-up jump shot po jednym lub dwóch krokach.",
-                "progression_tip": "Cel: >=10/15 (67%) -> dodaj obrońcę lub skróć czas wykonania.",
-            },
-            {
-                "name": "Mikan Drill",
-                "total_attempts": 40,
-                "description": "Naprzemienne layupy z obu stron tablicy (20 z lewej + 20 z prawej).",
-                "progression_tip": "Cel: >=34/40 (85%) -> przejdź do Power Mikan (po zbiórce).",
-                "video_url": "https://www.youtube.com/embed/pJCGCEol1K0",
-            },
-        ],
-        "drybling": [
-            {
-                "name": "Figure-8 Dribbling",
-                "total_attempts": 10,
-                "description": "Ósemka między nogami – 10 pełnych okrążeń bez zgubienia piłki.",
-                "progression_tip": "Cel: 10/10 bez błędu -> przyspiesz tempo lub zamknij oczy.",
-            },
-            {
-                "name": "Stationary Crossover",
-                "total_attempts": 20,
-                "description": "Crossover przed ciałem – 20 powtórzeń na stronę.",
-                "progression_tip": "Cel: 20/20 -> wprowadź krok do przodu (live dribble).",
-            },
-        ],
-        "obrona": [
-            {
-                "name": "Defensive Slides",
-                "total_attempts": 10,
-                "description": "10 powtórzeń ślizgów obronnych w obie strony (bez krzyżowania nóg).",
-                "progression_tip": "Cel: 10/10 ze stabilną pozycją -> dodaj zmianę kierunku.",
-            },
-        ],
-        "motoryka": [
-            {
-                "name": "Sprint 30 m",
-                "total_attempts": 6,
-                "description": "6 maksymalnych sprintów na 30 m z pełnym odpoczynkiem między próbami.",
-                "progression_tip": "Cel: poprawiaj średni czas przy zachowaniu jakości startu i techniki.",
-            },
-            {
-                "name": "Wyskok dosiężny",
-                "total_attempts": 8,
-                "description": "8 maksymalnych wyskoków dosiężnych z pełnym odpoczynkiem.",
-                "progression_tip": "Cel: utrzymuj wysoką jakość każdego skoku; przerwij serię przy wyraźnym spadku wysokości.",
-            },
-        ],
-    },
+    "koszykówka": _LEGACY_BASKETBALL_DRILLS,
 }
 
 _DRILL_ACCURACY_HIGH = 0.70   # >=70% trafień -> łatwe -> progresja w górę
