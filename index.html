@@ -4344,320 +4344,167 @@
 
               <!-- ══════════ SPORT CATEGORY ══════════ -->
 
-              <!-- Sport > Informacje (Basketball Court + Insights) -->
+              <!-- Sport > Boisko / Przegląd 2.0 -->
               <div class="plan-tab-panel" id="panel-sport-informacje">
-                <div class="space-y-5">
-                  <div class="glass rounded-2xl p-3 flex flex-wrap items-center gap-2"
-                    style="border:1px solid rgba(0,229,255,0.14);">
-                    <span class="text-[11px] font-bold uppercase tracking-wider mr-1"
-                      style="color:var(--muted);">Sport</span>
-                    <button class="px-4 py-2 rounded-xl text-xs font-bold" onclick="switchPlanTab('sport','informacje')"
-                      style="background:rgba(0,229,255,0.12);border:1px solid rgba(0,229,255,0.35);color:var(--cyan);">🏀
-                      Koszykówka</button>
-                    <button class="px-4 py-2 rounded-xl text-xs font-bold opacity-50 cursor-not-allowed" disabled>⚽
-                      Piłka nożna · wkrótce</button>
-                    <button class="px-4 py-2 rounded-xl text-xs font-bold opacity-50 cursor-not-allowed" disabled>🎾
-                      Tenis · wkrótce</button>
-                    <button class="px-4 py-2 rounded-xl text-xs font-bold opacity-50 cursor-not-allowed" disabled>🏐
-                      Siatkówka · wkrótce</button>
-                  </div>
-                  <!-- Sport header -->
-                  <div class="flex items-center gap-4 flex-wrap">
-                    <div class="flex items-center gap-3 flex-1">
-                      <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl"
-                        style="background:linear-gradient(135deg,rgba(0,229,255,0.2),rgba(124,58,237,0.2));border:1px solid rgba(0,229,255,0.3);">
-                        🏀</div>
-                      <div>
-                        <h2 class="text-xl font-extrabold text-white" style="font-family:'Syne',sans-serif;">Koszykówka
-                        </h2>
-                        <p class="text-xs" style="color:var(--muted);">Interaktywna mapa boiska i metryki sesji</p>
-                      </div>
+                <div class="space-y-5" id="sportOverviewDashboard">
+                  <div class="flex items-start justify-between gap-4 flex-wrap">
+                    <div>
+                      <p class="text-[11px] font-bold uppercase tracking-[0.18em]" style="color:var(--cyan);">Koszykówka</p>
+                      <h2 class="text-2xl font-extrabold text-white mt-1" style="font-family:'Syne',sans-serif;">Przegląd zawodnika</h2>
+                      <p class="text-xs mt-1" style="color:var(--muted);">Aktualny profil, priorytety i najnowsze dane z boiska.</p>
                     </div>
-                    <div class="flex items-center gap-2.5">
-                      <button onclick="openCanonicalBasketballProfile()"
-                        class="btn-ghost px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-1.5"
-                        style="border:1px solid rgba(0,229,255,0.25);">
-                        <span>🏀</span> Profil zawodnika
-                      </button>
-                      <button onclick="openQuickShotModal()"
-                        class="btn-neon px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2">
-                        <span>🎯</span> Dodaj serię rzutową
-                      </button>
+                    <div class="flex items-center gap-2">
+                      <button onclick="openCanonicalBasketballProfile()" class="btn-ghost px-4 py-2.5 rounded-xl text-xs font-bold">Edytuj profil</button>
+                      <button onclick="openQuickShotModal()" class="btn-neon px-4 py-2.5 rounded-xl text-xs font-bold">Dodaj wynik</button>
                     </div>
                   </div>
 
-                  <div id="sportAthletePanel" class="glass rounded-3xl p-5"
-                    style="border:1px solid rgba(124,58,237,0.28);background:linear-gradient(135deg,rgba(124,58,237,0.07),rgba(0,229,255,0.03));">
-                    <div class="flex items-start justify-between gap-4 flex-wrap">
-                      <div>
-                        <p class="text-[11px] font-bold uppercase tracking-widest" style="color:var(--violet);">Panel
-                          zawodnika</p>
-                        <h3 id="sportAthleteTitle" class="text-lg font-extrabold text-white mt-1">Profil wymaga
-                          uzupełnienia</h3>
-                        <p id="sportAthleteStatus" class="text-xs mt-1" style="color:var(--muted);">Uzupełnij dane i
-                          wykonaj test początkowy, aby odblokować ocenę.</p>
-                      </div>
-                      <div class="flex gap-2 flex-wrap">
-                        <button onclick="openSportAthleteAssessment()"
-                          class="btn-neon px-4 py-2.5 rounded-xl text-xs font-bold">🧪 Wykonaj test początkowy</button>
-                        <button onclick="openCanonicalBasketballProfile()"
-                          class="btn-ghost px-4 py-2.5 rounded-xl text-xs font-bold">✏️ Edytuj profil</button>
-                      </div>
-                    </div>
-                    <div id="sportAthleteRatingGrid"
-                      class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 mt-5"></div>
-                    <div id="sportAthleteDetails" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4"></div>
-                  </div>
-
-                  <!-- Basketball Court SVG -->
-                  <div class="glass rounded-3xl p-5"
-                    style="background:linear-gradient(135deg,rgba(0,229,255,0.04) 0%,rgba(124,58,237,0.06) 100%);border:1px solid rgba(0,229,255,0.15);">
-                    <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
-                      <h3 class="text-sm font-bold uppercase tracking-wider" style="color:var(--cyan);">📍 Mapa boiska —
-                        skuteczność rzutów</h3>
-                      <div class="flex items-center gap-3 text-xs" style="color:var(--muted);">
-                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full inline-block"
-                            style="background:#ef4444;"></span> &lt;50%</span>
-                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full inline-block"
-                            style="background:#f59e0b;"></span> 50-69%</span>
-                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full inline-block"
-                            style="background:#10b981;"></span> ≥70%</span>
-                      </div>
-                    </div>
-                    <!-- SVG Basketball Court -->
-                    <div class="w-full flex justify-center">
-                      <svg id="basketballCourtSVG" viewBox="0 0 320 480"
-                        style="width:100%;max-width:420px;border-radius:16px;background:#1a2433;"
-                        xmlns="http://www.w3.org/2000/svg" role="img"
-                        aria-label="Połowa boiska koszykarskiego z klikalnymi strefami rzutów">
-                        <style>
-                          .court-zone circle {
-                            transition: fill .2s, stroke .2s, transform .2s
-                          }
-
-                          .court-zone:hover circle {
-                            transform: scale(1.18);
-                            transform-origin: center;
-                            stroke-width: 3
-                          }
-
-                          .court-label {
-                            font: 600 9px Inter, sans-serif;
-                            fill: #9fb2ad;
-                            letter-spacing: .04em
-                          }
-                        </style>
-                        <!-- Court outline -->
-                        <rect x="12" y="12" width="296" height="456" rx="14" fill="#183c31" stroke="#3b7657"
-                          stroke-width="2" />
-                        <path d="M12 92H308M12 388H308" stroke="#2c6248" stroke-width="1" stroke-dasharray="4 6" />
-                        <path d="M74 468V402H246V468M74 402V312H246V402" fill="none" stroke="#5d9b6b"
-                          stroke-width="1.5" />
-                        <path d="M101 312 A59 59 0 0 0 219 312M101 312 A59 59 0 0 1 219 312" fill="none"
-                          stroke="#5d9b6b" stroke-width="1.5" />
-                        <path d="M42 468V280 A118 118 0 0 1 278 280V468" fill="none" stroke="#5d9b6b"
-                          stroke-width="1.5" />
-                        <rect x="146" y="446" width="28" height="5" rx="2" fill="#f59e0b" />
-                        <circle cx="160" cy="438" r="7" fill="none" stroke="#f59e0b" stroke-width="2" />
-                        <text x="160" y="28" text-anchor="middle" class="court-label">POŁOWA BOISKA · WIDOK OD
-                          KOSZA</text>
-
-                        <!-- ── Shot Zone Hotspots (interactive) ── -->
-                        <!-- Zone: Free Throws (FT) -->
-                        <g class="court-zone" data-zone="ft" onclick="courtZoneClick('ft')" style="cursor:pointer;">
-                          <circle id="zone-ft" cx="160" cy="312" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="160" y="316" text-anchor="middle" class="court-label">FT</text>
-                          <text id="zone-ft-pct" x="160" y="332" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                        <!-- Zone: Left Corner 3 -->
-                        <g class="court-zone" data-zone="corner_l" onclick="courtZoneClick('corner_l')"
-                          style="cursor:pointer;">
-                          <circle id="zone-corner_l" cx="38" cy="176" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="38" y="180" text-anchor="middle" class="court-label">RÓG</text>
-                          <text id="zone-corner_l-pct" x="38" y="196" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                        <!-- Zone: Right Corner 3 (mirrored) -->
-                        <g class="court-zone" data-zone="corner_r" onclick="courtZoneClick('corner_r')"
-                          style="cursor:pointer;">
-                          <circle id="zone-corner_r" cx="282" cy="176" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="282" y="180" text-anchor="middle" class="court-label">RÓG</text>
-                          <text id="zone-corner_r-pct" x="282" y="196" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                        <!-- Zone: Wing 3 Left -->
-                        <g class="court-zone" data-zone="wing_l" onclick="courtZoneClick('wing_l')"
-                          style="cursor:pointer;">
-                          <circle id="zone-wing_l" cx="76" cy="286" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="76" y="290" text-anchor="middle" class="court-label">45°</text>
-                          <text id="zone-wing_l-pct" x="76" y="306" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                        <!-- Zone: Wing 3 Right -->
-                        <g class="court-zone" data-zone="wing_r" onclick="courtZoneClick('wing_r')"
-                          style="cursor:pointer;">
-                          <circle id="zone-wing_r" cx="244" cy="286" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="244" y="290" text-anchor="middle" class="court-label">45°</text>
-                          <text id="zone-wing_r-pct" x="244" y="306" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                        <!-- Zone: Top 3 -->
-                        <g class="court-zone" data-zone="top3" onclick="courtZoneClick('top3')" style="cursor:pointer;">
-                          <circle id="zone-top3" cx="160" cy="112" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="160" y="116" text-anchor="middle" class="court-label">TOP 3</text>
-                          <text id="zone-top3-pct" x="160" y="132" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                        <!-- Zone: Mid-range -->
-                        <g class="court-zone" data-zone="mid" onclick="courtZoneClick('mid')" style="cursor:pointer;">
-                          <circle id="zone-mid" cx="160" cy="248" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="160" y="252" text-anchor="middle" class="court-label">MID</text>
-                          <text id="zone-mid-pct" x="160" y="268" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                        <!-- Zone: Paint / Close Range -->
-                        <g class="court-zone" data-zone="paint" onclick="courtZoneClick('paint')"
-                          style="cursor:pointer;">
-                          <circle id="zone-paint" cx="160" cy="370" r="10" fill="rgba(100,116,139,0.3)"
-                            stroke="rgba(100,116,139,0.55)" stroke-width="2" class="zone-circle" />
-                          <text x="160" y="374" text-anchor="middle" class="court-label">PAINT</text>
-                          <text id="zone-paint-pct" x="160" y="390" text-anchor="middle" class="court-label">-</text>
-                        </g>
-                      </svg>
-                    </div>
-                    <!-- Zone detail tooltip area -->
-                    <div id="courtZoneDetail" class="mt-4 hidden">
-                      <div class="glass p-4 rounded-2xl flex items-center gap-4 flex-wrap">
-                        <div class="flex-1">
-                          <p id="courtZoneName" class="font-bold text-white text-sm"></p>
-                          <p id="courtZoneInfo" class="text-xs mt-1" style="color:var(--muted);"></p>
-                        </div>
-                        <div class="flex gap-3">
-                          <div class="text-center">
-                            <p id="courtZonePct" class="text-2xl font-extrabold"
-                              style="font-family:'Syne',sans-serif;color:var(--cyan);">-</p>
-                            <p class="text-xs text-gray-500">skuteczność</p>
+                  <section class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,.45fr)] gap-4">
+                    <div class="glass rounded-3xl p-6 relative overflow-hidden"
+                      style="border:1px solid rgba(0,229,255,.18);background:linear-gradient(135deg,rgba(0,229,255,.08),rgba(124,58,237,.045) 58%,rgba(255,255,255,.02));">
+                      <div class="flex items-center gap-5">
+                        <div id="sportOverviewAvatar" class="w-20 h-20 shrink-0 rounded-[22px] flex items-center justify-center text-2xl font-extrabold"
+                          style="background:linear-gradient(145deg,#22d3ee,#2563eb);color:#07111f;box-shadow:0 16px 35px rgba(37,99,235,.22);">—</div>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <h3 id="sportOverviewName" class="text-xl font-extrabold text-white" style="font-family:'Syne',sans-serif;">Zawodnik</h3>
+                            <span id="sportOverviewStatus" class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider" style="background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.22);">Profil do uzupełnienia</span>
                           </div>
-                          <div class="text-center">
-                            <p id="courtZoneAttempts" class="text-2xl font-extrabold text-white"
-                              style="font-family:'Syne',sans-serif;">0</p>
-                            <p class="text-xs text-gray-500">prób</p>
+                          <p id="sportOverviewIdentity" class="text-sm mt-2" style="color:var(--muted);">Pozycja i drużyna nie zostały jeszcze ustawione.</p>
+                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+                            <div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
+                              <p class="text-[10px] uppercase tracking-wider text-gray-500">Pozycja</p>
+                              <p id="sportOverviewPosition" class="text-sm font-bold text-white mt-1">—</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
+                              <p class="text-[10px] uppercase tracking-wider text-gray-500">Ręka</p>
+                              <p id="sportOverviewHand" class="text-sm font-bold text-white mt-1">—</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
+                              <p class="text-[10px] uppercase tracking-wider text-gray-500">Wyskok</p>
+                              <p id="sportOverviewJump" class="text-sm font-bold text-white mt-1">—</p>
+                            </div>
+                            <div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
+                              <p class="text-[10px] uppercase tracking-wider text-gray-500">Gotowość</p>
+                              <p id="sportOverviewReadiness" class="text-sm font-bold text-white mt-1">—</p>
+                            </div>
                           </div>
                         </div>
-                        <button onclick="openQuickShotModal(document.getElementById('courtZoneName').textContent)"
-                          class="btn-ghost px-4 py-2 rounded-xl text-xs font-bold">+ Dodaj serię</button>
                       </div>
                     </div>
-                  </div>
 
-                  <!-- ── Profil zawodnika (Sport) ── -->
-                  <div class="glass rounded-3xl p-6 relative overflow-hidden"
-                    style="border:1px solid rgba(0,229,255,0.2);background:linear-gradient(135deg,rgba(0,229,255,0.03) 0%,rgba(124,58,237,0.05) 100%);">
-                    <div class="flex items-center justify-between flex-wrap gap-4 mb-4">
-                      <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-xl"
-                          style="background:rgba(0,229,255,0.1);border:1px solid rgba(0,229,255,0.25);">
-                          🏀
-                        </div>
+                    <aside class="glass rounded-3xl p-5 flex flex-col justify-between"
+                      style="border:1px solid rgba(245,158,11,.18);background:linear-gradient(145deg,rgba(245,158,11,.07),rgba(255,255,255,.018));">
+                      <div>
+                        <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:#fbbf24;">Najbliższy krok</p>
+                        <h3 id="sportOverviewNextTitle" class="text-lg font-extrabold text-white mt-2">Uzupełnij profil koszykarski</h3>
+                        <p id="sportOverviewNextText" class="text-xs leading-relaxed mt-2" style="color:var(--muted);">Dane pozycji i drużyny pozwolą EVOLVE lepiej interpretować priorytety.</p>
+                      </div>
+                      <button id="sportOverviewNextAction" onclick="openCanonicalBasketballProfile()" class="btn-neon w-full mt-5 py-2.5 rounded-xl text-xs font-bold">Uzupełnij profil</button>
+                    </aside>
+                  </section>
+
+                  <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="glass rounded-2xl p-4">
+                      <p class="text-[10px] uppercase tracking-wider text-gray-500">Ocena ogólna</p>
+                      <div class="flex items-end justify-between gap-2 mt-2">
+                        <p id="sportOverviewOverall" class="text-3xl font-extrabold text-white">—</p>
+                        <span id="sportOverviewOverallHint" class="text-[10px] text-gray-500 pb-1">Brak testu</span>
+                      </div>
+                    </div>
+                    <div class="glass rounded-2xl p-4">
+                      <p class="text-[10px] uppercase tracking-wider text-gray-500">Suma rzutów</p>
+                      <div class="flex items-end justify-between gap-2 mt-2">
+                        <p id="sportOverviewShots" class="text-3xl font-extrabold text-white">—</p>
+                        <span class="text-[10px] text-gray-500 pb-1">z zapisów</span>
+                      </div>
+                    </div>
+                    <div class="glass rounded-2xl p-4">
+                      <p class="text-[10px] uppercase tracking-wider text-gray-500">Skuteczność</p>
+                      <div class="flex items-end justify-between gap-2 mt-2">
+                        <p id="sportOverviewAccuracy" class="text-3xl font-extrabold text-white">—</p>
+                        <span class="text-[10px] text-gray-500 pb-1">łączona</span>
+                      </div>
+                    </div>
+                    <div class="glass rounded-2xl p-4">
+                      <p class="text-[10px] uppercase tracking-wider text-gray-500">Aktywność</p>
+                      <div class="flex items-end justify-between gap-2 mt-2">
+                        <p id="sportOverviewActivity" class="text-3xl font-extrabold text-white">—</p>
+                        <span class="text-[10px] text-gray-500 pb-1">30 dni</span>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)] gap-4">
+                    <div class="glass rounded-3xl p-5">
+                      <div class="flex items-start justify-between gap-3 mb-4">
                         <div>
-                          <h3 class="text-base font-extrabold text-white" style="font-family:'Syne',sans-serif;">Profil
-                            Zawodnika & Parametry Sportowe</h3>
-                          <p class="text-xs text-gray-400">Pozycja na boisku, dominująca ręka, wyskok dosiężny i klub
-                          </p>
+                          <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--cyan);">Profil rozwoju</p>
+                          <h3 class="text-base font-extrabold text-white mt-1">Mocne strony i priorytety</h3>
+                        </div>
+                        <button onclick="openSportAthleteAssessment()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Wykonaj test</button>
+                      </div>
+                      <div class="grid md:grid-cols-2 gap-3">
+                        <div class="rounded-2xl p-4" style="background:rgba(16,185,129,.055);border:1px solid rgba(16,185,129,.14);">
+                          <p class="text-[10px] uppercase tracking-wider text-emerald-300">Mocne strony</p>
+                          <div id="sportOverviewStrengths" class="mt-3 space-y-2">
+                            <p class="text-xs text-gray-500">Oceny pojawią się po wykonaniu testu lub zapisaniu wystarczającej liczby wyników.</p>
+                          </div>
+                        </div>
+                        <div class="rounded-2xl p-4" style="background:rgba(245,158,11,.055);border:1px solid rgba(245,158,11,.14);">
+                          <p class="text-[10px] uppercase tracking-wider text-amber-300">Obszar do poprawy</p>
+                          <div id="sportOverviewImprovements" class="mt-3 space-y-2">
+                            <p class="text-xs text-gray-500">EVOLVE nie wyciągnie wniosków z pojedynczego lub zbyt małego zestawu prób.</p>
+                          </div>
                         </div>
                       </div>
-                      <button onclick="openCanonicalBasketballProfile()"
-                        class="btn-neon px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
-                        <span>✏️</span> Edytuj profil w Profilu
-                      </button>
                     </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="sportProfileStatsGrid">
-                      <div class="rounded-2xl p-3.5"
-                        style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">
-                        <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Pozycja</p>
-                        <p id="spDisplayPosition" class="text-base font-extrabold text-cyan-400 mt-1">Rozgrywający (PG)
-                        </p>
-                      </div>
-                      <div class="rounded-2xl p-3.5"
-                        style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">
-                        <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Ręka rzutowa</p>
-                        <p id="spDisplayHand" class="text-base font-extrabold text-white mt-1">Prawa</p>
-                      </div>
-                      <div class="rounded-2xl p-3.5"
-                        style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">
-                        <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Wyskok / Vert</p>
-                        <p id="spDisplayJump" class="text-base font-extrabold text-purple-400 mt-1">70 cm</p>
-                      </div>
-                      <div class="rounded-2xl p-3.5"
-                        style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">
-                        <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Klub / Liga</p>
-                        <p id="spDisplayClub" class="text-base font-extrabold text-white mt-1">Niezrzeszony</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Quick insights -->
-                  <div id="sportInsightsGrid" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
-
-                  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    <div class="glass rounded-2xl p-5">
-                      <div class="flex items-center justify-between gap-3 mb-3">
+                    <div class="glass rounded-3xl p-5">
+                      <div class="flex items-start justify-between gap-3">
                         <div>
-                          <h3 class="text-sm font-bold uppercase tracking-wider" style="color:var(--cyan);">⚡ Gotowość
-                            do treningu</h3>
-                          <p id="sportReadinessHint" class="text-xs text-gray-500 mt-1">Pobieranie danych regeneracji…
-                          </p>
+                          <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--violet);">Cel aktywny</p>
+                          <h3 id="sportOverviewGoalTitle" class="text-base font-extrabold text-white mt-1">Brak ustawionego celu</h3>
                         </div>
-                        <p id="sportReadinessScore" class="text-3xl font-extrabold text-white">—</p>
+                        <button onclick="openSportGoalEditor()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Edytuj</button>
                       </div>
-                      <div class="h-2 rounded-full bg-white/5 overflow-hidden">
-                        <div id="sportReadinessBar" class="h-full rounded-full transition-all"
-                          style="width:0%;background:linear-gradient(90deg,var(--cyan),var(--violet));"></div>
+                      <p id="sportOverviewGoalMeta" class="text-xs mt-2" style="color:var(--muted);">Ustal pierwszy cel, aby zobaczyć postęp i priorytet.</p>
+                      <div id="sportOverviewGoalProgress" class="mt-5">
+                        <div class="h-2 rounded-full overflow-hidden" style="background:rgba(255,255,255,.06);">
+                          <div class="h-full rounded-full" style="width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div>
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-2">Brak danych o realizacji.</p>
                       </div>
-                      <div id="sportReadinessSignals" class="grid grid-cols-2 gap-2 mt-4"></div>
                     </div>
-                    <div class="glass rounded-2xl p-5">
-                      <div class="flex items-center justify-between gap-3 mb-3">
+                  </section>
+
+                  <section class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)] gap-4">
+                    <div class="glass rounded-3xl p-5">
+                      <div class="flex items-center justify-between gap-3 mb-4">
                         <div>
-                          <h3 class="text-sm font-bold uppercase tracking-wider" style="color:var(--violet);">🎯 Cel
-                            koszykarski</h3>
-                          <p id="sportGoalSummary" class="text-xs text-gray-500 mt-1">Ustaw cel, aby dopasować
-                            rekomendacje.</p>
+                          <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--cyan);">Ostatnie mecze</p>
+                          <h3 class="text-base font-extrabold text-white mt-1">Wyniki i Box Score</h3>
                         </div>
-                        <button onclick="openSportGoalEditor()"
-                          class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold">Ustaw cel</button>
+                        <button onclick="switchPlanTab('sport','mecze')" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Wszystkie mecze</button>
                       </div>
-                      <div id="sportGoalProgress" class="text-xs text-gray-400">Brak aktywnego celu.</div>
+                      <div id="sportOverviewRecentGames" class="space-y-2">
+                        <p class="text-xs text-gray-500">Nie zapisano jeszcze żadnego meczu.</p>
+                      </div>
                     </div>
-                  </div>
 
-                  <!-- Suggested drills -->
-                  <div class="glass rounded-2xl p-5" id="sportSuggestedDrills">
-                    <h3 class="text-sm font-bold uppercase tracking-wider mb-4" style="color:var(--violet);">💡
-                      Sugerowane drille dziś</h3>
-                    <div id="sportSuggestedDrillsList" class="space-y-2">
-                      <p class="text-xs text-gray-500 italic">Zaloguj pierwsze sesje rzutowe aby zobaczyć sugestie…</p>
+                    <div class="glass rounded-3xl p-5">
+                      <div class="flex items-center justify-between gap-3 mb-4">
+                        <div>
+                          <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--violet);">Ostatnia aktywność</p>
+                          <h3 class="text-base font-extrabold text-white mt-1">Wykonane drille i wyniki</h3>
+                        </div>
+                        <button onclick="switchPlanTab('sport','drille')" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Biblioteka</button>
+                      </div>
+                      <div id="sportOverviewRecentActivity" class="space-y-2">
+                        <p class="text-xs text-gray-500">Brak zapisanej aktywności koszykarskiej.</p>
+                      </div>
                     </div>
-                  </div>
-                  <div class="glass rounded-2xl p-5">
-                    <h3 class="text-sm font-bold uppercase tracking-wider mb-3" style="color:var(--cyan);">🧠 Dlaczego
-                      to rekomendujemy?</h3>
-                    <div id="sportRecommendationReasons" class="space-y-2">
-                      <p class="text-xs text-gray-500 italic">Uzupełnij test lub dodaj logi, aby zobaczyć uzasadnienie.
-                      </p>
-                    </div>
-                  </div>
-
-                  <!-- Recent sessions summary -->
-                  <div class="glass rounded-2xl p-5">
-                    <h3 class="text-sm font-bold uppercase tracking-wider mb-4" style="color:var(--muted);">📅 Ostatnie
-                      sesje</h3>
-                    <div id="sportRecentSessions" class="space-y-2">
-                      <p class="text-xs text-gray-500 italic">Brak sesji. Dodaj pierwszą serię rzutową →</p>
-                    </div>
-                  </div>
+                  </section>
                 </div>
               </div>
 
@@ -13279,6 +13126,7 @@
         if (cat === 'sport') {
           if (sub === 'informacje') {
             setTimeout(() => {
+              if (typeof renderSportOverviewDashboard === 'function') renderSportOverviewDashboard();
               if (typeof renderBasketballCourt === 'function') renderBasketballCourt();
               if (typeof renderSportInsights === 'function') renderSportInsights();
               if (typeof renderSportProfileCard === 'function') renderSportProfileCard();
@@ -13998,6 +13846,7 @@
         syncBasketballSportState(canonical);
         renderCanonicalBasketballCard(canonical);
         if (typeof window.renderSportAthletePanel === 'function') window.renderSportAthletePanel();
+        if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
         basketballProfileMessage('Profil koszykarski zapisany na serwerze.', false);
       } catch (error) {
         basketballProfileMessage('Nie udało się zapisać profilu: ' + error.message, true);
@@ -37847,6 +37696,184 @@
     window.loadEvolveSportState = loadSt;
     window.saveEvolveSportState = saveSt;
 
+    function setOverviewText(id, value) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = value;
+    }
+
+    window.renderSportOverviewDashboard = function () {
+      var state = loadSt();
+      var athlete = state.athlete || {};
+      var profile = typeof getCurrentProfile === 'function' ? (getCurrentProfile() || {}) : {};
+      var ratings = athlete.ratings || {};
+      var history = (state.drill_history || []).filter(function (item) {
+        return item.drill_sport === 'koszykówka' || item.drill_sport === 'basketball' || !item.drill_sport;
+      });
+
+      var name = athlete.name || athlete.full_name || profile.full_name || profile.nickname || profile.name || 'Zawodnik';
+      var position = athlete.position || athlete.primary_position || '—';
+      var hand = athlete.hand || athlete.dominant_hand;
+      hand = hand === 'right' || hand === 'Prawa' ? 'Prawa'
+        : hand === 'left' || hand === 'Lewa' ? 'Lewa'
+        : hand === 'both' || hand === 'Oburęczny' ? 'Oburęczna'
+        : '—';
+      var team = athlete.team || athlete.club || '—';
+      var jersey = athlete.jersey_number != null ? ' #' + athlete.jersey_number : '';
+      var standingJump = athlete.currentStandingJumpHeightCm;
+      var approachJump = athlete.currentApproachJumpHeightCm;
+      var jumpValue = standingJump != null ? standingJump + ' cm'
+        : approachJump != null ? approachJump + ' cm'
+        : '—';
+
+      setOverviewText('sportOverviewName', name);
+      setOverviewText('sportOverviewAvatar', String(name).trim().split(/\s+/).map(function (part) { return part[0] || ''; }).join('').slice(0, 2).toUpperCase());
+      setOverviewText('sportOverviewPosition', position);
+      setOverviewText('sportOverviewHand', hand);
+      setOverviewText('sportOverviewJump', jumpValue);
+      setOverviewText('sportOverviewIdentity', (position === '—' ? 'Pozycja nieustalona' : 'Pozycja: ' + position)
+        + ' · ' + (team === '—' ? 'Drużyna nieustalona' : 'Drużyna: ' + team + jersey));
+
+      var profileComplete = position !== '—';
+      var status = document.getElementById('sportOverviewStatus');
+      if (status) {
+        status.textContent = profileComplete ? 'Profil uzupełniony' : 'Profil do uzupełnienia';
+        status.style.background = profileComplete ? 'rgba(16,185,129,.12)' : 'rgba(245,158,11,.12)';
+        status.style.color = profileComplete ? '#34d399' : '#fbbf24';
+        status.style.borderColor = profileComplete ? 'rgba(16,185,129,.22)' : 'rgba(245,158,11,.22)';
+      }
+
+      var totalAttempts = history.reduce(function (sum, item) { return sum + Number(item.total_attempts || 0); }, 0);
+      var totalMade = history.reduce(function (sum, item) { return sum + Number(item.success_count || 0); }, 0);
+      setOverviewText('sportOverviewShots', totalAttempts > 0 ? String(totalAttempts) : '—');
+      setOverviewText('sportOverviewAccuracy', totalAttempts > 0 ? Math.round(totalMade / totalAttempts * 100) + '%' : '—');
+      setOverviewText('sportOverviewOverall', athlete.assessmentComplete && ratings.overall != null ? String(Math.round(ratings.overall)) : '—');
+      setOverviewText('sportOverviewOverallHint', athlete.assessmentComplete ? 'Po ostatnim teście' : 'Brak testu');
+
+      var now = Date.now();
+      var recentDays = history.filter(function (item) {
+        var date = new Date(item.logged_at || item.session_date || item.date || 0);
+        return !isNaN(date.getTime()) && (now - date.getTime()) <= 30 * 24 * 60 * 60 * 1000;
+      }).length;
+      setOverviewText('sportOverviewActivity', String(recentDays));
+
+      var strengthsEl = document.getElementById('sportOverviewStrengths');
+      var improvementsEl = document.getElementById('sportOverviewImprovements');
+      if (strengthsEl && improvementsEl) {
+        var skillRows = ATHLETE_SKILLS.map(function (skill) {
+          return { label: skill[1], value: ratings[skill[0]] };
+        }).filter(function (skill) { return skill.value != null; });
+        var strengths = skillRows.filter(function (skill) { return Number(skill.value) >= 60; })
+          .sort(function (a, b) { return Number(b.value) - Number(a.value); }).slice(0, 3);
+        var improvements = skillRows.filter(function (skill) { return Number(skill.value) < 60; })
+          .sort(function (a, b) { return Number(a.value) - Number(b.value); }).slice(0, 3);
+        strengthsEl.innerHTML = strengths.length
+          ? strengths.map(function (skill) {
+              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label) + '</span><strong class="text-sm text-emerald-300">' + Math.round(skill.value) + '/100</strong></div>';
+            }).join('')
+          : '<p class="text-xs text-gray-500">Oceny pojawią się po wykonaniu testu lub zapisaniu wystarczającej liczby wyników.</p>';
+        improvementsEl.innerHTML = improvements.length
+          ? improvements.map(function (skill) {
+              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label) + '</span><strong class="text-sm text-amber-300">' + Math.round(skill.value) + '/100</strong></div>';
+            }).join('')
+          : '<p class="text-xs text-gray-500">EVOLVE nie wyciągnie wniosków z pojedynczego lub zbyt małego zestawu prób.</p>';
+      }
+
+      var nextTitle = document.getElementById('sportOverviewNextTitle');
+      var nextText = document.getElementById('sportOverviewNextText');
+      var nextAction = document.getElementById('sportOverviewNextAction');
+      if (!athlete.assessmentComplete) {
+        if (nextTitle) nextTitle.textContent = 'Wykonaj test podstaw koszykówki';
+        if (nextText) nextText.textContent = 'Test ustali bazę ocen. Wyniki będą wyraźnie oznaczone jako dane diagnostyczne.';
+        if (nextAction) { nextAction.textContent = 'Wykonaj test'; nextAction.onclick = openSportAthleteAssessment; }
+      } else if (history.length === 0) {
+        if (nextTitle) nextTitle.textContent = 'Zapisz pierwszy wynik treningowy';
+        if (nextText) nextText.textContent = 'Pierwszy log pozwoli porównać trening z ostatnimi ocenami i meczami.';
+        if (nextAction) { nextAction.textContent = 'Dodaj wynik'; nextAction.onclick = openQuickShotModal; }
+      } else if (!athlete.goal || !athlete.goal.name) {
+        if (nextTitle) nextTitle.textContent = 'Ustal konkretny cel';
+        if (nextText) nextText.textContent = 'Cel pomoże utrzymać priorytet i pokazać postęp na podstawie rzeczywistych danych.';
+        if (nextAction) { nextAction.textContent = 'Ustaw cel'; nextAction.onclick = openSportGoalEditor; }
+      } else {
+        if (nextTitle) nextTitle.textContent = 'Kontynuuj: ' + athlete.goal.name;
+        if (nextText) nextText.textContent = athlete.goal.deadline ? 'Cel ma termin ' + athlete.goal.deadline + '. Sprawdzaj postęp po kolejnych zapisanych wynikach.' : 'Kontynuuj regularne zapisanie wyników i porównuj zmianę w czasie.';
+        if (nextAction) { nextAction.textContent = 'Zobacz drille'; nextAction.onclick = function () { switchPlanTab('sport', 'drille'); }; }
+      }
+
+      var activityEl = document.getElementById('sportOverviewRecentActivity');
+      if (activityEl) {
+        var recent = history.slice().sort(function (a, b) {
+          return String(b.logged_at || b.session_date || b.date || '').localeCompare(String(a.logged_at || a.session_date || a.date || ''));
+        }).slice(0, 4);
+        activityEl.innerHTML = recent.length ? recent.map(function (item) {
+          var accuracy = item.accuracy_pct != null
+            ? item.accuracy_pct + '%'
+            : (item.total_attempts > 0 ? Math.round((item.success_count || 0) / item.total_attempts * 100) + '%' : '—');
+          return '<div class="flex items-center gap-3 py-2.5" style="border-bottom:1px solid rgba(255,255,255,.06);">'
+            + '<div class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-xs font-bold" style="background:rgba(124,58,237,.12);color:#c4b5fd;">' + accuracy + '</div>'
+            + '<div class="min-w-0 flex-1"><p class="text-xs font-bold text-white truncate">' + escapeAthlete(item.drill_name || item.category || 'Wynik koszykarski') + '</p>'
+            + '<p class="text-[10px] mt-1 text-gray-500">' + escapeAthlete(item.date || item.session_date || '') + '</p></div>'
+            + '<span class="text-[10px] text-gray-400">' + (item.success_count != null ? item.success_count + '/' + (item.total_attempts || 0) : '') + '</span></div>';
+        }).join('') : '<p class="text-xs text-gray-500">Brak zapisanej aktywności koszykarskiej.</p>';
+      }
+
+      var token = localStorage.getItem('fitai_token');
+      if (token) {
+        fetch((window.API_BASE || '') + '/app/basketball/games?limit=100', {
+          headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
+        }).then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (payload) {
+            var games = payload && Array.isArray(payload.games) ? payload.games : [];
+            var recentGamesEl = document.getElementById('sportOverviewRecentGames');
+            if (!recentGamesEl) return;
+            var recent = games.slice().sort(function (a, b) {
+              return String(b.game_date || '').localeCompare(String(a.game_date || ''));
+            }).filter(function (game) { return game.status !== 'scheduled'; }).slice(0, 4);
+            recentGamesEl.innerHTML = recent.length ? recent.map(function (game) {
+              var score = game.own_score != null || game.opponent_score != null
+                ? (game.own_score == null ? '—' : game.own_score) + ':' + (game.opponent_score == null ? '—' : game.opponent_score)
+                : 'Wynik —';
+              var stats = game.user_stats;
+              var statText = stats ? stats.points + ' pkt · ' + stats.rebounds + ' zb. · ' + stats.assists + ' as.' : 'Brak Box Score';
+              return '<button type="button" onclick="openBasketballGameDetail(\'' + escapeAthlete(game.id) + '\')" class="w-full text-left flex items-center gap-3 py-2.5" style="border-bottom:1px solid rgba(255,255,255,.06);">'
+                + '<div class="min-w-0 flex-1"><p class="text-xs font-bold text-white truncate">' + escapeAthlete(game.opponent || 'Mecz') + '</p>'
+                + '<p class="text-[10px] mt-1 text-gray-500">' + escapeAthlete(game.game_date || '') + '</p></div>'
+                + '<div class="text-right"><p class="text-sm font-extrabold text-cyan-300">' + score + '</p><p class="text-[10px] mt-1 text-gray-500">' + statText + '</p></div></button>';
+            }).join('') : '<p class="text-xs text-gray-500">Nie zapisano jeszcze żadnego rozegranego meczu.</p>';
+          }).catch(function () {
+            var el = document.getElementById('sportOverviewRecentGames');
+            if (el) el.innerHTML = '<p class="text-xs text-red-300">Nie udało się pobrać danych meczowych.</p>';
+          });
+
+        fetch((window.API_BASE || '') + '/app/goals', {
+          headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
+        }).then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (payload) {
+            var goals = payload && Array.isArray(payload.goals) ? payload.goals.filter(function (goal) { return goal.status === 'active'; }) : [];
+            if (!goals.length) return;
+            var goal = goals[0];
+            setOverviewText('sportOverviewGoalTitle', goal.title);
+            setOverviewText('sportOverviewGoalMeta', goal.target_date ? 'Termin: ' + goal.target_date : 'Cel bez określonego terminu');
+            fetch((window.API_BASE || '') + '/app/goals/' + encodeURIComponent(goal.id) + '/progress', {
+              headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
+            }).then(function (response) { return response.ok ? response.json() : null; })
+              .then(function (progress) {
+                if (!progress) return;
+                var pct = progress.progress_pct == null ? 0 : Math.max(0, Math.min(100, Math.round(progress.progress_pct)));
+                var el = document.getElementById('sportOverviewGoalProgress');
+                if (el) el.innerHTML = '<div class="h-2 rounded-full overflow-hidden" style="background:rgba(255,255,255,.06);"><div class="h-full rounded-full" style="width:' + pct + '%;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div></div><p class="text-[11px] text-gray-400 mt-2">' + pct + '% · ' + (progress.current_value == null ? 'Brak bieżącej wartości' : progress.current_value + ' / ' + (progress.target_value == null ? '—' : progress.target_value)) + '</p>';
+              }).catch(function () {});
+          }).catch(function () {});
+
+        fetch((window.API_BASE || '') + '/app/recovery/today', {
+          headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
+        }).then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            var score = data && data.readiness_score != null ? Math.round(data.readiness_score) : null;
+            setOverviewText('sportOverviewReadiness', score == null ? '—' : score + '/100');
+          }).catch(function () { setOverviewText('sportOverviewReadiness', '—'); });
+      }
+    };
+
     // ── Aggregate history into per-zone stats ──────────────────────────────
     function buildZoneStats(history) {
       var stats = {};
@@ -38771,6 +38798,7 @@
         if (Object.prototype.hasOwnProperty.call(canonical, 'team')) st.athlete.club = canonical.team;
         saveSt(st);
         renderSportAthletePanel();
+        if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
         return fetch((window.API_BASE || '') + '/app/basketball/measurements', {
           headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
         }).then(function (response) {
@@ -38784,6 +38812,7 @@
           state.athlete.currentApproachJumpHeightCm = measurementData.latest?.approach_jump_reach?.jump_height_cm ?? null;
           saveSt(state);
           renderSportAthletePanel();
+          if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
           renderSportProfileCard();
         });
       }).catch(function (error) {
@@ -38903,6 +38932,7 @@
         st.drill_history = local.slice(0, 200);
         saveSt(st);
         renderSportAthletePanel();
+        if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
         if (typeof renderBasketballCourt === 'function') renderBasketballCourt();
         if (typeof renderSportInsights === 'function') renderSportInsights();
         if (typeof renderSportStats === 'function') renderSportStats();
@@ -38938,6 +38968,7 @@
         st.athlete.confidence = payload.confidence;
         saveSt(st);
         renderSportAthletePanel();
+        if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
       }).catch(function (error) {
         console.warn('[Sport] Nie udało się pobrać ocen:', error);
       });
