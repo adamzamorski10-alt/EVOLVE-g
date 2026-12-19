@@ -14,10 +14,12 @@ from app.database import get_session
 from app.fitness.dalk_box_score import parse_dalk_box_score, suggest_user_player_match
 from app.models import BasketballBoxScoreDB, BasketballGameDB, UserDB
 from app.schemas import (
+    BasketballBoxScorePlayerUpdateRequest,
     BasketballDalkImportRequest,
     BasketballDalkPreviewRequest,
     BasketballGameCreateRequest,
     BasketballGameResultRequest,
+    BasketballGameUpdateRequest,
 )
 
 
@@ -109,6 +111,7 @@ def _game_summary(game: BasketballGameDB, rows: list[BasketballBoxScoreDB]) -> d
         ),
         "notes": game.notes,
         "status": game.status,
+        "updated_at": game.updated_at.isoformat(),
         "own_score": game.own_score,
         "opponent_score": game.opponent_score,
         "result": (
@@ -120,6 +123,23 @@ def _game_summary(game: BasketballGameDB, rows: list[BasketballBoxScoreDB]) -> d
         "box_score_available": bool(rows),
         "user_stats": _serialize_player(user_row) if user_row else None,
     }
+    point_totals: dict[str, Optional[int]] = {}
+    score_discrepancies = []
+    for side, match_score in (
+        ("own", game.own_score),
+        ("opponent", game.opponent_score),
+    ):
+        side_rows = [row for row in rows if row.team_side == side]
+        points = sum(row.points for row in side_rows) if side_rows else None
+        point_totals[side] = points
+        if points is not None and match_score is not None and points != match_score:
+            score_discrepancies.append({
+                "team_side": side,
+                "match_score": match_score,
+                "box_score_points": points,
+            })
+    result["box_score_point_totals"] = point_totals
+    result["score_discrepancies"] = score_discrepancies
     return result
 
 
@@ -137,12 +157,28 @@ def _game_detail(game: BasketballGameDB, rows: list[BasketballBoxScoreDB]) -> di
         )
         if not team_rows:
             continue
+        totals = _totals(team_rows)
+        source_total = source_totals_by_side.get(side)
+        source_stats = (source_total or {}).get("stats") or {}
+        source_discrepancies = [
+            {
+                "field": field,
+                "source_value": source_stats[field],
+                "current_value": totals[field],
+            }
+            for field in _STAT_FIELDS
+            if field in source_stats
+            and source_stats[field] is not None
+            and totals.get(field) is not None
+            and source_stats[field] != totals[field]
+        ]
         teams.append({
             "side": side,
             "team_name": team_rows[0].team_name,
             "players": [_serialize_player(row) for row in team_rows],
-            "totals": _totals(team_rows),
-            "source_totals": source_totals_by_side.get(side),
+            "totals": totals,
+            "source_totals": source_total,
+            "source_discrepancies": source_discrepancies,
         })
     result["box_score"] = {"teams": teams, "user_stats": result["user_stats"]}
     return result
@@ -510,6 +546,155 @@ def get_basketball_game(
     if game is None:
         raise HTTPException(status_code=404, detail="Nie znaleziono meczu.")
     return _game_detail(game, _game_rows(session, user.id, game.id))
+
+
+@router.patch("/games/{game_id}")
+def update_basketball_game(
+    game_id: str,
+    payload: BasketballGameUpdateRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    game = _owned_game(session, user.id, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Nie znaleziono meczu.")
+    if payload.expected_updated_at != game.updated_at:
+        raise HTTPException(status_code=409, detail="Mecz został zmieniony w innym widoku. Odśwież szczegóły i spróbuj ponownie.")
+    changes = payload.model_dump(exclude_unset=True, exclude={"expected_updated_at"})
+    if not changes:
+        raise HTTPException(status_code=422, detail="Nie podano zmian meczu.")
+    if "opponent" in changes and changes["opponent"] is None:
+        raise HTTPException(status_code=422, detail="Podaj nazwę przeciwnika.")
+    if "notes" in changes and changes["notes"] is None:
+        changes["notes"] = ""
+    if "opponent_observations" in changes:
+        changes["opponent_observations_json"] = json.dumps(
+            changes.pop("opponent_observations") or [],
+            ensure_ascii=False,
+        )
+
+    next_status = changes.get("status", game.status)
+    own_score = changes.get("own_score", game.own_score)
+    opponent_score = changes.get("opponent_score", game.opponent_score)
+    if next_status == "played" and (own_score is None or opponent_score is None):
+        raise HTTPException(status_code=422, detail="Dla rozegranego meczu podaj wynik obu drużyn.")
+    if next_status == "scheduled" and (own_score is not None or opponent_score is not None):
+        raise HTTPException(status_code=422, detail="Zaplanowany mecz nie może mieć zapisanego wyniku.")
+
+    for field, value in changes.items():
+        setattr(game, field, value)
+    game.updated_at = datetime.now()
+    try:
+        session.add(game)
+        session.commit()
+        session.refresh(game)
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Mecz został równolegle zmieniony lub dane są niezgodne.") from exc
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zaktualizować meczu.") from exc
+    return _game_detail(game, _game_rows(session, user.id, game.id))
+
+
+@router.patch("/games/{game_id}/box-score/{player_id}")
+def update_basketball_box_score_player(
+    game_id: str,
+    player_id: str,
+    payload: BasketballBoxScorePlayerUpdateRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    game = _owned_game(session, user.id, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Nie znaleziono meczu.")
+    player = session.exec(
+        select(BasketballBoxScoreDB).where(
+            BasketballBoxScoreDB.id == player_id,
+            BasketballBoxScoreDB.game_id == game.id,
+            BasketballBoxScoreDB.user_id == user.id,
+        )
+    ).first()
+    if player is None:
+        raise HTTPException(status_code=404, detail="Nie znaleziono zawodnika Box Score.")
+    if payload.expected_updated_at != game.updated_at:
+        raise HTTPException(status_code=409, detail="Mecz został zmieniony w innym widoku. Odśwież szczegóły i spróbuj ponownie.")
+    changes = payload.model_dump(exclude_unset=True, exclude={"expected_updated_at"})
+    if not changes:
+        raise HTTPException(status_code=422, detail="Nie podano zmian zawodnika.")
+
+    stat_fields = {
+        "points", "two_pm", "two_pa", "three_pm", "three_pa", "ftm", "fta",
+        "def_rebounds", "off_rebounds", "assists", "blocks", "steals",
+        "turnovers", "fouls", "efficiency",
+    }
+    candidate = {field: getattr(player, field) for field in stat_fields}
+    candidate.update({field: value for field, value in changes.items() if field in stat_fields})
+    if stat_fields.intersection(changes):
+        if candidate["two_pm"] > candidate["two_pa"]:
+            raise HTTPException(status_code=422, detail="Trafione rzuty za 2 nie mogą przekraczać prób.")
+        if candidate["three_pm"] > candidate["three_pa"]:
+            raise HTTPException(status_code=422, detail="Trafione rzuty za 3 nie mogą przekraczać prób.")
+        if candidate["ftm"] > candidate["fta"]:
+            raise HTTPException(status_code=422, detail="Trafione rzuty wolne nie mogą przekraczać prób.")
+        expected_points = candidate["two_pm"] * 2 + candidate["three_pm"] * 3 + candidate["ftm"]
+        if candidate["points"] != expected_points:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Punkty zawodnika muszą odpowiadać trafieniom (oczekiwano {expected_points}).",
+            )
+        changes["rebounds"] = candidate["def_rebounds"] + candidate["off_rebounds"]
+
+    for field, value in changes.items():
+        setattr(player, field, value)
+    game.updated_at = datetime.now()
+    try:
+        session.add(player)
+        session.add(game)
+        session.commit()
+        session.refresh(player)
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Wiersz Box Score został równolegle zmieniony lub dane są niezgodne.") from exc
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zaktualizować statystyk zawodnika.") from exc
+    return _game_detail(game, _game_rows(session, user.id, game.id))
+
+
+@router.delete("/games/{game_id}")
+def delete_basketball_game(
+    game_id: str,
+    expected_updated_at: datetime = Query(...),
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    game = _owned_game(session, user.id, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Nie znaleziono meczu.")
+    if expected_updated_at != game.updated_at:
+        raise HTTPException(status_code=409, detail="Mecz został zmieniony w innym widoku. Odśwież szczegóły przed usunięciem.")
+    rows = list(session.exec(
+        select(BasketballBoxScoreDB).where(BasketballBoxScoreDB.game_id == game.id)
+    ).all())
+    if any(row.user_id != user.id for row in rows):
+        raise HTTPException(
+            status_code=409,
+            detail="Powiązane dane mają niezgodnego właściciela; mecz nie został usunięty.",
+        )
+    try:
+        for row in rows:
+            session.delete(row)
+        session.flush()
+        session.delete(game)
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Mecz ma powiązane dane, których nie można bezpiecznie usunąć.") from exc
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się usunąć meczu.") from exc
+    return {"deleted": True, "id": game_id}
 
 
 @router.put("/games/{game_id}/result")

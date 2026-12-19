@@ -601,3 +601,198 @@ def test_manual_schedule_and_result_flow_is_validated_and_user_scoped():
         headers=other_headers,
         json={"own_score": 1, "opponent_score": 0},
     ).status_code == 404
+
+
+def test_game_metadata_and_both_box_scores_can_be_edited_without_changing_other_rows():
+    user_id, headers = _seed_user("Alex Example", jersey_number=4)
+    _, other_headers = _seed_user("Other Player")
+    imported = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=_import_payload(),
+    )
+    assert imported.status_code == 200, imported.text
+    game = imported.json()
+    game_id = game["id"]
+    before = {
+        side: next(team for team in game["box_score"]["teams"] if team["side"] == side)
+        for side in ("own", "opponent")
+    }
+    own_player = before["own"]["players"][0]
+    own_teammate = before["own"]["players"][1]
+    opponent_player = before["opponent"]["players"][0]
+    opponent_teammate = before["opponent"]["players"][1]
+
+    metadata = client.patch(
+        f"/app/basketball/games/{game_id}",
+        headers=headers,
+        json={"expected_updated_at": game["updated_at"], "venue": "Hala B"},
+    )
+    assert metadata.status_code == 200, metadata.text
+    assert metadata.json()["venue"] == "Hala B"
+    assert metadata.json()["opponent"] == game["opponent"]
+    assert metadata.json()["game_date"] == game["game_date"]
+    assert metadata.json()["notes"] == game["notes"]
+    stale_edit = client.patch(
+        f"/app/basketball/games/{game_id}",
+        headers=headers,
+        json={"expected_updated_at": game["updated_at"], "category": "Nieaktualne"},
+    )
+    assert stale_edit.status_code == 409
+
+    own_update = client.patch(
+        f"/app/basketball/games/{game_id}/box-score/{own_player['id']}",
+        headers=headers,
+        json={
+            "expected_updated_at": metadata.json()["updated_at"],
+            "player_name": "Alex corrected",
+            "jersey_number": 5,
+            "minutes_seconds": 1260,
+            "points": 13,
+            "ftm": 4,
+            "off_rebounds": 3,
+        },
+    )
+    assert own_update.status_code == 200, own_update.text
+    own_body = own_update.json()
+    own_team = next(team for team in own_body["box_score"]["teams"] if team["side"] == "own")
+    updated_own = next(player for player in own_team["players"] if player["id"] == own_player["id"])
+    unchanged_own = next(player for player in own_team["players"] if player["id"] == own_teammate["id"])
+    assert updated_own["player_name"] == "Alex corrected"
+    assert updated_own["jersey_number"] == 5
+    assert updated_own["minutes_seconds"] == 1260
+    assert updated_own["points"] == 13
+    assert updated_own["ft_pct"] == 100.0
+    assert updated_own["rebounds"] == updated_own["off_rebounds"] + updated_own["def_rebounds"] == 7
+    assert unchanged_own == own_teammate
+    assert own_team["totals"]["points"] == 21
+    assert own_team["source_totals"]["stats"]["points"] == 20
+    assert any(item["field"] == "points" for item in own_team["source_discrepancies"])
+    assert own_body["own_score"] == game["own_score"]
+    assert own_body["score_discrepancies"] == [{
+        "team_side": "own",
+        "match_score": game["own_score"],
+        "box_score_points": 21,
+    }]
+
+    opponent_update = client.patch(
+        f"/app/basketball/games/{game_id}/box-score/{opponent_player['id']}",
+        headers=headers,
+        json={
+            "expected_updated_at": own_body["updated_at"],
+            "points": 12,
+            "three_pm": 2,
+        },
+    )
+    assert opponent_update.status_code == 200, opponent_update.text
+    opponent_body = opponent_update.json()
+    opponent_team = next(team for team in opponent_body["box_score"]["teams"] if team["side"] == "opponent")
+    updated_opponent = next(
+        player for player in opponent_team["players"] if player["id"] == opponent_player["id"]
+    )
+    unchanged_opponent = next(
+        player for player in opponent_team["players"] if player["id"] == opponent_teammate["id"]
+    )
+    assert updated_opponent["points"] == 12
+    assert updated_opponent["three_pct"] == 40.0
+    assert unchanged_opponent == opponent_teammate
+    assert opponent_team["totals"]["points"] == 17
+    assert opponent_body["opponent_score"] == game["opponent_score"]
+
+    listed = client.get("/app/basketball/games", headers=headers)
+    assert listed.status_code == 200
+    listed_game = next(item for item in listed.json()["games"] if item["id"] == game_id)
+    assert listed_game["venue"] == "Hala B"
+    assert listed_game["user_stats"]["points"] == 13
+    assert listed_game["box_score_point_totals"]["own"] == 21
+    assert listed_game["score_discrepancies"][0]["box_score_points"] == 21
+    assert client.patch(
+        f"/app/basketball/games/{game_id}",
+        headers=other_headers,
+        json={
+            "expected_updated_at": opponent_body["updated_at"],
+            "venue": "Nieuprawniona zmiana",
+        },
+    ).status_code == 404
+    assert client.patch(
+        f"/app/basketball/games/{game_id}/box-score/{own_player['id']}",
+        headers=other_headers,
+        json={"expected_updated_at": opponent_body["updated_at"], "points": 0},
+    ).status_code == 404
+
+    with Session(engine) as session:
+        stored_game = session.exec(
+            select(BasketballGameDB).where(
+                BasketballGameDB.id == game_id,
+                BasketballGameDB.user_id == user_id,
+            )
+        ).one()
+        stored_source_totals = json.loads(stored_game.source_totals_json or "[]")
+        assert stored_source_totals[0]["stats"]["points"] == 20
+
+
+def test_box_score_edits_reject_invalid_stats_without_changing_saved_data():
+    _, headers = _seed_user("Alex Example")
+    imported = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=_import_payload(),
+    )
+    assert imported.status_code == 200, imported.text
+    game = imported.json()
+    player = game["box_score"]["teams"][0]["players"][0]
+
+    invalid_attempts = client.patch(
+        f"/app/basketball/games/{game['id']}/box-score/{player['id']}",
+        headers=headers,
+        json={"expected_updated_at": game["updated_at"], "two_pm": 6},
+    )
+    assert invalid_attempts.status_code == 422
+    invalid_points = client.patch(
+        f"/app/basketball/games/{game['id']}/box-score/{player['id']}",
+        headers=headers,
+        json={"expected_updated_at": game["updated_at"], "points": 99},
+    )
+    assert invalid_points.status_code == 422
+    assert invalid_attempts.json()["detail"]
+    assert invalid_points.json()["detail"]
+    unchanged = client.get(f"/app/basketball/games/{game['id']}", headers=headers).json()
+    unchanged_player = unchanged["box_score"]["teams"][0]["players"][0]
+    assert unchanged_player["two_pm"] == player["two_pm"]
+    assert unchanged_player["points"] == player["points"]
+
+
+def test_game_delete_removes_box_scores_atomically_and_is_user_scoped():
+    user_id, headers = _seed_user("Alex Example")
+    _, other_headers = _seed_user("Other Player")
+    imported = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=_import_payload(),
+    )
+    assert imported.status_code == 200, imported.text
+    game_id = imported.json()["id"]
+
+    delete_url = f"/app/basketball/games/{game_id}"
+    delete_params = {"expected_updated_at": imported.json()["updated_at"]}
+    denied = client.delete(delete_url, headers=other_headers, params=delete_params)
+    assert denied.status_code == 404
+    assert client.get(f"/app/basketball/games/{game_id}", headers=headers).status_code == 200
+
+    deleted = client.delete(delete_url, headers=headers, params=delete_params)
+    assert deleted.status_code == 200
+    assert deleted.json() == {"deleted": True, "id": game_id}
+    assert client.get(f"/app/basketball/games/{game_id}", headers=headers).status_code == 404
+    assert all(item["id"] != game_id for item in client.get(
+        "/app/basketball/games", headers=headers
+    ).json()["games"])
+    with Session(engine) as session:
+        assert session.exec(
+            select(BasketballGameDB).where(BasketballGameDB.id == game_id)
+        ).first() is None
+        assert session.exec(
+            select(BasketballBoxScoreDB).where(BasketballBoxScoreDB.game_id == game_id)
+        ).all() == []
+        assert session.exec(
+            select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)
+        ).all() == []

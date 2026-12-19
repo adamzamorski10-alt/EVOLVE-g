@@ -480,3 +480,13 @@ Po każdym zamkniętym większym etapie zaktualizować ten checkpoint, Product P
 - Weryfikacja: `.venv\Scripts\python.exe -m pytest tests\test_basketball_games.py -q` — **13 passed** na świeżej tymczasowej SQLite; Python 3.11 `compileall -q app alembic` — **passed**; `git diff --check` — czysty.
 - Desktopowy smoke test na syntetycznym koncie potwierdził oba pola, podgląd 11 zawodników przeciwnika i przełącznik tabel. Nie wykonywano zapisów ani nie zmieniano `fitai.db`.
 - Nowa migracja nie jest potrzebna. Zmiany pozostają lokalne i nie zostały zacommitowane ani wdrożone.
+
+### Zarządzanie rozegranymi meczami — 2026-12-19 (working tree lokalny)
+
+- Szczegóły i historia meczu udostępniają edycję metadanych oraz korektę pojedynczego zawodnika dowolnej drużyny. Edycja zawodnika waliduje punkty, trafienia/próby i zbiórki; aktualne sumy/procenty są liczone ponownie, a źródłowe Totals pozostają niezmienione i mogą nadal pokazywać rozbieżności. Wynik spotkania pozostaje oddzielny.
+- Usuwanie wymaga potwierdzenia, informuje o usunięciu Box Score obu drużyn i usuwa powiązane wiersze wraz z meczem w jednej transakcji po sprawdzeniu własności i wersji. Nie dodano migracji.
+- Weryfikacja: `.venv\Scripts\python.exe -m pytest tests\test_basketball_games.py -q` — **16 passed** na nowej, odizolowanej SQLite; `python -m compileall -q app alembic`, `node --check` dla 17 skryptów inline `index.html` i `git diff --check` — poprawne.
+- Desktopowy smoke test na lokalnym UI i syntetycznym koncie potwierdził zapis/odczyt po odświeżeniu, edycję metadanych, edycję zawodnika obu drużyn, przeliczenie sum, widok obu tabel z ostrzeżeniami źródłowych Totals, blokadę niezgodnych punktów oraz potwierdzone usunięcie meczu i Box Score. Po usunięciu tymczasowa baza zawierała 0 meczów i 0 wierszy Box Score.
+- Przy przeładowaniu strony pojawił się niezwiązany błąd `Failed to fetch` w synchronizacji tygodniowego planu oraz błędy 404 zasobów; przepływ Meczy działał, a endpointy meczowe zwracały 200. Pełnego CI nie uruchomiono.
+- Test nie używał produkcyjnego konta ani danych. Zmiany pozostają lokalne i niezacommitowane; nie wykonano deployu. Shot Chart pozostaje poza zakresem.
+- **Uwaga środowiskowa:** pierwsza nieizolowana próba testów oraz późniejszy odczyt konfiguracji uruchomiły bootstrap domyślnej lokalnej `fitai.db`; log potwierdził backfill `user_number` dla 15 kont. Testy tworzą konta pomocnicze, więc nieizolowana próba mogła również pozostawić syntetyczne rekordy. Nie wykonano ręcznej inspekcji ani cofania tych zmian, aby nie ryzykować dalszej modyfikacji danych. Udany przebieg testów i smoke test korzystały z oddzielnych baz tymczasowych; właściciel lokalnego środowiska powinien osobno ocenić potrzebę inspekcji lub odtworzenia z kopii.

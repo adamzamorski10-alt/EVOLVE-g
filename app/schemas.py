@@ -6,7 +6,7 @@ import re  # kept for potential future validators
 from datetime import datetime
 from typing import Any, Literal, Optional, Union
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.config import JWT_EXPIRE_MINUTES
 
@@ -333,6 +333,80 @@ class BasketballGameCreateRequest(BaseModel):
 class BasketballGameResultRequest(BaseModel):
     own_score: int = Field(ge=0, le=500)
     opponent_score: int = Field(ge=0, le=500)
+
+
+class BasketballGameUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_updated_at: datetime
+    opponent: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    game_date: Optional[datetime] = None
+    venue: Optional[str] = Field(default=None, max_length=160)
+    competition: Optional[str] = Field(default=None, max_length=160)
+    team_name: Optional[str] = Field(default=None, max_length=160)
+    category: Optional[str] = Field(default=None, max_length=120)
+    opponent_observations: Optional[list[str]] = Field(default=None, max_length=9)
+    notes: Optional[str] = Field(default=None, max_length=3000)
+    status: Optional[Literal["scheduled", "played"]] = None
+    own_score: Optional[int] = Field(default=None, ge=0, le=500)
+    opponent_score: Optional[int] = Field(default=None, ge=0, le=500)
+
+    @field_validator("opponent")
+    @classmethod
+    def clean_opponent_update(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("Podaj nazwę przeciwnika.")
+        return value
+
+    @field_validator("opponent_observations")
+    @classmethod
+    def validate_opponent_observations_update(
+        cls, values: Optional[list[str]]
+    ) -> Optional[list[str]]:
+        if values is None:
+            return values
+        if any(value not in BASKETBALL_OPPONENT_OBSERVATIONS for value in values):
+            raise ValueError("Nieprawidłowa obserwacja przeciwnika.")
+        if len(set(values)) != len(values):
+            raise ValueError("Obserwacja przeciwnika może wystąpić tylko raz.")
+        return values
+
+
+class BasketballBoxScorePlayerUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_updated_at: datetime
+    player_name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    jersey_number: Optional[int] = Field(default=None, ge=0, le=99)
+    minutes_seconds: Optional[int] = Field(default=None, ge=0, le=3600)
+    points: Optional[int] = Field(default=None, ge=0, le=500)
+    two_pm: Optional[int] = Field(default=None, ge=0, le=500)
+    two_pa: Optional[int] = Field(default=None, ge=0, le=500)
+    three_pm: Optional[int] = Field(default=None, ge=0, le=500)
+    three_pa: Optional[int] = Field(default=None, ge=0, le=500)
+    ftm: Optional[int] = Field(default=None, ge=0, le=500)
+    fta: Optional[int] = Field(default=None, ge=0, le=500)
+    def_rebounds: Optional[int] = Field(default=None, ge=0, le=500)
+    off_rebounds: Optional[int] = Field(default=None, ge=0, le=500)
+    assists: Optional[int] = Field(default=None, ge=0, le=500)
+    blocks: Optional[int] = Field(default=None, ge=0, le=500)
+    steals: Optional[int] = Field(default=None, ge=0, le=500)
+    turnovers: Optional[int] = Field(default=None, ge=0, le=500)
+    fouls: Optional[int] = Field(default=None, ge=0, le=100)
+    efficiency: Optional[int] = Field(default=None, ge=-500, le=500)
+
+    @field_validator("player_name")
+    @classmethod
+    def clean_player_name_update(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("Podaj nazwisko zawodnika.")
+        return value
 
 
 class BasketballDalkPreviewRequest(BaseModel):

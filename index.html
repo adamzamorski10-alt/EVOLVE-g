@@ -4676,6 +4676,7 @@
                   <div id="basketballGameSummary" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <div class="glass rounded-2xl p-4 text-xs text-gray-500">Ładowanie danych meczowych…</div>
                   </div>
+                  <p id="basketballGamesStatus" class="hidden text-xs" aria-live="polite"></p>
 
                   <div class="grid xl:grid-cols-2 gap-4">
                     <form id="basketballGameForm" onsubmit="createBasketballGame(event)"
@@ -39510,6 +39511,10 @@
 
   var _basketballGames = [];
   var _basketballGameDetailData = null;
+  var _basketballGameEditMode = false;
+  var _basketballBoxScoreEditMode = false;
+  var _basketballSelectedBoxScorePlayerId = null;
+  var _basketballGameNotice = null;
   var _basketballBoxScoreView = 'user';
   var _basketballDalkPreview = null;
   var _basketballDalkClientId = null;
@@ -39592,10 +39597,15 @@
       '<p class="text-xs text-gray-500 mt-1">' + _basketballEscape(_basketballFormatDate(game.game_date)) +
       (game.competition ? ' · ' + _basketballEscape(game.competition) : '') + '</p>' +
       '<p class="text-xs text-gray-400 mt-1">' + _basketballEscape(statsLine) + '</p></button>' +
-      (scheduled ? '<div class="flex gap-2 mt-2"><button type="button" data-import-game="' +
+      (game.score_discrepancies && game.score_discrepancies.length
+        ? '<p class="text-[11px] text-amber-300 mt-2" role="status">Uwaga: wynik różni się od sumy Box Score.</p>' : '') +
+      '<div class="flex gap-2 mt-2">' +
+      (scheduled ? '<button type="button" data-import-game="' +
         _basketballEscape(game.id) + '" class="btn-ghost px-3 py-1.5 rounded-lg text-[11px]">Importuj wynik</button>' +
         '<button type="button" data-result-game-open="' + _basketballEscape(game.id) +
-        '" class="btn-ghost px-3 py-1.5 rounded-lg text-[11px]">Zapisz wynik</button></div>' : '') +
+        '" class="btn-ghost px-3 py-1.5 rounded-lg text-[11px]">Zapisz wynik</button>' : '') +
+      '<button type="button" data-edit-game-id="' + _basketballEscape(game.id) +
+      '" class="btn-ghost px-3 py-1.5 rounded-lg text-[11px]">Edytuj</button></div>' +
       '</article>';
   }
 
@@ -39611,6 +39621,11 @@
     container.querySelectorAll('[data-result-game-open]').forEach(function (button) {
       button.addEventListener('click', function () {
         window.openBasketballGameDetail(button.dataset.resultGameOpen);
+      });
+    });
+    container.querySelectorAll('[data-edit-game-id]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        window.openBasketballGameEdit(button.dataset.editGameId);
       });
     });
   }
@@ -39748,6 +39763,126 @@
     ].map(_basketballEscape);
   }
 
+  function _basketballDateTimeInputValue(value) {
+    if (!value) return '';
+    var parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+
+  function _basketballGameEditForm(game) {
+    var selectedObservations = new Set(game.opponent_observations || []);
+    var observationLabels = {
+      pressing_full_court: 'Pressing na całym boisku',
+      aggressive_defense: 'Agresywna obrona',
+      frequent_double_teams: 'Częste podwojenia',
+      zone_defense: 'Obrona strefowa',
+      physical_play: 'Fizyczna gra',
+      high_three_point_volume: 'Dużo rzutów za 3',
+      weak_perimeter_defense: 'Słaba obrona obwodu',
+      strong_inside_play: 'Silna gra pod koszem',
+      fast_breaks: 'Szybkie kontry'
+    };
+    var observationFields = Object.keys(observationLabels).map(function (value) {
+      return '<label class="flex items-center gap-2 text-xs text-gray-300"><input type="checkbox" name="opponent_observations" value="' +
+        _basketballEscape(value) + (selectedObservations.has(value) ? '" checked>' : '">') +
+        _basketballEscape(observationLabels[value]) + '</label>';
+    }).join('');
+    return '<form data-basketball-game-edit-form class="glass rounded-xl p-4 space-y-3">' +
+      '<h4 class="text-sm font-bold text-white">Edytuj informacje o meczu</h4>' +
+      '<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">' +
+      '<label class="text-xs text-gray-400">Przeciwnik<input name="opponent" required maxlength="160" value="' +
+      _basketballEscape(game.opponent) + '" class="mt-1 w-full"></label>' +
+      '<label class="text-xs text-gray-400">Data i godzina<input name="game_date" type="datetime-local" required value="' +
+      _basketballEscape(_basketballDateTimeInputValue(game.game_date)) + '" class="mt-1 w-full"></label>' +
+      '<label class="text-xs text-gray-400">Miejsce<input name="venue" maxlength="160" value="' +
+      _basketballEscape(game.venue || '') + '" class="mt-1 w-full"></label>' +
+      '<label class="text-xs text-gray-400">Rozgrywki<input name="competition" maxlength="160" value="' +
+      _basketballEscape(game.competition || '') + '" class="mt-1 w-full"></label>' +
+      '<label class="text-xs text-gray-400">Nazwa własnej drużyny<input name="team_name" maxlength="160" value="' +
+      _basketballEscape(game.team_name || '') + '" class="mt-1 w-full"></label>' +
+      '<label class="text-xs text-gray-400">Kategoria<input name="category" maxlength="120" value="' +
+      _basketballEscape(game.category || '') + '" class="mt-1 w-full"></label></div>' +
+      '<fieldset><legend class="text-xs font-semibold text-gray-400 mb-2">Obserwacje o przeciwniku (Twoje notatki)</legend>' +
+      '<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-2">' + observationFields + '</div></fieldset>' +
+      '<label class="block text-xs text-gray-400">Własne notatki<textarea name="notes" rows="2" maxlength="3000" class="mt-1 w-full">' +
+      _basketballEscape(game.notes || '') + '</textarea></label>' +
+      '<div class="grid md:grid-cols-3 gap-3 items-end">' +
+      '<label class="text-xs text-gray-400">Status<select name="status" data-basketball-edit-status class="mt-1 w-full">' +
+      '<option value="scheduled"' + (game.status === 'scheduled' ? ' selected' : '') + '>Nadchodzący</option>' +
+      '<option value="played"' + (game.status === 'played' ? ' selected' : '') + '>Rozegrany</option></select></label>' +
+      '<label data-edit-own-score-field class="text-xs text-gray-400">Twój wynik<input name="own_score" type="number" min="0" max="500" value="' +
+      _basketballEscape(game.own_score == null ? '' : game.own_score) + '" class="mt-1 w-full"></label>' +
+      '<label data-edit-opponent-score-field class="text-xs text-gray-400">Wynik przeciwnika<input name="opponent_score" type="number" min="0" max="500" value="' +
+      _basketballEscape(game.opponent_score == null ? '' : game.opponent_score) + '" class="mt-1 w-full"></label></div>' +
+      '<p data-game-edit-error class="hidden text-xs text-red-300" role="alert"></p>' +
+      '<div class="flex gap-2"><button type="submit" class="btn-neon px-3 py-2 rounded-lg text-xs font-bold">Zapisz zmiany</button>' +
+      '<button type="button" data-cancel-game-edit class="btn-ghost px-3 py-2 rounded-lg text-xs">Anuluj</button></div></form>';
+  }
+
+  function _basketballBoxScoreEditField(label, name, value, options) {
+    options = options || {};
+    var type = options.type || 'number';
+    var bounds = type === 'number'
+      ? ' min="' + (options.min == null ? '0' : options.min) + '" max="' + (options.max == null ? '500' : options.max) + '"'
+      : '';
+    var required = options.optional ? '' : ' required';
+    return '<label class="text-xs text-gray-400">' + _basketballEscape(label) +
+      '<input name="' + _basketballEscape(name) + '" type="' + type + '"' + bounds + required +
+      ' value="' + _basketballEscape(value == null ? '' : value) + '" class="mt-1 w-full"></label>';
+  }
+
+  function _basketballBoxScoreEditForm(game) {
+    var players = (game.box_score?.teams || []).reduce(function (all, team) {
+      return all.concat((team.players || []).map(function (player) {
+        return { player: player, team: team };
+      }));
+    }, []);
+    if (!players.length) return '';
+    if (!players.some(function (item) { return item.player.id === _basketballSelectedBoxScorePlayerId; })) {
+      _basketballSelectedBoxScorePlayerId = players[0].player.id;
+    }
+    var selected = players.find(function (item) {
+      return item.player.id === _basketballSelectedBoxScorePlayerId;
+    });
+    var player = selected.player;
+    var options = players.map(function (item) {
+      var label = (item.team.side === 'own' ? 'Moja drużyna' : 'Przeciwnik') + ' · ' +
+        (item.player.jersey_number == null ? '' : '#' + item.player.jersey_number + ' ') +
+        item.player.player_name;
+      return '<option value="' + _basketballEscape(item.player.id) + '"' +
+        (item.player.id === player.id ? ' selected' : '') + '>' + _basketballEscape(label) + '</option>';
+    }).join('');
+    return '<section class="glass rounded-xl p-4 space-y-3"><h4 class="text-sm font-bold text-white">Korekta Box Score</h4>' +
+      '<label class="block text-xs text-gray-400">Zawodnik<select name="player_id" data-box-score-player-select class="mt-1 w-full">' +
+      options + '</select></label>' +
+      '<form data-box-score-edit-form data-player-id="' + _basketballEscape(player.id) + '" class="space-y-3">' +
+      '<div class="grid md:grid-cols-3 xl:grid-cols-4 gap-3">' +
+      _basketballBoxScoreEditField('Nazwisko', 'player_name', player.player_name, { type: 'text' }) +
+      _basketballBoxScoreEditField('Numer koszulki', 'jersey_number', player.jersey_number, { min: 0, max: 99, optional: true }) +
+      _basketballBoxScoreEditField('Minuty (MM:SS)', 'minutes', player.minutes_seconds == null ? '' : _basketballFormatMinutes(player.minutes_seconds), { type: 'text', optional: true }) +
+      _basketballBoxScoreEditField('Punkty', 'points', player.points) +
+      _basketballBoxScoreEditField('2P trafione', 'two_pm', player.two_pm) +
+      _basketballBoxScoreEditField('2P próby', 'two_pa', player.two_pa) +
+      _basketballBoxScoreEditField('3P trafione', 'three_pm', player.three_pm) +
+      _basketballBoxScoreEditField('3P próby', 'three_pa', player.three_pa) +
+      _basketballBoxScoreEditField('Wolne trafione', 'ftm', player.ftm) +
+      _basketballBoxScoreEditField('Wolne próby', 'fta', player.fta) +
+      _basketballBoxScoreEditField('Zbiórki DEF', 'def_rebounds', player.def_rebounds) +
+      _basketballBoxScoreEditField('Zbiórki OFF', 'off_rebounds', player.off_rebounds) +
+      '<div class="text-xs text-gray-400">Zbiórki razem (wyliczane)<p class="mt-1 px-3 py-2.5 rounded-xl text-white" style="border:1px solid var(--border);">' +
+      _basketballEscape(player.rebounds) + '</p></div>' +
+      _basketballBoxScoreEditField('Asysty', 'assists', player.assists) +
+      _basketballBoxScoreEditField('Bloki', 'blocks', player.blocks) +
+      _basketballBoxScoreEditField('Przechwyty', 'steals', player.steals) +
+      _basketballBoxScoreEditField('Straty', 'turnovers', player.turnovers) +
+      _basketballBoxScoreEditField('Faule', 'fouls', player.fouls, { max: 100 }) +
+      _basketballBoxScoreEditField('Efektywność', 'efficiency', player.efficiency, { min: -500, max: 500, optional: true }) +
+      '</div><p data-box-score-edit-error class="hidden text-xs text-red-300" role="alert"></p>' +
+      '<div class="flex gap-2"><button type="submit" class="btn-neon px-3 py-2 rounded-lg text-xs font-bold">Zapisz statystyki zawodnika</button>' +
+      '<button type="button" data-cancel-box-score-edit class="btn-ghost px-3 py-2 rounded-lg text-xs">Zamknij edytor</button></div></form></section>';
+  }
+
   var _BASKETBALL_BOX_HEADERS = [
     'Min', 'Pkt', '2P M/A (%)', '3P M/A (%)', 'Wolne M/A (%)', 'OFF', 'DEF', 'REB',
     'AST', 'BLK', 'STL', 'TO', 'PF', 'Eff'
@@ -39791,6 +39926,12 @@
       ? (game.own_score == null ? '—' : game.own_score) + ' : ' +
         (game.opponent_score == null ? '—' : game.opponent_score)
       : 'Wynik nieuzupełniony';
+    var scoreDiscrepancyHtml = (game.score_discrepancies || []).map(function (item) {
+      var sideLabel = item.team_side === 'own' ? 'Twojej drużyny' : 'przeciwnika';
+      return '<p class="text-xs text-amber-300 mt-2" role="status">Wynik ' + sideLabel +
+        ' (' + _basketballEscape(item.match_score) + ') różni się od sumy punktów Box Score (' +
+        _basketballEscape(item.box_score_points) + '). Wynik meczu nie został zmieniony.</p>';
+    }).join('');
     var observationsHtml = (game.opponent_observations || []).length
       ? '<div><p class="text-[11px] uppercase text-gray-500">Obserwacje użytkownika · niezweryfikowane</p><p class="text-xs text-gray-300 mt-1">' +
         game.opponent_observations.map(function (value) {
@@ -39833,12 +39974,28 @@
           _basketballPreviewStatsTable({ players: [], totals: team.source_totals.stats }) +
           '</details>'
         : '';
+      var sourceDiscrepancyLabels = {
+        points: 'punkty', two_pm: '2P trafione', two_pa: '2P próby',
+        three_pm: '3P trafione', three_pa: '3P próby', ftm: 'wolne trafione',
+        fta: 'wolne próby', def_rebounds: 'zbiórki DEF', off_rebounds: 'zbiórki OFF',
+        rebounds: 'zbiórki razem', assists: 'asysty', blocks: 'bloki',
+        steals: 'przechwyty', turnovers: 'straty', fouls: 'faule', efficiency: 'efektywność'
+      };
+      var sourceDiscrepancyHtml = (team.source_discrepancies || []).length
+        ? '<p class="text-xs text-amber-300" role="status">Różnice względem źródłowych Totals: ' +
+          team.source_discrepancies.map(function (item) {
+            return _basketballEscape(sourceDiscrepancyLabels[item.field] || item.field) +
+              ' — źródło ' + _basketballEscape(item.source_value) +
+              ', suma zawodników ' + _basketballEscape(item.current_value);
+          }).join('; ') + '</p>'
+        : '';
       return '<div class="space-y-2"><h4 class="text-xs font-bold text-cyan-300">' +
         _basketballEscape(team.team_name || (team.side === 'own' ? game.team_name : game.opponent)) +
         (team.side === 'own' ? ' · Twoja drużyna' : ' · Przeciwnik') + '</h4>' +
         _basketballRenderStatsTable((team.players || []).concat([totalRow]), true) +
         '<p class="text-xs text-gray-400">Suma drużyny: ' + _basketballEscape(totals.points || 0) + ' pkt · ' +
         _basketballEscape(totals.rebounds || 0) + ' zb. · ' + _basketballEscape(totals.assists || 0) + ' as.</p>' +
+        sourceDiscrepancyHtml +
         sourceTotalsHtml +
         '</div>';
     }).join('');
@@ -39849,15 +40006,25 @@
         '<label class="text-xs text-gray-400">Wynik przeciwnika<input name="opponent_score" type="number" min="0" max="500" required class="mt-1 w-full"></label>' +
         '<button class="btn-neon px-3 py-2 rounded-lg text-xs font-bold">Zapisz wynik</button>' +
         '<p data-result-error class="hidden col-span-full text-xs text-red-300" role="alert"></p></form>' : '';
+    var gameEditForm = _basketballGameEditMode ? _basketballGameEditForm(game) : '';
+    var boxScoreEditForm = _basketballBoxScoreEditMode ? _basketballBoxScoreEditForm(game) : '';
     container.innerHTML =
       '<div class="flex items-start justify-between gap-3 flex-wrap"><div><p class="text-[11px] uppercase tracking-wider text-cyan-300">Szczegóły meczu</p>' +
       '<h3 class="text-lg font-extrabold text-white mt-1">' + _basketballEscape(game.opponent) +
       '</h3><p class="text-xs text-gray-400 mt-1">' + _basketballEscape(_basketballFormatDate(game.game_date)) +
       (game.competition ? ' · ' + _basketballEscape(game.competition) : '') +
       (game.venue ? ' · ' + _basketballEscape(game.venue) : '') + '</p></div>' +
-      '<button type="button" data-close-game-detail class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Zamknij</button></div>' +
+      '<div class="flex gap-2 flex-wrap"><button type="button" data-game-action="edit-game" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Edytuj</button>' +
+      (game.box_score_available
+        ? '<button type="button" data-game-action="edit-box-score" class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Edytuj Box Score</button>' : '') +
+      '<button type="button" data-game-action="delete-game" class="btn-ghost px-3 py-1.5 rounded-lg text-xs text-red-300">Usuń mecz</button>' +
+      '<button type="button" data-close-game-detail class="btn-ghost px-3 py-1.5 rounded-lg text-xs">Zamknij</button></div></div>' +
+      (_basketballGameNotice
+        ? '<p class="text-xs ' + (_basketballGameNotice.error ? 'text-red-300' : 'text-emerald-300') +
+          '" role="status">' + _basketballEscape(_basketballGameNotice.message) + '</p>' : '') +
+      gameEditForm + boxScoreEditForm +
       '<div class="glass rounded-xl p-4"><p class="text-xs text-gray-500">Wynik</p><p class="text-2xl font-extrabold text-white mt-1">' +
-      _basketballEscape(score) + '</p>' +
+      _basketballEscape(score) + '</p>' + scoreDiscrepancyHtml +
       (userStats ? '<p class="text-xs text-gray-300 mt-2">' + _basketballEscape(userStats.points) + ' pkt · ' +
         _basketballEscape(userStats.rebounds) + ' zb. · ' + _basketballEscape(userStats.assists) + ' as. · ' +
         _basketballEscape(userStats.minutes == null ? '—' : userStats.minutes + ' min') + '</p>' : '') +
@@ -39884,6 +40051,54 @@
         _basketballRenderDetail();
       });
     });
+    container.querySelectorAll('[data-game-action]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (button.dataset.gameAction === 'delete-game') {
+          window.deleteBasketballGame(game.id);
+        } else if (button.dataset.gameAction === 'edit-box-score') {
+          _basketballGameEditMode = false;
+          _basketballBoxScoreEditMode = true;
+          _basketballGameNotice = null;
+          _basketballRenderDetail();
+        } else {
+          _basketballBoxScoreEditMode = false;
+          _basketballGameEditMode = true;
+          _basketballGameNotice = null;
+          _basketballRenderDetail();
+        }
+      });
+    });
+    var gameEditFormElement = container.querySelector('[data-basketball-game-edit-form]');
+    if (gameEditFormElement) {
+      gameEditFormElement.addEventListener('submit', function (event) {
+        window.saveBasketballGameEdit(event, game.id);
+      });
+      gameEditFormElement.querySelector('[data-basketball-edit-status]')?.addEventListener('change', function () {
+        _basketballToggleEditScoreFields(gameEditFormElement);
+      });
+      gameEditFormElement.querySelector('[data-cancel-game-edit]')?.addEventListener('click', function () {
+        _basketballGameEditMode = false;
+        _basketballRenderDetail();
+      });
+      _basketballToggleEditScoreFields(gameEditFormElement);
+    }
+    var boxScorePlayerSelect = container.querySelector('[data-box-score-player-select]');
+    if (boxScorePlayerSelect) {
+      boxScorePlayerSelect.addEventListener('change', function () {
+        _basketballSelectedBoxScorePlayerId = boxScorePlayerSelect.value;
+        _basketballRenderDetail();
+      });
+    }
+    var boxScoreEditFormElement = container.querySelector('[data-box-score-edit-form]');
+    if (boxScoreEditFormElement) {
+      boxScoreEditFormElement.addEventListener('submit', function (event) {
+        window.saveBasketballBoxScoreEdit(event, game.id);
+      });
+      boxScoreEditFormElement.querySelector('[data-cancel-box-score-edit]')?.addEventListener('click', function () {
+        _basketballBoxScoreEditMode = false;
+        _basketballRenderDetail();
+      });
+    }
     var resultFormElement = container.querySelector('[data-basketball-result-game]');
     if (resultFormElement) {
       resultFormElement.addEventListener('submit', function (event) {
@@ -39903,6 +40118,10 @@
         '/app/basketball/games/' + encodeURIComponent(gameId),
         { cache: 'no-store' }
       );
+      _basketballGameEditMode = false;
+      _basketballBoxScoreEditMode = false;
+      _basketballSelectedBoxScorePlayerId = null;
+      _basketballGameNotice = null;
       _basketballBoxScoreView = 'user';
       _basketballRenderDetail();
     } catch (error) {
@@ -39910,6 +40129,199 @@
         container.textContent = error.message;
         container.classList.remove('hidden');
       }
+    }
+  };
+
+  window.openBasketballGameEdit = async function (gameId) {
+    await window.openBasketballGameDetail(gameId);
+    if (!_basketballGameDetailData || _basketballGameDetailData.id !== gameId) return;
+    _basketballGameEditMode = true;
+    _basketballGameNotice = null;
+    _basketballRenderDetail();
+  };
+
+  function _basketballToggleEditScoreFields(form) {
+    var played = form.querySelector('[data-basketball-edit-status]')?.value === 'played';
+    ['[data-edit-own-score-field]', '[data-edit-opponent-score-field]'].forEach(function (selector) {
+      var field = form.querySelector(selector);
+      var input = field?.querySelector('input');
+      if (!field || !input) return;
+      field.classList.toggle('hidden', !played);
+      input.required = played;
+    });
+  }
+
+  function _basketballSetGamesNotice(message, isError) {
+    var status = document.getElementById('basketballGamesStatus');
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle('hidden', !message);
+    status.classList.toggle('text-red-300', !!isError);
+    status.classList.toggle('text-emerald-300', !isError);
+  }
+
+  window.saveBasketballGameEdit = async function (event, gameId) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    var error = form.querySelector('[data-game-edit-error]');
+    var button = form.querySelector('button[type="submit"]');
+    var data = new FormData(form);
+    var original = _basketballGameDetailData;
+    var statusValue = String(data.get('status') || original.status);
+    var ownScore = statusValue === 'played' ? Number(data.get('own_score')) : null;
+    var opponentScore = statusValue === 'played' ? Number(data.get('opponent_score')) : null;
+    var currentObservations = original.opponent_observations || [];
+    var nextObservations = data.getAll('opponent_observations').map(String).sort();
+    var payload = { expected_updated_at: original.updated_at };
+    var values = {
+      opponent: String(data.get('opponent') || '').trim(),
+      game_date: String(data.get('game_date') || ''),
+      venue: String(data.get('venue') || '').trim() || null,
+      competition: String(data.get('competition') || '').trim() || null,
+      team_name: String(data.get('team_name') || '').trim() || null,
+      category: String(data.get('category') || '').trim() || null,
+      notes: String(data.get('notes') || ''),
+      status: statusValue,
+      own_score: ownScore,
+      opponent_score: opponentScore
+    };
+    Object.keys(values).forEach(function (key) {
+      var originalValue = original[key];
+      if (key === 'game_date') originalValue = _basketballDateTimeInputValue(original.game_date);
+      if (key === 'venue' || key === 'competition' || key === 'team_name' || key === 'category') {
+        originalValue = originalValue || null;
+      }
+      if (values[key] !== originalValue) payload[key] = values[key];
+    });
+    if (JSON.stringify(nextObservations) !== JSON.stringify(currentObservations.slice().sort())) {
+      payload.opponent_observations = nextObservations;
+    }
+    if (error) { error.textContent = ''; error.classList.add('hidden'); }
+    if (Object.keys(payload).length === 1) {
+      _basketballGameEditMode = false;
+      _basketballGameNotice = { message: 'Brak zmian do zapisania.', error: false };
+      _basketballRenderDetail();
+      return;
+    }
+    if (button) button.disabled = true;
+    try {
+      await _basketballRequest('/app/basketball/games/' + encodeURIComponent(gameId), {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+      _basketballGameEditMode = false;
+      _basketballGameNotice = { message: 'Zapisano zmiany meczu.', error: false };
+      await window.loadBasketballGames();
+      await window.openBasketballGameDetail(gameId);
+      _basketballGameNotice = { message: 'Zapisano zmiany meczu.', error: false };
+      _basketballRenderDetail();
+    } catch (exception) {
+      if (error) {
+        error.textContent = exception.message;
+        error.classList.remove('hidden');
+      }
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
+  window.saveBasketballBoxScoreEdit = async function (event, gameId) {
+    event.preventDefault();
+    var form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    var error = form.querySelector('[data-box-score-edit-error]');
+    var button = form.querySelector('button[type="submit"]');
+    var data = new FormData(form);
+    var minutesText = String(data.get('minutes') || '').trim();
+    var seconds = null;
+    if (minutesText) {
+      var minutesMatch = minutesText.match(/^(\d{1,2}):([0-5]\d)$/);
+      if (!minutesMatch) {
+        if (error) {
+          error.textContent = 'Minuty wpisz w formacie MM:SS, np. 12:34.';
+          error.classList.remove('hidden');
+        }
+        return;
+      }
+      seconds = Number(minutesMatch[1]) * 60 + Number(minutesMatch[2]);
+      if (seconds > 3600) {
+        if (error) {
+          error.textContent = 'Minuty nie mogą przekraczać 60:00.';
+          error.classList.remove('hidden');
+        }
+        return;
+      }
+    }
+    var numberValue = function (name) {
+      var value = String(data.get(name) || '').trim();
+      return value ? Number(value) : null;
+    };
+    var payload = {
+      expected_updated_at: _basketballGameDetailData.updated_at,
+      player_name: String(data.get('player_name') || '').trim(),
+      jersey_number: numberValue('jersey_number'),
+      minutes_seconds: seconds,
+      points: numberValue('points'),
+      two_pm: numberValue('two_pm'),
+      two_pa: numberValue('two_pa'),
+      three_pm: numberValue('three_pm'),
+      three_pa: numberValue('three_pa'),
+      ftm: numberValue('ftm'),
+      fta: numberValue('fta'),
+      def_rebounds: numberValue('def_rebounds'),
+      off_rebounds: numberValue('off_rebounds'),
+      assists: numberValue('assists'),
+      blocks: numberValue('blocks'),
+      steals: numberValue('steals'),
+      turnovers: numberValue('turnovers'),
+      fouls: numberValue('fouls'),
+      efficiency: numberValue('efficiency')
+    };
+    if (error) { error.textContent = ''; error.classList.add('hidden'); }
+    if (button) button.disabled = true;
+    try {
+      var updated = await _basketballRequest(
+        '/app/basketball/games/' + encodeURIComponent(gameId) + '/box-score/' +
+          encodeURIComponent(form.dataset.playerId),
+        { method: 'PATCH', body: JSON.stringify(payload) }
+      );
+      _basketballGameDetailData = updated;
+      _basketballGameNotice = { message: 'Zapisano korektę Box Score zawodnika.', error: false };
+      await window.loadBasketballGames();
+      _basketballRenderDetail();
+    } catch (exception) {
+      if (error) {
+        error.textContent = exception.message;
+        error.classList.remove('hidden');
+      }
+    } finally {
+      if (button) button.disabled = false;
+    }
+  };
+
+  window.deleteBasketballGame = async function (gameId) {
+    var game = _basketballGameDetailData;
+    if (!game || game.id !== gameId) return;
+    var confirmed = window.confirm(
+      'Usunąć mecz z ' + game.opponent + '? Usunięcie obejmie również Box Score obu drużyn i nie można go cofnąć.'
+    );
+    if (!confirmed) return;
+    try {
+      await _basketballRequest(
+        '/app/basketball/games/' + encodeURIComponent(gameId) +
+          '?expected_updated_at=' + encodeURIComponent(game.updated_at),
+        { method: 'DELETE' }
+      );
+      _basketballGameDetailData = null;
+      _basketballGameEditMode = false;
+      _basketballBoxScoreEditMode = false;
+      document.getElementById('basketballGameDetail')?.classList.add('hidden');
+      _basketballSetGamesNotice('Usunięto mecz wraz z Box Score obu drużyn.', false);
+      await window.loadBasketballGames();
+    } catch (exception) {
+      _basketballGameNotice = { message: exception.message, error: true };
+      _basketballRenderDetail();
     }
   };
 
