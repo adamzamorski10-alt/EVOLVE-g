@@ -40,11 +40,13 @@ from app.fitness.dashboard import (
     compute_streak_days_from_logs,
     get_user_logs,
 )
-from app.models import AssessmentDB, DailyLogDB, DrillResultDB, ExerciseResultDB, GoalDB, SportAttemptDB, TrainingSetResultDB, UserDB
+from app.models import AssessmentDB, BasketballMeasurementDB, DailyLogDB, DrillResultDB, ExerciseResultDB, GoalDB, SportAttemptDB, TrainingSetResultDB, UserDB
 from app.fitness.sport_scoring import calculate_sport_ratings
 from app.schemas import (
     AppDailyCheckinRequest,
     AppOnboardingRequest,
+    BasketballMeasurementBatchRequest,
+    BasketballProfileUpdateRequest,
     DayItemAddRequest,
     DayItemSwapRequest,
     DayItemToggleRequest,
@@ -937,7 +939,148 @@ def app_onboarding(
 @router.get("/profile")
 def get_profile(user: UserDB = Depends(get_current_user)):
     """Zwraca pełny profil zalogowanego użytkownika."""
-    return user.to_profile_dict()
+    result = user.to_profile_dict()
+    result["basketball_profile"] = _canonical_basketball_profile(user)
+    return result
+
+
+def _canonical_basketball_profile(user: UserDB) -> dict:
+    """Expose legacy profile values through the canonical fields without deleting them."""
+    profile = user.get_dict("basketball_profile_json")
+    position = profile.get("primary_position") if "primary_position" in profile else (profile.get("position") or user.basketball_position)
+    if isinstance(position, str):
+        code = position.split("—", 1)[0].strip().upper()
+        if code in {"PG", "SG", "SF", "PF", "C"}:
+            profile["primary_position"] = code
+    hand = profile.get("dominant_hand") if "dominant_hand" in profile else profile.get("hand")
+    if hand in {"Prawa", "Lewa", "Oburęczny"}:
+        profile["dominant_hand"] = {"Prawa": "right", "Lewa": "left", "Oburęczny": "both"}[hand]
+    elif hand in {"right", "left", "both"}:
+        profile["dominant_hand"] = hand
+    if "team" not in profile and profile.get("club"):
+        profile["team"] = profile["club"]
+    # Legacy verticalJump/reach semantics vary across old editors. Preserve these
+    # source values as legacy fields; do not silently reinterpret them as reach data.
+    legacy_jump = profile.get("legacy_vertical_jump_cm")
+    if legacy_jump is None:
+        legacy_jump = profile.get("verticalJump", profile.get("jump"))
+    if isinstance(legacy_jump, (int, float)) and not isinstance(legacy_jump, bool):
+        profile["legacy_vertical_jump_cm"] = legacy_jump
+    return profile
+
+
+@router.get("/basketball/profile", tags=["sport"])
+def get_basketball_profile(user: UserDB = Depends(get_current_user)):
+    return {"basketball_profile": _canonical_basketball_profile(user)}
+
+
+@router.put("/basketball/profile", tags=["sport"])
+def update_basketball_profile(
+    payload: BasketballProfileUpdateRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    db_user = session.get(UserDB, user.id)
+    if not db_user:
+        raise HTTPException(status_code=404, detail="Użytkownik nie znaleziony")
+    patch = payload.model_dump(exclude_unset=True)
+    if not patch:
+        raise HTTPException(status_code=422, detail="Nie podano żadnego pola do aktualizacji")
+    profile = _canonical_basketball_profile(db_user)
+    profile.update(patch)
+    if "primary_position" in patch:
+        db_user.basketball_position = patch["primary_position"]
+        profile["position"] = patch["primary_position"]
+    if "dominant_hand" in patch:
+        profile["hand"] = {"right": "Prawa", "left": "Lewa", "both": "Oburęczny"}.get(patch["dominant_hand"])
+    if "team" in patch:
+        profile["club"] = patch["team"]
+    db_user.set_dict("basketball_profile_json", profile)
+    db_user.updated_at = datetime.now()
+    session.add(db_user)
+    session.commit()
+    session.refresh(db_user)
+    return {"status": "ok", "basketball_profile": _canonical_basketball_profile(db_user)}
+
+
+@router.get("/basketball/measurements", tags=["sport"])
+def get_basketball_measurements(
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    rows = session.exec(
+        select(BasketballMeasurementDB)
+        .where(BasketballMeasurementDB.user_id == user.id)
+        .order_by(BasketballMeasurementDB.measured_on.desc(), BasketballMeasurementDB.created_at.desc())
+    ).all()
+    history = [row.to_dict() for row in rows]
+    run_values: dict[str, dict[str, float]] = {}
+    for row in rows:
+        run_values.setdefault(row.test_run_id, {}).setdefault(row.measurement_type, row.value)
+    for item in history:
+        values = run_values[item["test_run_id"]]
+        basis = values.get("standing_reach")
+        item["jump_height_cm"] = round(values[item["measurement_type"]] - basis, 1) if (
+            basis is not None and item["measurement_type"] in {"standing_jump_reach", "approach_jump_reach"}
+        ) else None
+    latest = {}
+    for item in history:
+        latest.setdefault(item["measurement_type"], item)
+    return {"measurements": history, "latest": latest}
+
+
+@router.post("/basketball/measurements", tags=["sport"])
+def create_basketball_measurements(
+    payload: BasketballMeasurementBatchRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    try:
+        measured_on = date.fromisoformat(payload.date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Nieprawidłowa data pomiaru") from exc
+    types = [item.measurement_type for item in payload.measurements]
+    if len(set(types)) != len(types):
+        raise HTTPException(status_code=422, detail="Typ pomiaru może wystąpić tylko raz w jednym teście")
+    values_by_type = {item.measurement_type: item.value for item in payload.measurements}
+    standing_reach = values_by_type.get("standing_reach")
+    has_jump_reach = any(key in values_by_type for key in ("standing_jump_reach", "approach_jump_reach"))
+    if has_jump_reach and standing_reach is None:
+        raise HTTPException(status_code=422, detail="Aby obliczyć wysokość wyskoku, zapisz w tym samym teście również zasięg stojąc")
+    if standing_reach is not None:
+        for jump_type in ("standing_jump_reach", "approach_jump_reach"):
+            jump_reach = values_by_type.get(jump_type)
+            if jump_reach is not None and not 0 <= jump_reach - standing_reach <= 150:
+                raise HTTPException(status_code=422, detail="Zasięg wyskoku musi być co najmniej równy zasięgowi stojąc, a różnica nie może przekraczać 150 cm")
+    rows = []
+    for item in payload.measurements:
+        if item.measurement_type == "standing_reach" and not 100 <= item.value <= 350:
+            raise HTTPException(status_code=422, detail="Zasięg stojąc musi mieścić się w zakresie 100–350 cm")
+        if item.measurement_type != "standing_reach" and not 100 <= item.value <= 450:
+            raise HTTPException(status_code=422, detail="Zasięg wyskoku musi mieścić się w zakresie 100–450 cm")
+        existing = session.exec(select(BasketballMeasurementDB).where(
+            BasketballMeasurementDB.user_id == user.id,
+            BasketballMeasurementDB.client_id == item.client_id,
+        )).first()
+        if existing:
+            rows.append(existing)
+            continue
+        row = BasketballMeasurementDB(
+            user_id=user.id, test_run_id=payload.test_run_id,
+            measurement_type=item.measurement_type, value=item.value,
+            unit=item.unit, measured_on=measured_on, source="manual",
+            notes=item.notes, client_id=item.client_id,
+        )
+        session.add(row)
+        rows.append(row)
+    try:
+        session.commit()
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zapisać pomiarów") from exc
+    for row in rows:
+        session.refresh(row)
+    return {"status": "ok", "measurements": [row.to_dict() for row in rows]}
 
 
 @router.put("/profile")
@@ -1029,7 +1172,11 @@ def update_profile(
         if payload.basketball_profile is not None:
             if not isinstance(payload.basketball_profile, dict):
                 raise HTTPException(status_code=422, detail="Nieprawidłowy profil koszykarski")
-            db_user.set_dict("basketball_profile_json", payload.basketball_profile)
+            # Legacy athlete editor updates only its known keys. Merge them so
+            # canonical profile fields and future additions survive old clients.
+            existing_basketball_profile = db_user.get_dict("basketball_profile_json")
+            existing_basketball_profile.update(payload.basketball_profile)
+            db_user.set_dict("basketball_profile_json", existing_basketball_profile)
             changed = True
 
         if not changed:

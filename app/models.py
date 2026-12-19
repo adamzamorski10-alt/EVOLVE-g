@@ -674,6 +674,105 @@ class SportAttemptDB(SQLModel, table=True):
             "created_at": self.created_at.isoformat(),
         }
 
+
+class BasketballMeasurementDB(SQLModel, table=True):
+    """Immutable, user-owned basketball reach measurements grouped by test run."""
+    __tablename__ = "basketball_measurements"
+    __table_args__ = (
+        UniqueConstraint("user_id", "client_id", name="uq_basketball_measurements_user_client"),
+        Index("ix_basketball_measurements_user_date", "user_id", "measured_on"),
+        Index("ix_basketball_measurements_user_run", "user_id", "test_run_id"),
+    )
+
+    id: Optional[str] = Field(default_factory=lambda: str(_uuid_mod.uuid4()), primary_key=True)
+    user_id: str = Field(foreign_key="users.id", index=True)
+    test_run_id: str = Field(index=True)
+    measurement_type: str = Field(index=True)
+    value: float
+    unit: str = Field(default="cm", max_length=10)
+    measured_on: date = Field(default_factory=date.today, index=True)
+    source: str = Field(default="manual", max_length=30)
+    notes: str = Field(default="", sa_type=Text)
+    client_id: str = Field(index=True)
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id, "test_run_id": self.test_run_id,
+            "measurement_type": self.measurement_type, "value": self.value,
+            "unit": self.unit, "date": self.measured_on.isoformat(),
+            "source": self.source, "notes": self.notes,
+            "client_id": self.client_id, "created_at": self.created_at.isoformat(),
+        }
+
+
+class BasketballGameDB(SQLModel, table=True):
+    """User-owned basketball game, separate from training and drill history."""
+
+    __tablename__ = "basketball_games"
+    __table_args__ = (
+        UniqueConstraint("user_id", "client_id", name="uq_basketball_games_user_client"),
+        Index("ix_basketball_games_user_date", "user_id", "game_date"),
+    )
+
+    id: Optional[str] = Field(default_factory=lambda: str(_uuid_mod.uuid4()), primary_key=True)
+    user_id: str = Field(foreign_key="users.id", index=True)
+    opponent: str = Field(max_length=160)
+    game_date: datetime = Field(index=True)
+    venue: Optional[str] = Field(default=None, max_length=160)
+    competition: Optional[str] = Field(default=None, max_length=160)
+    team_name: Optional[str] = Field(default=None, max_length=160)
+    category: Optional[str] = Field(default=None, max_length=120)
+    opponent_observations_json: str = Field(default="[]", sa_type=Text)
+    notes: str = Field(default="", sa_type=Text)
+    status: str = Field(default="scheduled", max_length=20, index=True)
+    own_score: Optional[int] = None
+    opponent_score: Optional[int] = None
+    source: str = Field(default="manual", max_length=20)
+    client_id: Optional[str] = Field(default=None, index=True)
+    source_fingerprint: Optional[str] = Field(default=None, max_length=64)
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+
+class BasketballBoxScoreDB(SQLModel, table=True):
+    """Normalized player statistics imported for a user-owned basketball game."""
+
+    __tablename__ = "basketball_box_scores"
+    __table_args__ = (
+        UniqueConstraint("game_id", "team_side", "row_index", name="uq_basketball_box_scores_game_team_row"),
+        Index("ix_basketball_box_scores_user_game", "user_id", "game_id"),
+    )
+
+    id: Optional[str] = Field(default_factory=lambda: str(_uuid_mod.uuid4()), primary_key=True)
+    user_id: str = Field(foreign_key="users.id", index=True)
+    game_id: str = Field(foreign_key="basketball_games.id", index=True)
+    team_side: str = Field(max_length=12, index=True)
+    team_name: Optional[str] = Field(default=None, max_length=160)
+    row_index: int
+    jersey_number: Optional[int] = None
+    player_name: str = Field(max_length=120)
+    is_user: bool = Field(default=False, index=True)
+    minutes_seconds: Optional[int] = None
+    points: int
+    two_pm: int
+    two_pa: int
+    three_pm: int
+    three_pa: int
+    ftm: int
+    fta: int
+    def_rebounds: int
+    off_rebounds: int
+    rebounds: int
+    assists: int
+    blocks: int
+    steals: int
+    turnovers: int
+    fouls: int
+    efficiency: Optional[int] = None
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+
+
 class AssessmentDB(SQLModel, table=True):
     """Versioned baseline assessment owned by one authenticated user."""
 

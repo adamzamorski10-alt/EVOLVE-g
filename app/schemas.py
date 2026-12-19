@@ -6,7 +6,7 @@ import re  # kept for potential future validators
 from datetime import datetime
 from typing import Any, Literal, Optional, Union
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.config import JWT_EXPIRE_MINUTES
 
@@ -208,6 +208,166 @@ class ProfileUpdateRequest(BaseModel):
             if len(raw) > 65536:
                 raise ValueError("Lokalizacje treningowe przekraczają dozwolony limit rozmiaru (64KB)")
         return v
+
+
+class BasketballProfileUpdateRequest(BaseModel):
+    """Partial update for the canonical, basketball-specific part of a profile."""
+    primary_position: Optional[str] = Field(default=None, max_length=40)
+    secondary_positions: Optional[list[str]] = Field(default=None, max_length=4)
+    dominant_hand: Optional[str] = Field(default=None, max_length=20)
+    team: Optional[str] = Field(default=None, max_length=120)
+    league: Optional[str] = Field(default=None, max_length=120)
+    jersey_number: Optional[int] = Field(default=None, ge=0, le=99)
+    experience_level: Optional[str] = Field(default=None, max_length=40)
+    playing_context: Optional[str] = Field(default=None, max_length=1000)
+    strengths: Optional[list[str]] = Field(default=None, max_length=20)
+    development_areas: Optional[list[str]] = Field(default=None, max_length=20)
+    short_term_goal: Optional[str] = Field(default=None, max_length=1000)
+    long_term_goal: Optional[str] = Field(default=None, max_length=1000)
+    sport_information: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("primary_position")
+    @classmethod
+    def validate_primary_position(cls, value: Optional[str]) -> Optional[str]:
+        allowed = {"PG", "SG", "SF", "PF", "C"}
+        if value is not None and value not in allowed:
+            raise ValueError("Nieprawidłowa pozycja koszykarska")
+        return value
+
+    @field_validator("secondary_positions")
+    @classmethod
+    def validate_secondary_positions(cls, values: Optional[list[str]]) -> Optional[list[str]]:
+        allowed = {"PG", "SG", "SF", "PF", "C"}
+        if values is not None and (any(item not in allowed for item in values) or len(set(values)) != len(values)):
+            raise ValueError("Nieprawidłowa dodatkowa pozycja koszykarska")
+        return values
+
+    @field_validator("dominant_hand")
+    @classmethod
+    def validate_dominant_hand(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in {"left", "right", "both"}:
+            raise ValueError("Nieprawidłowa dominująca ręka")
+        return value
+
+
+class BasketballMeasurementItem(BaseModel):
+    measurement_type: str
+    value: float = Field(gt=0, le=450)
+    unit: str = "cm"
+    notes: str = Field(default="", max_length=1000)
+    client_id: str = Field(min_length=1, max_length=200)
+
+    @field_validator("measurement_type")
+    @classmethod
+    def valid_measurement_type(cls, value: str) -> str:
+        if value not in {"standing_reach", "standing_jump_reach", "approach_jump_reach"}:
+            raise ValueError("Nieprawidłowy typ pomiaru koszykarskiego")
+        return value
+
+    @field_validator("unit")
+    @classmethod
+    def centimeters_only(cls, value: str) -> str:
+        if value != "cm":
+            raise ValueError("Pomiary zasięgu muszą być podane w cm")
+        return value
+
+
+class BasketballMeasurementBatchRequest(BaseModel):
+    date: str
+    measurements: list[BasketballMeasurementItem] = Field(min_length=1, max_length=3)
+    test_run_id: str = Field(min_length=1, max_length=100)
+
+
+BASKETBALL_OPPONENT_OBSERVATIONS = {
+    "pressing_full_court",
+    "aggressive_defense",
+    "frequent_double_teams",
+    "zone_defense",
+    "physical_play",
+    "high_three_point_volume",
+    "weak_perimeter_defense",
+    "strong_inside_play",
+    "fast_breaks",
+}
+
+
+class BasketballGameCreateRequest(BaseModel):
+    opponent: str = Field(min_length=1, max_length=160)
+    game_date: datetime
+    venue: Optional[str] = Field(default=None, max_length=160)
+    competition: Optional[str] = Field(default=None, max_length=160)
+    team_name: Optional[str] = Field(default=None, max_length=160)
+    category: Optional[str] = Field(default=None, max_length=120)
+    opponent_observations: list[str] = Field(default_factory=list, max_length=9)
+    notes: str = Field(default="", max_length=3000)
+    status: Literal["scheduled", "played"] = "scheduled"
+    own_score: Optional[int] = Field(default=None, ge=0, le=500)
+    opponent_score: Optional[int] = Field(default=None, ge=0, le=500)
+
+    @field_validator("opponent")
+    @classmethod
+    def clean_opponent(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Podaj nazwę przeciwnika.")
+        return value
+
+    @field_validator("opponent_observations")
+    @classmethod
+    def validate_opponent_observations(cls, values: list[str]) -> list[str]:
+        if any(value not in BASKETBALL_OPPONENT_OBSERVATIONS for value in values):
+            raise ValueError("Nieprawidłowa obserwacja przeciwnika.")
+        if len(set(values)) != len(values):
+            raise ValueError("Obserwacja przeciwnika może wystąpić tylko raz.")
+        return values
+
+    @model_validator(mode="after")
+    def validate_game_result(self):
+        if self.status == "played" and (self.own_score is None or self.opponent_score is None):
+            raise ValueError("Dla rozegranego meczu podaj wynik obu drużyn.")
+        if self.status == "scheduled" and (self.own_score is not None or self.opponent_score is not None):
+            raise ValueError("Wynik można podać wyłącznie dla rozegranego meczu.")
+        return self
+
+
+class BasketballGameResultRequest(BaseModel):
+    own_score: int = Field(ge=0, le=500)
+    opponent_score: int = Field(ge=0, le=500)
+
+
+class BasketballDalkPreviewRequest(BaseModel):
+    source_text: str = Field(min_length=1, max_length=200000)
+
+
+class BasketballDalkImportRequest(BasketballDalkPreviewRequest):
+    client_id: str = Field(min_length=1, max_length=100)
+    own_player_key: str = Field(min_length=1, max_length=100)
+    game_date: Optional[datetime] = None
+    opponent: Optional[str] = Field(default=None, max_length=160)
+    venue: Optional[str] = Field(default=None, max_length=160)
+    competition: Optional[str] = Field(default=None, max_length=160)
+    team_name: Optional[str] = Field(default=None, max_length=160)
+    category: Optional[str] = Field(default=None, max_length=120)
+    opponent_observations: list[str] = Field(default_factory=list, max_length=9)
+    notes: str = Field(default="", max_length=3000)
+    existing_game_id: Optional[str] = Field(default=None, max_length=100)
+
+    @field_validator("opponent")
+    @classmethod
+    def clean_optional_opponent(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @field_validator("opponent_observations")
+    @classmethod
+    def validate_import_opponent_observations(cls, values: list[str]) -> list[str]:
+        if any(value not in BASKETBALL_OPPONENT_OBSERVATIONS for value in values):
+            raise ValueError("Nieprawidłowa obserwacja przeciwnika.")
+        if len(set(values)) != len(values):
+            raise ValueError("Obserwacja przeciwnika może wystąpić tylko raz.")
+        return values
 
 
 class AssessmentRequest(BaseModel):

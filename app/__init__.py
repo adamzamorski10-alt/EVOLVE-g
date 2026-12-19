@@ -99,9 +99,11 @@ app.include_router(today_router)
 
 # Import fitness routes
 from app.fitness.routes import router as fitness_router
+from app.fitness.game_routes import router as basketball_game_router
 from app.ai.routes import router as ai_router
 
 app.include_router(fitness_router)
+app.include_router(basketball_game_router)
 app.include_router(ai_router)
 app.include_router(meta_router)
 app.include_router(notifications_router)
