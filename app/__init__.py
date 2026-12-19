@@ -769,11 +769,45 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
     var previous = comparison.training || {};
     var delta = ref.pct == null || previous.pct == null ? null : (ref.pct - previous.pct).toFixed(1);
     var sufficient = (ref.observations || 0) >= 3 && (previous.observations || 0) >= 3;
-    el.innerHTML = '<div class="grid-2">' +
+    var gameLabels = {two:"Rzuty za 2",three:"Rzuty za 3",free_throw:"Rzuty wolne"};
+    var gameMetrics = ["two","three","free_throw"].map(function(key) {
+      var oldValue = (comparison.game_shooting || {})[key] || {};
+      var newValue = (comparison.reference_game_shooting || {})[key] || {};
+      if (oldValue.pct == null || newValue.pct == null) return "";
+      var change = (newValue.pct - oldValue.pct).toFixed(1);
+      return basketballProgressMetric(gameLabels[key], (change >= 0 ? "+" : "") + change + " pkt proc.",
+        "Mecze: " + comparison.game_observations + " → " + comparison.reference_game_observations +
+        " · próby " + oldValue.attempts + " → " + newValue.attempts);
+    }).join("");
+    var drillMetrics = (comparison.drills || []).map(function(item) {
+      var change = item.change;
+      return '<div class="item-card"><div class="item-card-head"><div class="item-card-title">' +
+        escapeHtml(item.name) + " · " + escapeHtml(item.label) + '</div><div class="tag">' +
+        (change >= 0 ? "+" : "") + change + " " + escapeHtml(item.unit) + '</div></div><div class="item-card-meta">' +
+        escapeHtml(item.source) + " · obserwacje " + item.previous_observations + " → " +
+        item.reference_observations + " · " + (item.sufficient ? "próba wystarczająca" : "mała próba") +
+        '</div></div>';
+    }).join("");
+    var measurementMetrics = (comparison.measurements || []).map(function(item) {
+      return '<div class="item-card"><div class="item-card-head"><div class="item-card-title">' +
+        escapeHtml(item.label) + '</div><div class="tag">' + (item.change >= 0 ? "+" : "") +
+        item.change + " " + escapeHtml(item.unit) + '</div></div><div class="item-card-meta">' +
+        item.previous + " → " + item.reference + " " + escapeHtml(item.unit) +
+        " · pomiary " + item.previous_observations + " → " + item.reference_observations +
+        " · porównano ostatni pomiar z każdego okresu" +
+        '</div></div>';
+    }).join("");
+    el.innerHTML = (gameMetrics ? '<div class="grid-2">' + gameMetrics + '</div>' : "") +
+      '<div class="grid-2">' +
       basketballProgressMetric("PORÓWNANY OKRES", ref.pct == null ? "Brak danych" : ref.pct + "%", (ref.observations || 0) + " obserwacji · " + (ref.attempts || 0) + " prób") +
       basketballProgressMetric("POPRZEDNI OKRES", previous.pct == null ? "Brak danych" : previous.pct + "%", (previous.observations || 0) + " obserwacji · " + (previous.attempts || 0) + " prób") +
       '</div><div class="card" style="padding:16px;margin-top:12px;"><strong>' + (delta == null ? "Brak porównywalnych danych." : "Zmiana: " + (delta >= 0 ? "+" : "") + delta + " pkt proc.") + '</strong>' +
-      '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' + (sufficient ? "Próba ma co najmniej 3 obserwacje w każdym okresie, ale wniosek pozostaje ostrożny." : "Próba jest za mała do mocnego wniosku o progresie.") + '</div></div>';
+      '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' + (sufficient ? "Próba ma co najmniej 3 obserwacje w każdym okresie, ale wniosek pozostaje ostrożny." : "Próba jest za mała do mocnego wniosku o progresie.") + '</div></div>' +
+      '<div style="margin-top:14px;"><strong>Porównywalne wyniki drillów</strong>' +
+      (drillMetrics || '<div style="font-size:12px;color:var(--muted);margin-top:6px;">Brak tego samego drilla i metryki w obu okresach.</div>') +
+      '</div><div style="margin-top:14px;"><strong>Porównywalne pomiary</strong>' +
+      (measurementMetrics || '<div style="font-size:12px;color:var(--muted);margin-top:6px;">Brak tego samego typu pomiaru w obu okresach.</div>') +
+      '</div>';
   }
 
   window.loadEvolveProgress = async function () {

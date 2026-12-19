@@ -26,25 +26,35 @@ def _date(value: date | datetime) -> date:
 
 
 def _norm(value: str) -> str:
-    return normalize("NFKD", value or "").encode("ascii", "ignore").decode("ascii").lower().strip()
+    value = (value or "").replace("ł", "l").replace("Ł", "L")
+    normalized = normalize("NFKD", value).encode("ascii", "ignore").decode("ascii").casefold()
+    return " ".join(normalized.split())
 
 
-def _catalog_resolver() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+def _catalog_resolver() -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
     catalog = list_basketball_drills()
-    by_name = {_norm(item["name"]): item for item in catalog}
+    by_name: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for item in catalog:
+        by_name[_norm(item["name"])].append(item)
     return catalog, by_name
 
 
-def _resolve_drill(row: DrillResultDB, by_name: dict[str, dict[str, Any]], catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
-    exact = by_name.get(_norm(row.drill_name))
-    if exact:
-        return exact
-    needle = _norm(row.drill_name)
-    for item in catalog:
-        name = _norm(item["name"])
-        if needle and (needle in name or name in needle):
-            return item
-    return None
+def _resolve_drill(
+    row: DrillResultDB,
+    by_name: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any] | None:
+    return _resolve_drill_name(row.drill_name, by_name)
+
+
+def _resolve_drill_name(
+    name: str,
+    by_name: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any] | None:
+    candidates = by_name.get(_norm(name), [])
+    unique_ids = {item["id"] for item in candidates}
+    if len(unique_ids) != 1:
+        return None
+    return next(item for item in candidates if item["id"] in unique_ids)
 
 
 def _period_bounds(period_start: str | None, period_end: str | None) -> tuple[date | None, date | None]:
@@ -172,12 +182,18 @@ def _training_shooting(session: Session, user_id: str, start: date | None, end: 
     }
 
 
-def _measurements(session: Session, user_id: str) -> dict[str, Any]:
-    rows = list(session.exec(
-        select(BasketballMeasurementDB)
-        .where(BasketballMeasurementDB.user_id == user_id)
-        .order_by(BasketballMeasurementDB.measured_on)
-    ).all())
+def _measurements(
+    session: Session,
+    user_id: str,
+    start: date | None,
+    end: date | None,
+) -> dict[str, Any]:
+    query = select(BasketballMeasurementDB).where(BasketballMeasurementDB.user_id == user_id)
+    if start:
+        query = query.where(BasketballMeasurementDB.measured_on >= start)
+    if end:
+        query = query.where(BasketballMeasurementDB.measured_on <= end)
+    rows = list(session.exec(query.order_by(BasketballMeasurementDB.measured_on)).all())
     runs: dict[str, dict[str, Any]] = defaultdict(dict)
     for row in rows:
         item = runs[row.test_run_id]
@@ -208,30 +224,43 @@ def _measurements(session: Session, user_id: str) -> dict[str, Any]:
     return {"history": direct, "latest": latest, "observations": len(direct)}
 
 
-def _drills(session: Session, user_id: str) -> dict[str, Any]:
+def _drills(
+    session: Session,
+    user_id: str,
+    start: date | None,
+    end: date | None,
+) -> dict[str, Any]:
     catalog, by_name = _catalog_resolver()
-    rows = list(session.exec(
+    query = (
         select(DrillResultDB)
         .where(DrillResultDB.user_id == user_id)
         .where(DrillResultDB.drill_sport.is_not(None))
-        .order_by(DrillResultDB.session_date)
-    ).all())
+    )
+    if start:
+        query = query.where(DrillResultDB.session_date >= start)
+    if end:
+        query = query.where(DrillResultDB.session_date <= end)
+    rows = list(session.exec(query.order_by(DrillResultDB.session_date)).all())
     basketball = [
         row for row in rows
         if not row.drill_sport or _norm(row.drill_sport) in {"koszykowka", "basketball"}
     ]
 
-    attempts = list(session.exec(
+    attempt_query = (
         select(SportAttemptDB)
         .where(SportAttemptDB.user_id == user_id)
         .where(SportAttemptDB.errors.is_not(None))
-        .order_by(SportAttemptDB.attempt_date)
-    ).all())
+    )
+    if start:
+        attempt_query = attempt_query.where(SportAttemptDB.attempt_date >= start)
+    if end:
+        attempt_query = attempt_query.where(SportAttemptDB.attempt_date <= end)
+    attempts = list(session.exec(attempt_query.order_by(SportAttemptDB.attempt_date)).all())
 
     grouped: dict[str, dict[str, Any]] = {}
     for row in basketball:
-        canonical = _resolve_drill(row, by_name, catalog)
-        key = canonical["id"] if canonical else f"name:{_norm(row.drill_name)}"
+        canonical = _resolve_drill(row, by_name)
+        key = canonical["id"] if canonical else f"unmatched:{row.id}"
         item = grouped.setdefault(key, {
             "drill_id": key if canonical else None,
             "name": canonical["name"] if canonical else row.drill_name,
@@ -253,8 +282,8 @@ def _drills(session: Session, user_id: str) -> dict[str, Any]:
     for row in attempts:
         if not row.drill_name:
             continue
-        canonical = next((item for item in catalog if _norm(item["name"]) == _norm(row.drill_name)), None)
-        key = canonical["id"] if canonical else f"name:{_norm(row.drill_name)}"
+        canonical = _resolve_drill_name(row.drill_name, by_name)
+        key = canonical["id"] if canonical else f"unmatched-attempt:{row.id}"
         item = grouped.setdefault(key, {
             "drill_id": key if canonical else None,
             "name": canonical["name"] if canonical else row.drill_name,
@@ -267,6 +296,11 @@ def _drills(session: Session, user_id: str) -> dict[str, Any]:
             "total_attempts": row.attempts,
             "accuracy_pct": pct(row.made or 0, row.attempts or 0) if row.attempts else None,
             "errors": row.errors,
+            "errors_per_attempt": (
+                round(row.errors / row.attempts, 4)
+                if row.errors is not None and row.attempts
+                else None
+            ),
             "source": row.source,
         })
 
@@ -306,7 +340,7 @@ def _skills(game_shooting: dict[str, Any], training_shooting: dict[str, Any], dr
         observations = 0
         detail = ""
         if name == "Rzut":
-            observations = game_attempts + training_shooting["attempts"] + training_shooting["observations"]
+            observations = game_attempts + training_shooting["attempts"]
             detail = (
                 f"Mecze: {game_attempts} prób; treningowy shot tracker: {training_shooting['attempts']} prób "
                 f"w {training_shooting['observations']} obserwacjach."
@@ -334,6 +368,101 @@ def _skills(game_shooting: dict[str, Any], training_shooting: dict[str, Any], dr
     return skills
 
 
+def _compare_drills(previous: dict[str, Any], reference: dict[str, Any]) -> list[dict[str, Any]]:
+    def comparable(drill_data: dict[str, Any]) -> dict[tuple[str, str], list[dict[str, Any]]]:
+        values: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+        for drill in drill_data["drills"]:
+            drill_id = drill["drill_id"]
+            if not drill_id:
+                continue
+            for entry in drill["history"]:
+                values[(drill_id, entry["source"])].append(entry)
+        return values
+
+    previous_values = comparable(previous)
+    reference_values = comparable(reference)
+    comparisons: list[dict[str, Any]] = []
+    for key in sorted(previous_values.keys() & reference_values.keys()):
+        previous_rows = previous_values[key]
+        reference_rows = reference_values[key]
+        metrics = (
+            ("accuracy_pct", "skuteczność", "percent"),
+            ("time_seconds", "czas", "seconds"),
+            ("errors_per_attempt", "błędy/próba", "ratio"),
+        )
+        for metric, label, unit in metrics:
+            def value(rows: list[dict[str, Any]]) -> tuple[float | None, int]:
+                valid = [row for row in rows if row.get(metric) is not None]
+                if not valid:
+                    return None, 0
+                if metric == "accuracy_pct":
+                    attempts = sum(row.get("total_attempts") or 0 for row in valid)
+                    made = sum(row.get("success_count") or 0 for row in valid)
+                    return pct(made, attempts), len(valid)
+                if metric == "time_seconds":
+                    return round(sum(row[metric] for row in valid) / len(valid), 2), len(valid)
+                attempts = sum(row.get("total_attempts") or 0 for row in valid)
+                errors = sum(row.get("errors") or 0 for row in valid)
+                return (round(errors / attempts, 4), len(valid)) if attempts else (None, 0)
+
+            old_value, old_observations = value(previous_rows)
+            new_value, new_observations = value(reference_rows)
+            if old_value is None or new_value is None:
+                continue
+            drill_id, source = key
+            name = next(
+                drill["name"]
+                for drill in reference["drills"]
+                if drill["drill_id"] == drill_id
+            )
+            comparisons.append({
+                "drill_id": drill_id,
+                "name": name,
+                "source": source,
+                "metric": metric,
+                "label": label,
+                "unit": unit,
+                "previous": old_value,
+                "reference": new_value,
+                "change": round(new_value - old_value, 2),
+                "previous_observations": old_observations,
+                "reference_observations": new_observations,
+                "sufficient": old_observations >= 3 and new_observations >= 3,
+            })
+    return comparisons
+
+
+def _compare_measurements(previous: dict[str, Any], reference: dict[str, Any]) -> list[dict[str, Any]]:
+    measurement_types = (
+        ("standing_reach", "Zasięg stojąc", "cm"),
+        ("standing_jump_reach", "Reach: wyskok z miejsca", "cm"),
+        ("standing_jump_height", "Wyskok z miejsca", "cm"),
+        ("approach_jump_reach", "Reach: wyskok z rozbiegu", "cm"),
+        ("approach_jump_height", "Wyskok z rozbiegu", "cm"),
+    )
+    result = []
+    for key, label, unit in measurement_types:
+        old_rows = [row for row in previous["history"] if row.get(key) is not None]
+        new_rows = [row for row in reference["history"] if row.get(key) is not None]
+        if not old_rows or not new_rows:
+            continue
+        old = old_rows[-1][key]
+        new = new_rows[-1][key]
+        result.append({
+            "metric": key,
+            "label": label,
+            "unit": unit,
+            "previous": old,
+            "reference": new,
+            "change": round(new - old, 1),
+            "previous_observations": len(old_rows),
+            "reference_observations": len(new_rows),
+            "basis": "ostatni pomiar w każdym okresie",
+            "sufficient": len(old_rows) >= 2 and len(new_rows) >= 2,
+        })
+    return result
+
+
 def build_basketball_analytics(
     session: Session,
     user_id: str,
@@ -344,23 +473,28 @@ def build_basketball_analytics(
 ) -> dict[str, Any]:
     start, end = _period_bounds(period_start, period_end)
     comp_start, comp_end = _period_bounds(comparison_start, comparison_end)
-    if not comp_start and not comp_end:
+    if start is None or end is None:
         end = end or date.today()
         start = start or end - timedelta(days=29)
 
     recent_games, game_shooting = _game_shooting(session, user_id, start, end)
     training_shooting = _training_shooting(session, user_id, start, end)
-    measurement_data = _measurements(session, user_id)
-    drill_data = _drills(session, user_id)
+    measurement_data = _measurements(session, user_id, start, end)
+    drill_data = _drills(session, user_id, start, end)
 
-    sport_rows = list(session.exec(
-        select(SportAttemptDB).where(SportAttemptDB.user_id == user_id)
-    ).all())
+    sport_query = select(SportAttemptDB).where(SportAttemptDB.user_id == user_id)
+    if start:
+        sport_query = sport_query.where(SportAttemptDB.attempt_date >= start)
+    if end:
+        sport_query = sport_query.where(SportAttemptDB.attempt_date <= end)
+    sport_rows = list(session.exec(sport_query).all())
     skills = _skills(game_shooting, training_shooting, drill_data, sport_rows)
 
     if comp_start or comp_end:
         previous_games, previous_game_shooting = _game_shooting(session, user_id, comp_start, comp_end)
         previous_training = _training_shooting(session, user_id, comp_start, comp_end)
+        previous_measurements = _measurements(session, user_id, comp_start, comp_end)
+        previous_drills = _drills(session, user_id, comp_start, comp_end)
         comparison = {
             "period": {"start": comp_start.isoformat() if comp_start else None, "end": comp_end.isoformat() if comp_end else None},
             "reference_period": {"start": start.isoformat() if start else None, "end": end.isoformat() if end else None},
@@ -370,6 +504,12 @@ def build_basketball_analytics(
             "reference_game_shooting": game_shooting,
             "training": previous_training,
             "reference_training": training_shooting,
+            "drills": _compare_drills(previous_drills, drill_data),
+            "measurements": _compare_measurements(previous_measurements, measurement_data),
+            "drill_observations": previous_drills["observations"],
+            "reference_drill_observations": drill_data["observations"],
+            "measurement_observations": previous_measurements["observations"],
+            "reference_measurement_observations": measurement_data["observations"],
         }
     else:
         comparison = None

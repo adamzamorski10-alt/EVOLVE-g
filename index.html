@@ -11126,7 +11126,36 @@
       const prevPct = prev.pct;
       const delta = (refPct != null && prevPct != null) ? (refPct - prevPct).toFixed(1) : null;
       const sufficient = (ref.observations || 0) >= 3 && (prev.observations || 0) >= 3;
-      el.innerHTML = '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">' +
+      const gameLabels = {two: 'Rzuty za 2', three: 'Rzuty za 3', free_throw: 'Rzuty wolne'};
+      const gameMetrics = ['two', 'three', 'free_throw'].map(function(key) {
+        const oldValue = (comparison.game_shooting || {})[key] || {};
+        const newValue = (comparison.reference_game_shooting || {})[key] || {};
+        if (oldValue.pct == null || newValue.pct == null) return '';
+        const change = (newValue.pct - oldValue.pct).toFixed(1);
+        return basketballMetric(gameLabels[key], (change >= 0 ? '+' : '') + change + ' pkt proc.',
+          'Mecze: ' + comparison.game_observations + ' → ' + comparison.reference_game_observations +
+          ' · próby ' + oldValue.attempts + ' → ' + newValue.attempts);
+      }).join('');
+      const drillMetrics = (comparison.drills || []).map(function(item) {
+        return '<div class="glass p-4 rounded-2xl"><div class="flex justify-between gap-3"><strong>' +
+          basketballEscape(item.name) + ' · ' + basketballEscape(item.label) + '</strong><span class="font-bold">' +
+          (item.change >= 0 ? '+' : '') + item.change + ' ' + basketballEscape(item.unit) +
+          '</span></div><p class="text-xs mt-2" style="color:var(--muted);">' +
+          basketballEscape(item.source) + ' · obserwacje ' + item.previous_observations + ' → ' +
+          item.reference_observations + ' · ' + (item.sufficient ? 'próba wystarczająca' : 'mała próba') +
+          '</p></div>';
+      }).join('');
+      const measurementMetrics = (comparison.measurements || []).map(function(item) {
+        return '<div class="glass p-4 rounded-2xl"><div class="flex justify-between gap-3"><strong>' +
+          basketballEscape(item.label) + '</strong><span class="font-bold">' +
+          (item.change >= 0 ? '+' : '') + item.change + ' ' + basketballEscape(item.unit) +
+          '</span></div><p class="text-xs mt-2" style="color:var(--muted);">' +
+          item.previous + ' → ' + item.reference + ' ' + basketballEscape(item.unit) +
+          ' · pomiary ' + item.previous_observations + ' → ' + item.reference_observations +
+          ' · ostatni pomiar z każdego okresu</p></div>';
+      }).join('');
+      el.innerHTML = (gameMetrics ? '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">' + gameMetrics + '</div>' : '') +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">' +
         basketballMetric('Rzuty treningowe', refPct != null ? refPct + '%' : 'Brak danych',
           'Porównywany okres: ' + (ref.observations || 0) + ' obserwacji; ' + (ref.attempts || 0) + ' prób') +
         basketballMetric('Poprzedni okres', prevPct != null ? prevPct + '%' : 'Brak danych',
@@ -11136,7 +11165,12 @@
           'Zmiana skuteczności: ' + (delta >= 0 ? '+' : '') + delta + ' pkt proc.') + '</p>' +
         '<p class="text-xs mt-2" style="color:var(--muted);">' +
         (sufficient ? 'Próba ma co najmniej 3 obserwacje w każdym okresie, ale nadal wymagane jest ostrożne interpretowanie.' :
-          'Próba jest za mała do mocnego wniosku o progresie.') + '</p></div>';
+          'Próba jest za mała do mocnego wniosku o progresie.') + '</p></div>' +
+        '<div class="mt-4"><p class="text-sm font-bold mb-2">Porównywalne wyniki drillów</p>' +
+        (drillMetrics || '<p class="text-xs" style="color:var(--muted);">Brak tego samego drilla i metryki w obu okresach.</p>') +
+        '</div><div class="mt-4"><p class="text-sm font-bold mb-2">Porównywalne pomiary</p>' +
+        (measurementMetrics || '<p class="text-xs" style="color:var(--muted);">Brak tego samego typu pomiaru w obu okresach.</p>') +
+        '</div>';
     }
 
     function showSubTab(subtabId) {
