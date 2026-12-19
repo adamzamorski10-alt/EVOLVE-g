@@ -182,6 +182,88 @@ def _parse_preview(user: UserDB, source_text: str) -> dict[str, Any]:
     return parsed
 
 
+def _parse_two_team_preview(
+    user: UserDB,
+    own_source_text: Optional[str],
+    opponent_source_text: Optional[str] = None,
+) -> dict[str, Any]:
+    own = parse_dalk_box_score(own_source_text or "")
+    opponent = parse_dalk_box_score(opponent_source_text) if opponent_source_text else None
+
+    own_teams = own.get("teams", [])
+    if len(own_teams) > 1:
+        own["valid"] = False
+        own["errors"].append("Pole Box Score mojej drużyny musi zawierać tylko jedną drużynę.")
+
+    combined_teams: list[dict[str, Any]] = []
+    for team in own_teams[:1]:
+        normalized = dict(team)
+        normalized["side"] = "own"
+        normalized["team_index"] = 0
+        normalized["player_key_prefix"] = "own"
+        for player_index, player in enumerate(normalized["players"]):
+            player["player_key"] = f"own:{player_index}"
+        combined_teams.append(normalized)
+
+    if opponent is not None:
+        opponent_teams = opponent.get("teams", [])
+        if len(opponent_teams) > 1:
+            opponent["valid"] = False
+            opponent["errors"].append("Pole Box Score przeciwnika musi zawierać tylko jedną drużynę.")
+        for team in opponent_teams[:1]:
+            normalized = dict(team)
+            normalized["side"] = "opponent"
+            normalized["team_index"] = 1
+            normalized["player_key_prefix"] = "opponent"
+            for player_index, player in enumerate(normalized["players"]):
+                player["player_key"] = f"opponent:{player_index}"
+            combined_teams.append(normalized)
+
+    def prefix_errors(source: dict[str, Any], label: str) -> list[str]:
+        return [f"{label}: {error}" for error in source.get("errors", [])]
+
+    errors = prefix_errors(own, "Moja drużyna")
+    warnings = [
+        f"Moja drużyna: {warning}"
+        for warning in own.get("warnings", [])
+        if "Zaimportowano dane jednej drużyny" not in warning
+    ]
+    discrepancies = [
+        dict(item, side="own", team_name=item.get("team_name"))
+        for item in own.get("discrepancies", [])
+    ]
+    if opponent is not None:
+        errors.extend(prefix_errors(opponent, "Przeciwnik"))
+        warnings.extend(
+            f"Przeciwnik: {warning}"
+            for warning in opponent.get("warnings", [])
+            if "Zaimportowano dane jednej drużyny" not in warning
+        )
+        discrepancies.extend([
+            dict(item, side="opponent")
+            for item in opponent.get("discrepancies", [])
+        ])
+    else:
+        warnings.append("Nie zaimportowano Box Score przeciwnika.")
+
+    own_team = combined_teams[0] if combined_teams else None
+    player_match = _profile_match(user, [own_team]) if own_team else {
+        "confidence": "none",
+        "suggested_player_key": None,
+        "candidate_player_keys": [],
+        "reason": "Brak danych swojej drużyny.",
+    }
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "discrepancies": discrepancies,
+        "requires_confirmation": bool(discrepancies),
+        "teams": combined_teams,
+        "player_match": player_match,
+    }
+
+
 @router.get("/games")
 def list_basketball_games(
     user: UserDB = Depends(get_current_user),
@@ -246,7 +328,12 @@ def preview_dalk_box_score(
     payload: BasketballDalkPreviewRequest,
     user: UserDB = Depends(get_current_user),
 ):
-    return _parse_preview(user, payload.source_text)
+    own_source_text = payload.own_source_text or payload.source_text
+    if not own_source_text:
+        raise HTTPException(status_code=422, detail="Wklej Box Score mojej drużyny.")
+    if payload.source_text and not payload.own_source_text and not payload.opponent_source_text:
+        return _parse_preview(user, payload.source_text)
+    return _parse_two_team_preview(user, own_source_text, payload.opponent_source_text)
 
 
 @router.post("/games/dalk-import")
@@ -255,7 +342,15 @@ def import_dalk_box_score(
     user: UserDB = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    parsed = _parse_preview(user, payload.source_text)
+    own_source_text = payload.own_source_text or payload.source_text
+    if not own_source_text:
+        raise HTTPException(status_code=422, detail="Wklej Box Score mojej drużyny.")
+    legacy_import = bool(payload.source_text and not payload.own_source_text and not payload.opponent_source_text)
+    parsed = (
+        _parse_preview(user, payload.source_text)
+        if legacy_import
+        else _parse_two_team_preview(user, own_source_text, payload.opponent_source_text)
+    )
     if not parsed["valid"]:
         raise HTTPException(
             status_code=422,
@@ -282,7 +377,13 @@ def import_dalk_box_score(
     if selected is None:
         raise HTTPException(status_code=422, detail="Wybierz zawodnika z podglądu jako swój profil.")
     own_team = selected[0]
-    opponent_team = next((team for team in parsed["teams"] if team is not own_team), None)
+    if legacy_import:
+        opponent_team = next((team for team in parsed["teams"] if team is not own_team), None)
+    else:
+        opponent_team = next(
+            (team for team in parsed["teams"] if team.get("side") == "opponent"),
+            None,
+        )
     opponent = payload.opponent or (opponent_team.get("name") if opponent_team else None)
 
     fingerprint_data = payload.model_dump(

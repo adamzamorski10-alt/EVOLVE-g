@@ -471,3 +471,12 @@ Po każdym zamkniętym większym etapie zaktualizować ten checkpoint, Product P
 - **Weryfikacja:** `.venv\Scripts\python.exe -m pytest tests\test_basketball_games.py -q` — **10 passed** na nowej, tymczasowej SQLite bazie; pełny `alembic upgrade head` na odizolowanej bazie kończy się rewizją `evolve37basketballsourcetotals` i zawiera kolumnę `source_totals_json`; Pylance nie zgłosił błędów składni zmienionych plików Python; `git diff --check` czysty.
 - Desktopowy smoke test na lokalnym UI i syntetycznym koncie potwierdził podgląd wiersza zawodnika, oddzielne Totals, `0/0` jako „—”, listę wyboru oraz blokadę/odblokowanie przycisku po potwierdzeniu rozbieżności. Nie zapisano meczu z przeglądarki. Konsola nie zgłosiła wyjątku JavaScript; pojawiło się niepowiązane 404 zasobu i ostrzeżenie dostępności `aria-hidden`, których endpointu nie zidentyfikowano.
 - Serwer lokalny i tymczasową bazę usunięto. Nie używano produkcyjnego konta/bazy; zmiany są niezacommitowane i niewdrożone. Pełnego CI nie uruchomiono.
+
+### Dwudrużynowy import DALK — 2026-12-19 (working tree lokalny)
+
+- Formularz Mecze ma teraz osobne pola dla Box Score własnej drużyny i przeciwnika. Pole przeciwnika pozostaje opcjonalne; stary kontrakt `source_text` nadal jest obsługiwany dla kompatybilności.
+- Backend parsuje i waliduje obie drużyny niezależnie, normalizuje klucze zawodników i dopasowuje profil wyłącznie do własnej drużyny. Istniejący model `BasketballBoxScoreDB.team_side` i `source_totals_json` przechowują obie drużyny w jednym meczu bez nowej migracji.
+- Podgląd ma przełączanie Moja drużyna / Przeciwnik i pokazuje pełną listę zawodników oraz osobne Totals. Dynamiczna liczba zawodników nie jest ograniczana stałym indeksem ani stałą licznością.
+- Weryfikacja: `.venv\Scripts\python.exe -m pytest tests\test_basketball_games.py -q` — **13 passed** na świeżej tymczasowej SQLite; Python 3.11 `compileall -q app alembic` — **passed**; `git diff --check` — czysty.
+- Desktopowy smoke test na syntetycznym koncie potwierdził oba pola, podgląd 11 zawodników przeciwnika i przełącznik tabel. Nie wykonywano zapisów ani nie zmieniano `fitai.db`.
+- Nowa migracja nie jest potrzebna. Zmiany pozostają lokalne i nie zostały zacommitowane ani wdrożone.

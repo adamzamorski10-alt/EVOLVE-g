@@ -336,7 +336,9 @@ class BasketballGameResultRequest(BaseModel):
 
 
 class BasketballDalkPreviewRequest(BaseModel):
-    source_text: str = Field(min_length=1, max_length=200000)
+    source_text: Optional[str] = Field(default=None, min_length=1, max_length=200000)
+    own_source_text: Optional[str] = Field(default=None, min_length=1, max_length=200000)
+    opponent_source_text: Optional[str] = Field(default=None, min_length=1, max_length=200000)
 
 
 class BasketballDalkImportRequest(BasketballDalkPreviewRequest):

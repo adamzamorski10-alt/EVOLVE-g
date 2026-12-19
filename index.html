@@ -4787,12 +4787,20 @@
                         <input id="basketballDalkTeamName" maxlength="160" class="mt-1 w-full">
                       </label>
                     </div>
-                    <label class="block text-xs text-gray-400">Tabela DALK
+                    <label class="block text-xs text-gray-400">Box Score mojej drużyny
                       <textarea id="basketballDalkSource" rows="8" maxlength="200000"
                         placeholder="Wklej tabelę DALK z tabulatorami, CSV lub Markdown"
                         class="mt-1 w-full font-mono text-xs"></textarea>
                       <span class="block mt-1 text-[10px] leading-relaxed text-gray-500">
                         22 kolumny: No, Player, Mins, Pts, 2PM, 2PA, 2P%, 3PM, 3PA, 3P%, FTM, FTA, FT%, DEF, OFF, REB, AST, BLK, STL, TO, PF, Eff
+                      </span>
+                    </label>
+                    <label class="block text-xs text-gray-400">Box Score przeciwnika (opcjonalnie)
+                      <textarea id="basketballDalkOpponentSource" rows="8" maxlength="200000"
+                        placeholder="Wklej tabelę przeciwnika albo pozostaw puste"
+                        class="mt-1 w-full font-mono text-xs"></textarea>
+                      <span class="block mt-1 text-[10px] leading-relaxed text-gray-500">
+                        Ten import jest opcjonalny. Wpisy przeciwnika nie będą dopasowywane do Twojego profilu.
                       </span>
                     </label>
                     <div class="flex items-center gap-3 flex-wrap">
@@ -39505,6 +39513,7 @@
   var _basketballBoxScoreView = 'user';
   var _basketballDalkPreview = null;
   var _basketballDalkClientId = null;
+  var _basketballDalkPreviewSide = 'own';
 
   function _basketballEscape(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
@@ -40051,19 +40060,26 @@
         '<span>Potwierdzam rozbieżności i zachowuję wartości z tabeli źródłowej bez automatycznych zmian.</span>' +
         '</label></div>'
       : '';
-    var teams = (parsed.teams || []).map(function (team) {
-      return '<section class="space-y-2"><h4 class="text-xs font-bold text-cyan-300">' +
-        _basketballEscape(team.name || ('Drużyna ' + (team.team_index + 1))) +
-        '</h4>' + _basketballPreviewStatsTable(team) + '</section>';
-    }).join('');
-    var options = (parsed.teams || []).map(function (team) {
-      return team.players.map(function (player) {
-        return '<option value="' + _basketballEscape(player.player_key) + '">' +
-          _basketballEscape((player.jersey_number == null ? '' : '#' + player.jersey_number + ' ') +
-            player.player_name + ' · ' + (team.name || ('Drużyna ' + (team.team_index + 1)))) +
-          '</option>';
-      }).join('');
-    }).join('');
+    var ownTeam = (parsed.teams || []).find(function (team) { return team.side === 'own'; });
+    var opponentTeam = (parsed.teams || []).find(function (team) { return team.side === 'opponent'; });
+    var availableSides = [
+      ownTeam ? '<button type="button" data-dalk-team-side="own" role="tab" aria-selected="' +
+        (_basketballDalkPreviewSide === 'own') + '" class="btn-ghost px-3 py-2 rounded-lg text-xs">Moja drużyna</button>' : '',
+      opponentTeam ? '<button type="button" data-dalk-team-side="opponent" role="tab" aria-selected="' +
+        (_basketballDalkPreviewSide === 'opponent') + '" class="btn-ghost px-3 py-2 rounded-lg text-xs">Przeciwnik</button>' : ''
+    ].join('');
+    var visibleTeam = _basketballDalkPreviewSide === 'opponent' ? opponentTeam : ownTeam;
+    var teamPreview = visibleTeam
+      ? '<section class="space-y-2"><h4 class="text-xs font-bold text-cyan-300">' +
+        _basketballEscape(visibleTeam.name || (_basketballDalkPreviewSide === 'own' ? 'Moja drużyna' : 'Przeciwnik')) +
+        '</h4>' + _basketballPreviewStatsTable(visibleTeam) + '</section>'
+      : '<p class="text-xs text-gray-500">Brak danych tej drużyny.</p>';
+    var options = ownTeam ? ownTeam.players.map(function (player) {
+      return '<option value="' + _basketballEscape(player.player_key) + '">' +
+        _basketballEscape((player.jersey_number == null ? '' : '#' + player.jersey_number + ' ') +
+          player.player_name + ' · ' + (ownTeam.name || 'Moja drużyna')) +
+        '</option>';
+    }).join('') : '';
     var match = parsed.player_match || {};
     var selected = match.confidence === 'high' ? match.suggested_player_key : '';
     container.innerHTML =
@@ -40077,18 +40093,26 @@
       (parsed.valid ? '' : 'disabled') + '>' +
       '<option value="">Wybierz zawodnika…</option>' + options + '</select></label>' +
       discrepancyNotice +
-      teams +
+      '<div class="flex gap-2" role="tablist" aria-label="Drużyny w podglądzie">' + availableSides + '</div>' +
+      teamPreview +
       '<button id="basketballDalkConfirmButton" type="button" onclick="confirmBasketballDalkImport()" ' +
       'class="btn-neon px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed" ' +
       'disabled>Zatwierdź i zapisz mecz</button>';
     var playerSelect = document.getElementById('basketballDalkOwnPlayer');
     if (playerSelect && selected) playerSelect.value = selected;
     window.updateBasketballDalkConfirmState();
+    container.querySelectorAll('[data-dalk-team-side]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        _basketballDalkPreviewSide = button.dataset.dalkTeamSide;
+        _basketballRenderDalkPreview(parsed);
+      });
+    });
     container.classList.remove('hidden');
   }
 
   window.previewBasketballDalk = async function () {
     var source = document.getElementById('basketballDalkSource')?.value || '';
+    var opponentSource = document.getElementById('basketballDalkOpponentSource')?.value || '';
     var status = document.getElementById('basketballDalkStatus');
     var button = document.getElementById('basketballDalkPreviewButton');
     if (!source.trim()) {
@@ -40104,11 +40128,15 @@
     try {
       _basketballDalkPreview = await _basketballRequest('/app/basketball/games/dalk-preview', {
         method: 'POST',
-        body: JSON.stringify({ source_text: source })
+        body: JSON.stringify({
+          own_source_text: source,
+          opponent_source_text: opponentSource.trim() ? opponentSource : null
+        })
       });
       _basketballDalkClientId = (window.crypto && window.crypto.randomUUID)
         ? window.crypto.randomUUID()
         : Date.now().toString(36) + Math.random().toString(36).slice(2);
+      _basketballDalkPreviewSide = 'own';
       _basketballRenderDalkPreview(_basketballDalkPreview);
       if (status) status.textContent = _basketballDalkPreview.valid
         ? 'Podgląd gotowy. Zapis nastąpi dopiero po kliknięciu „Zatwierdź”.'
@@ -40126,6 +40154,7 @@
   window.confirmBasketballDalkImport = async function () {
     var parsed = _basketballDalkPreview;
     var source = document.getElementById('basketballDalkSource')?.value || '';
+    var opponentSource = document.getElementById('basketballDalkOpponentSource')?.value || '';
     var playerKey = document.getElementById('basketballDalkOwnPlayer')?.value || '';
     var status = document.getElementById('basketballDalkStatus');
     var button = document.getElementById('basketballDalkConfirmButton');
@@ -40143,8 +40172,8 @@
       if (status) status.textContent = 'Podaj datę i godzinę meczu.';
       return;
     }
-    if (!document.getElementById('basketballDalkOpponent')?.value.trim() && !existingId &&
-      !(parsed.teams.length === 2 && parsed.teams.some(function (team) { return team.team_index !== Number(playerKey.split(':')[0]) && team.name; }))) {
+    var opponentTeamName = (parsed.teams || []).find(function (team) { return team.side === 'opponent'; })?.name;
+    if (!document.getElementById('basketballDalkOpponent')?.value.trim() && !existingId && !opponentTeamName) {
       if (status) status.textContent = 'Podaj nazwę przeciwnika albo rozpoznaną nazwę drugiej drużyny.';
       return;
     }
@@ -40152,7 +40181,8 @@
     if (status) status.textContent = 'Zapisuję zaakceptowany Box Score…';
     try {
       var payload = {
-        source_text: source,
+        own_source_text: source,
+        opponent_source_text: opponentSource.trim() ? opponentSource : null,
         client_id: _basketballDalkClientId,
         own_player_key: playerKey,
         confirm_totals_discrepancies: !!document.getElementById('basketballDalkConfirmDiscrepancies')?.checked,
@@ -40169,6 +40199,7 @@
       });
       if (status) status.textContent = 'Mecz i Box Score zapisane.';
       document.getElementById('basketballDalkSource').value = '';
+      document.getElementById('basketballDalkOpponentSource').value = '';
       _basketballDalkPreview = null;
       _basketballDalkClientId = null;
       document.getElementById('basketballDalkPreview')?.classList.add('hidden');
@@ -40182,6 +40213,13 @@
   };
 
   document.getElementById('basketballDalkSource')?.addEventListener('input', function () {
+    _basketballDalkPreview = null;
+    _basketballDalkClientId = null;
+    document.getElementById('basketballDalkPreview')?.classList.add('hidden');
+    var status = document.getElementById('basketballDalkStatus');
+    if (status) status.textContent = 'Tabela została zmieniona. Ponownie przygotuj podgląd.';
+  });
+  document.getElementById('basketballDalkOpponentSource')?.addEventListener('input', function () {
     _basketballDalkPreview = null;
     _basketballDalkClientId = null;
     document.getElementById('basketballDalkPreview')?.classList.add('hidden');
