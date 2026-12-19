@@ -14501,7 +14501,7 @@
         rankColor = '#a78bfa';
         rankBg = 'rgba(124,58,237,0.18)';
       } else if (prio >= 8) {
-        rankText = '🔥 MAKSYMALNY FOCUS (Priorytet)';
+        rankText = '🔥 Wysoki priorytet';
         rankColor = '#fbbf24';
         rankBg = 'rgba(251,191,36,0.2)';
       }
@@ -14512,7 +14512,7 @@
         rankEl.style.background = rankBg;
       }
       if (descEl) {
-        descEl.textContent = def.desc + (prio >= 8 ? ' (Partia priorytetowa: otrzyma 4 serie ćwiczeń złożonych i rozpocznie sesję).' : '');
+        descEl.textContent = def.desc + ' Priorytet oznacza względny nacisk przy zachowaniu bezpiecznej objętości i regeneracji.';
       }
 
       updateSmartAnatomyColors();
@@ -14537,7 +14537,7 @@
         rankColor = '#a78bfa';
         rankBg = 'rgba(124,58,237,0.18)';
       } else if (prio >= 8) {
-        rankText = '🔥 MAKSYMALNY FOCUS (Priorytet)';
+        rankText = '🔥 Wysoki priorytet';
         rankColor = '#fbbf24';
         rankBg = 'rgba(251,191,36,0.2)';
       }
@@ -14549,7 +14549,12 @@
       }
 
       updateSmartAnatomyColors();
-      renderSmartMuscleBadges();
+      updateSmartMuscleBadge(key);
+    }
+
+    function commitSmartMusclePriorityChange() {
+      // Input events only update the local visualization. Generate once after
+      // release to avoid replacing the preview while the slider is dragged.
       generateSmartPlan(false);
     }
 
@@ -14617,13 +14622,31 @@
 
         const selBorder = isSel ? 'box-shadow:0 0 10px rgba(0,229,255,0.3);border-color:#fff;' : '';
 
-        return `<button type="button" onclick="selectSmartMuscle('${key}')"
+        return `<button id="smartMuscleBadge_${key}" type="button" onclick="selectSmartMuscle('${key}')"
           class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all"
           style="background:${bg};border:1px solid ${border};color:${color};${selBorder}">
           <span>${def.icon}</span> ${def.name.split(' ')[0]}
-          <span class="font-mono text-[10px] opacity-80">${prio}/10</span>
+          <span id="smartMuscleBadgeValue_${key}" class="font-mono text-[10px] opacity-80" style="min-width:30px;text-align:right;">${prio}/10</span>
         </button>`;
       }).join('');
+    }
+
+    function updateSmartMuscleBadge(key) {
+      const badge = document.getElementById('smartMuscleBadge_' + key);
+      const value = document.getElementById('smartMuscleBadgeValue_' + key);
+      if (!badge || !value) return;
+      const priority = _smartPlanState.musclePriorities[key] || 5;
+      value.textContent = priority + '/10';
+      if (priority >= 8) {
+        badge.style.color = '#fbbf24'; badge.style.background = 'rgba(251,191,36,0.12)';
+        badge.style.borderColor = _smartPlanState.activeMuscle === key ? '#fff' : 'rgba(251,191,36,0.35)';
+      } else if (priority >= 4) {
+        badge.style.color = '#00e5ff'; badge.style.background = 'rgba(0,229,255,0.08)';
+        badge.style.borderColor = _smartPlanState.activeMuscle === key ? '#fff' : 'rgba(0,229,255,0.25)';
+      } else {
+        badge.style.color = '#a78bfa'; badge.style.background = 'rgba(124,58,237,0.08)';
+        badge.style.borderColor = _smartPlanState.activeMuscle === key ? '#fff' : 'rgba(124,58,237,0.2)';
+      }
     }
 
     function setSmartSport(sport) {
@@ -14770,6 +14793,10 @@
       var fullDays = days.map(_smartShortToFullDay);
       var durations = days.map(function (d) { return Number(_smartPlanState.dayDurations[d] || _smartPlanState.duration || 60); });
       var sessionDuration = durations.length ? Math.round(durations.reduce(function (a, b) { return a + b; }, 0) / durations.length) : 60;
+      var planNameInput = document.getElementById('smartPlanNameInput');
+      var planName = planNameInput && planNameInput.value.trim()
+        ? planNameInput.value.trim()
+        : (_smartPlanState.planName || 'Plan Inteligentny EVOLVE');
 
       try {
         var sortedPriorities = Object.entries(_smartPlanState.musclePriorities || {}).sort(function (a, b) { return b[1] - a[1]; });
@@ -14817,6 +14844,8 @@
           body: JSON.stringify({
             force: true,
             preview: !persistPlan,
+            plan_scope: 'strength',
+            plan_name: planName,
             profile_overrides: profileOverrides,
             availability: { days: fullDays, windows: {}, session_duration_minutes: sessionDuration }
           })
@@ -15403,6 +15432,13 @@
     window.updateActivePlanBadge = updateActivePlanBadge;
 
     function openPlanBuilderModal(mode = 'create', sourceProfile = null, skipLoad = false) {
+      // Editing an active plan has its own exercise editor. Never route edit
+      // mode back through the legacy weekly-plan configurator.
+      if (mode === 'edit') {
+        void openEditPlanModal();
+        return;
+      }
+
       const profile = sourceProfile || (getEnrichedProfile ? getEnrichedProfile() : getCurrentProfile());
       if (!profile) {
         alert('Uzupełnij najpierw profil użytkownika w zakładce Profil.');
@@ -15420,10 +15456,9 @@
       _pb.activeDay = null;
       _pbPreviewMode = false;
 
-      // Domyślny tryb: Inteligentny przy tworzeniu nowego, Indywidualny przy edycji
+      // The plan builder is only the EVOLVE Smart creation flow.
       setTimeout(() => {
-        if (mode === 'edit') setPlanBuilderMode('custom');
-        else setPlanBuilderMode('smart');
+        setPlanBuilderMode('smart');
       }, 50);
 
       // Ustaw tytuł modala w zależności od trybu
@@ -15431,17 +15466,10 @@
       const subtitleEl = document.querySelector('#planBuilderModal p.text-xs.text-gray-400');
       const actionBtn = document.querySelector('#planBuilderModal button[onclick="applyBuiltPlan()"]');
       const modeHeading = document.getElementById('planBuilderModeHeading');
-      if (mode === 'edit') {
-        if (titleEl) titleEl.innerHTML = '✏️ Edytuj Plan Treningowy';
-        if (subtitleEl) subtitleEl.textContent = 'Modyfikuj konfigurację poszczególnych dni';
-        if (actionBtn) actionBtn.innerHTML = '💾 Zapisz Zmiany';
-        if (modeHeading) modeHeading.textContent = 'Edytor istniejącego planu';
-      } else {
-        if (titleEl) titleEl.innerHTML = '💪 Kreator Planu Treningowego';
-        if (subtitleEl) subtitleEl.textContent = 'Kliknij dzień żeby go skonfigurować';
-        if (actionBtn) actionBtn.innerHTML = '🚀 Generuj i Zapisz Plan';
-        if (modeHeading) modeHeading.textContent = '🧠 EVOLVE Smart · Plan treningu siłowego';
-      }
+      if (titleEl) titleEl.innerHTML = '💪 Kreator Planu Treningowego';
+      if (subtitleEl) subtitleEl.textContent = 'Kliknij dzień żeby go skonfigurować';
+      if (actionBtn) actionBtn.innerHTML = '🚀 Generuj i Zapisz Plan';
+      if (modeHeading) modeHeading.textContent = '🧠 EVOLVE Smart · Plan treningu siłowego';
 
       const modal = document.getElementById('planBuilderModal');
       if (modal) {
@@ -25175,6 +25203,9 @@
     // EDIT PLAN MODAL
     // =====================================================================
     let _editPlanDraft = [];   // working copy — array of exercise objects
+    let _editPlanDraftByDay = {};
+    let _editPlanDay = '';
+    let _editPlanSaving = false;
     let _dragIdx = null;       // drag-and-drop source index
 
     // --- All exercises from DB flattened for search ---
@@ -25419,62 +25450,75 @@
       showToastMsg('✅ Dzień zaktualizowany!', 'success');
     }
 
-    function openEditPlanModal() {
+    async function openEditPlanModal() {
       const p = getCurrentProfile();
       if (!p) return;
-
-      const existingPlan = p.trainingPlan || {};
-      const planBuilderCfg = p._planBuilderConfig || null;
-
-      PB_DAYS.forEach(day => {
-        _pb.days[day] = _pbCloneEmptyDay();
-      });
-
-      if (planBuilderCfg) {
-        Object.entries(planBuilderCfg).forEach(([day, cfg]) => {
-          _pb.days[day] = { ..._pbCloneEmptyDay(), ...cfg };
-        });
-      } else {
-        PB_DAYS.forEach(day => {
-          const exercises = existingPlan[day] || [];
-          if (exercises.length === 0) {
-            _pb.days[day] = {
-              type: 'rest', muscles: [], sport: null,
-              drillCats: [], exCount: 5, drillCount: 4, pinned: []
-            };
-          } else if (exercises.some(e => e.isDrill)) {
-            const sport = exercises.find(e => e.sport)?.sport || null;
-            const drillCats = [...new Set(exercises.filter(e => e.category).map(e => e.category))];
-            _pb.days[day] = {
-              type: 'sport', muscles: [], sport,
-              drillCats, exCount: 5, drillCount: exercises.length, pinned: []
-            };
-          } else {
-            const muscleSet = [...new Set(
-              exercises.map(e => e.muscle_group || (e.muscles || '').split(',')[0]?.trim()).filter(Boolean)
-            )];
-            _pb.days[day] = {
-              type: 'strength', muscles: muscleSet, sport: null,
-              drillCats: [], exCount: exercises.length, drillCount: 4, pinned: []
-            };
+      let existingPlan = p.trainingPlan || {};
+      const token = localStorage.getItem('fitai_token');
+      if (token && window.API_BASE) {
+        try {
+          const response = await fetch(window.API_BASE + '/app/plan/current', {
+            headers: { Authorization: 'Bearer ' + token },
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.detail || 'Nie udało się pobrać aktywnego planu.');
+          if (Array.isArray(payload.days) && payload.days.length) {
+            existingPlan = Object.fromEntries(PB_DAYS.map(shortDay => {
+              const fullDay = PB_DAY_NAMES[shortDay] || shortDay;
+              const entry = payload.days.find(item => item?.day === fullDay);
+              return [shortDay, Array.isArray(entry?.workout?.exercises) ? entry.workout.exercises : []];
+            }));
           }
-        });
+        } catch (error) {
+          showToast(error.message || 'Nie udało się wczytać aktywnego planu.', 'warning');
+          return;
+        }
       }
-
-      // Otwórz kreator w trybie edycji
-      openPlanBuilderModal('edit', p, true);
+      _editPlanDraftByDay = Object.fromEntries(PB_DAYS.map(day => [
+        day,
+        Array.isArray(existingPlan?.[day])
+          ? existingPlan[day].filter(item => item && !item.hidden).map(item => ({ ...item }))
+          : [],
+      ]));
+      _editPlanDay = PB_DAYS.includes(getCurrentDayKey()) ? getCurrentDayKey() : 'Pon';
+      _editPlanDraft = (_editPlanDraftByDay[_editPlanDay] || []).map(item => ({ ...item }));
+      const selector = document.getElementById('epDaySelect');
+      if (selector) selector.value = _editPlanDay;
+      const modal = document.getElementById('editPlanModal');
+      if (modal) modal.classList.remove('hidden');
+      const label = document.getElementById('editPlanDayLabel');
+      if (label) label.textContent = PB_DAY_NAMES[_editPlanDay] || _editPlanDay;
+      epRenderCategoryChips();
+      renderEditPlanList();
+      epRenderCatalog();
+      epUpdateImpactSummary();
+      epLoadPlanCatalog(_editPlanDay);
       _updatePlanHistoryBadge();
     }
 
     function closeEditPlanModal() {
       document.getElementById('editPlanModal').classList.add('hidden');
       _editPlanDraft = [];
+      _editPlanDraftByDay = {};
+    }
+
+    function epSelectDay(day) {
+      if (!PB_DAYS.includes(day)) return;
+      if (_editPlanDay) _editPlanDraftByDay[_editPlanDay] = _editPlanDraft.map(item => ({ ...item }));
+      _editPlanDay = day;
+      _editPlanDraft = (_editPlanDraftByDay[day] || []).map(item => ({ ...item }));
+      const label = document.getElementById('editPlanDayLabel');
+      if (label) label.textContent = PB_DAY_NAMES[day] || day;
+      renderEditPlanList();
+      epRenderCatalog();
+      epUpdateImpactSummary();
+      epLoadPlanCatalog(day);
     }
 
     // --- Render the list of exercises in editor ---
     function renderEditPlanList() {
       const container = document.getElementById('editPlanList');
-      const day = getCurrentDayKey();
+      const day = _editPlanDay || getCurrentDayKey();
       // Update count badge
       const badge = document.getElementById('epExCount');
       if (badge) badge.textContent = _editPlanDraft.length + ' ćw.';
@@ -25554,8 +25598,9 @@
           lbl.style.cssText = 'font-size:9px;color:#4b5563;line-height:1;display:block;text-align:center;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;';
           lbl.textContent = label;
           const inp = document.createElement('input');
-          inp.type = 'number';
-          inp.min = minVal; inp.max = maxVal;
+          inp.type = field === 'reps' ? 'text' : 'number';
+          if (field !== 'reps') { inp.min = minVal; inp.max = maxVal; }
+          if (field === 'reps') inp.placeholder = '8-12';
           inp.value = value;
           const bg = field === 'weight' ? 'rgba(255,255,255,0.06)' : 'rgba(0,229,255,0.08)';
           const bd = field === 'weight' ? 'rgba(255,255,255,0.12)' : 'rgba(0,229,255,0.25)';
@@ -25567,7 +25612,7 @@
             'border-radius:8px!important;outline:none!important;display:block!important;' +
             '-moz-appearance:textfield!important;box-shadow:none!important;'
           );
-          inp.addEventListener('change', () => epUpdateField(idx, field, +inp.value));
+          inp.addEventListener('change', () => epUpdateField(idx, field, field === 'reps' ? inp.value : +inp.value));
           wrap.appendChild(lbl);
           wrap.appendChild(inp);
           return wrap;
@@ -25583,8 +25628,38 @@
         sep2.style.cssText = 'color:#374151;font-size:12px;font-weight:700;flex-shrink:0;margin-top:12px;';
         sep2.textContent = '·';
         bottomLine.appendChild(sep2);
-        bottomLine.appendChild(makeInput('Kg', 'weight', e.weight || 0, 0, 999));
+        bottomLine.appendChild(makeInput('Kg', 'weight', e.weight_kg ?? e.weight ?? 0, 0, 999));
+        bottomLine.appendChild(makeInput('Przerwa s', 'rest_seconds', e.rest_seconds || 90, 0, 600));
         row.appendChild(bottomLine);
+
+        const replacementRow = document.createElement('div');
+        replacementRow.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0 26px;';
+        const replaceButton = document.createElement('button');
+        replaceButton.type = 'button';
+        replaceButton.textContent = Array.isArray(e.alternatives) && e.alternatives.length ? 'Odśwież zamienniki' : 'Pokaż trafne zamienniki';
+        replaceButton.style.cssText = 'font-size:10px;color:#a78bfa;padding:4px 8px;border:1px solid rgba(167,139,250,.25);border-radius:8px;background:rgba(124,58,237,.08);';
+        replaceButton.addEventListener('click', () => epLoadAlternatives(idx, replaceButton));
+        replacementRow.appendChild(replaceButton);
+        const alternatives = Array.isArray(e.alternatives) ? e.alternatives : [];
+        if (alternatives.length) {
+          const select = document.createElement('select');
+          select.style.cssText = 'min-width:0;max-width:100%;padding:5px 8px;border-radius:8px;background:#171a27;border:1px solid rgba(255,255,255,.12);color:#e2e8f0;font-size:11px;';
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = 'Wybierz ćwiczenie';
+          select.appendChild(placeholder);
+          alternatives.forEach((alternative, altIndex) => {
+            const option = document.createElement('option');
+            option.value = String(altIndex);
+            option.textContent = `${alternative.name || alternative.exercise_name || 'Ćwiczenie'} · ${alternative.movement_pattern || 'ten sam wzorzec'}`;
+            select.appendChild(option);
+          });
+          select.addEventListener('change', () => {
+            if (select.value !== '') epReplaceWithAlternative(idx, Number(select.value));
+          });
+          replacementRow.appendChild(select);
+        }
+        row.appendChild(replacementRow);
 
         // Drag events
         row.addEventListener('dragstart', ev => epDragStart(ev, idx));
@@ -25597,7 +25672,125 @@
 
     // --- Field update ---
     function epUpdateField(idx, field, value) {
-      if (_editPlanDraft[idx]) _editPlanDraft[idx][field] = value;
+      if (!_editPlanDraft[idx]) return;
+      const next = field === 'reps' ? String(value).trim() : Number(value);
+      if (field === 'reps' && !/^\d+(?:\s*[-–/]\s*\d+)?(?:\s*(?:s|min))?$/i.test(next)) return;
+      if (field !== 'reps' && !Number.isFinite(next)) return;
+      _editPlanDraft[idx][field] = next;
+      if (field === 'weight') _editPlanDraft[idx].weight_kg = next;
+      if (field === 'reps') _editPlanDraft[idx].reps_range = next;
+      epUpdateImpactSummary();
+    }
+
+    function epReplaceWithAlternative(idx, alternativeIndex) {
+      const current = _editPlanDraft[idx];
+      const alternative = current?.alternatives?.[alternativeIndex];
+      if (!current || !alternative) return;
+      const prescription = {
+        sets: current.sets, reps: current.reps, reps_range: current.reps_range,
+        rest_seconds: current.rest_seconds, target_rir: current.target_rir,
+      };
+      _editPlanDraft[idx] = { ...current, ...alternative, ...prescription,
+        weight_kg: alternative.weight_kg ?? null,
+        calibration_required: alternative.weight_kg == null,
+        alternatives: (current.alternatives || []).filter((_, i) => i !== alternativeIndex).concat([{
+          exercise_key: current.exercise_key || current.exercise_id || current.id,
+          name: current.name,
+          movement_pattern: current.movement_pattern,
+          primary_muscles: current.primary_muscles || [],
+        }]) };
+      renderEditPlanList();
+      epRenderCatalog();
+      epUpdateImpactSummary();
+    }
+
+    async function epLoadAlternatives(idx, button) {
+      const current = _editPlanDraft[idx];
+      const exerciseKey = current?.exercise_key || current?.exercise_id || current?.id;
+      const token = localStorage.getItem('fitai_token');
+      if (!current || !exerciseKey || !token || !window.API_BASE) {
+        showToast('Zamienniki wymagają ćwiczenia z Atlasu i aktywnego połączenia z kontem.', 'warning');
+        return;
+      }
+      const originalLabel = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Szukam…';
+      const dayName = PB_DAY_NAMES[_editPlanDay] || _editPlanDay;
+      try {
+        const response = await fetch(window.API_BASE + '/app/plan/exercises/'
+          + encodeURIComponent(exerciseKey) + '/alternatives?day=' + encodeURIComponent(dayName), {
+          headers: { Authorization: 'Bearer ' + token },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || 'Nie udało się znaleźć alternatyw.');
+        current.alternatives = payload.alternatives || [];
+        if (!current.alternatives.length) {
+          showToast('Brak bezpiecznych alternatyw o tym samym wzorcu i zgodnym sprzęcie.', 'warning');
+        }
+        renderEditPlanList();
+      } catch (error) {
+        showToast(error.message || 'Nie udało się pobrać alternatyw.', 'warning');
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    }
+
+    function epUpdateImpactSummary() {
+      const target = document.getElementById('epImpactSummary');
+      if (!target) return;
+      const totalSets = _editPlanDraft.reduce((sum, item) => sum + Math.max(0, Number(item.sets) || 0), 0);
+      const estimatedMinutes = Math.round(_editPlanDraft.reduce((sum, item) =>
+        sum + Math.max(0, Number(item.sets) || 0) * (Number(item.rest_seconds) || 90) / 60
+          + Math.max(0, Number(item.sets) || 0) * 0.6, 0));
+      target.textContent = `${_editPlanDraft.length} ćwiczeń · ${totalSets} serii · około ${estimatedMinutes} min (serie i przerwy; bez rozgrzewki)`;
+    }
+
+    async function epPersistCanonicalPlan(profile) {
+      const token = localStorage.getItem('fitai_token');
+      if (!token || !window.API_BASE) return;
+      const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+      const currentResponse = await fetch(window.API_BASE + '/app/plan/current', { headers: { Authorization: headers.Authorization } });
+      const currentPayload = await currentResponse.json().catch(() => ({}));
+      if (!currentResponse.ok || !Array.isArray(currentPayload.days) || !currentPayload.days.length) {
+        throw new Error(currentPayload.detail || 'Nie udało się odczytać aktywnego planu przed zapisem.');
+      }
+      const next = JSON.parse(JSON.stringify(currentPayload));
+      for (const shortDay of PB_DAYS) {
+        const fullDay = PB_DAY_NAMES[shortDay] || shortDay;
+        const dayEntry = next.days.find(entry => entry?.day === fullDay);
+        if (!dayEntry) continue;
+        const localItems = Array.isArray(profile.trainingPlan?.[shortDay])
+          ? profile.trainingPlan[shortDay].filter(item => item && !item.hidden)
+          : [];
+        const existing = dayEntry.workout?.exercises || [];
+        const byKey = new Map(existing.map(item => [String(item.exercise_key || item.exercise_id || item.id || ''), item]));
+        const byName = new Map(existing.map(item => [String(item.name || '').trim().toLowerCase(), item]));
+        dayEntry.workout = dayEntry.workout || {};
+        dayEntry.workout.exercises = localItems.map(item => {
+          const key = String(item.exercise_key || item.exercise_id || item.id || '');
+          const base = byKey.get(key) || byName.get(String(item.name || '').trim().toLowerCase()) || {};
+          return {
+            ...base,
+            ...item,
+            exercise_key: item.exercise_key || base.exercise_key || item.exercise_id || base.exercise_id || item.id,
+            name: item.name || base.name,
+            weight_kg: item.weight_kg ?? item.weight ?? base.weight_kg ?? null,
+            rest_seconds: item.rest_seconds ?? base.rest_seconds ?? 90,
+          };
+        });
+        dayEntry.workout.title = dayEntry.workout.title || (localItems.length ? 'Trening' : 'Dzień regeneracji');
+      }
+      const saveResponse = await fetch(window.API_BASE + '/app/plan/current', {
+        method: 'PUT', headers, body: JSON.stringify({ plan: next }),
+      });
+      const savePayload = await saveResponse.json().catch(() => ({}));
+      if (!saveResponse.ok) {
+        const detail = typeof savePayload.detail === 'string'
+          ? savePayload.detail
+          : savePayload.detail?.message || 'Nie udało się zapisać aktywnego planu.';
+        throw new Error(detail);
+      }
+      return savePayload.plan;
     }
 
     // --- Remove ---
@@ -25605,6 +25798,7 @@
       _editPlanDraft.splice(idx, 1);
       renderEditPlanList();
       epRenderCatalog();  // refresh "✓ W planie" badges
+      epUpdateImpactSummary();
     }
 
     // --- Drag and drop ---
@@ -25629,6 +25823,7 @@
     function epDragEnd() {
       _dragIdx = null;
       document.querySelectorAll('.edit-plan-row').forEach(r => r.style.opacity = '1');
+      epUpdateImpactSummary();
     }
 
     // ─── Catalog state ────────────────────────────────────────────────────────────
@@ -25653,6 +25848,33 @@
     };
 
     let _epActiveCategory = 'all';
+    let _epCanonicalCatalog = null;
+    let _epCatalogRequestSeq = 0;
+
+    async function epLoadPlanCatalog(dayKey) {
+      const token = localStorage.getItem('fitai_token');
+      if (!token || !window.API_BASE) return;
+      const requestSeq = ++_epCatalogRequestSeq;
+      const dayName = PB_DAY_NAMES[dayKey] || dayKey;
+      _epCanonicalCatalog = [];
+      epRenderCatalog();
+      try {
+        const response = await fetch(window.API_BASE + '/app/exercises/catalog?day='
+          + encodeURIComponent(dayName) + '&limit=100', {
+          headers: { Authorization: 'Bearer ' + token },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || 'Nie udało się pobrać Atlasu Ćwiczeń.');
+        if (requestSeq !== _epCatalogRequestSeq) return;
+        _epCanonicalCatalog = payload.exercises || [];
+        epRenderCatalog();
+      } catch (error) {
+        if (requestSeq !== _epCatalogRequestSeq) return;
+        _epCanonicalCatalog = [];
+        epRenderCatalog();
+        console.warn('[Plan editor] Atlas API unavailable:', error);
+      }
+    }
 
     function epGetSportExercises() {
       const result = [];
@@ -25679,6 +25901,19 @@
 
     function epGetCatalogExercises(category, query) {
       const q = (query || '').trim().toLowerCase();
+      if (Array.isArray(_epCanonicalCatalog)) {
+        const groupMap = {
+          chest: 'klatka', back: 'plecy', lats: 'plecy', upper_back: 'plecy', mid_back: 'plecy',
+          lower_back: 'plecy', traps: 'plecy', quads: 'nogi', hamstrings: 'nogi', glutes: 'pośladki',
+          calves: 'nogi', front_delts: 'ramiona', side_delts: 'ramiona', rear_delts: 'ramiona',
+          biceps: 'biceps', triceps: 'triceps', abs: 'brzuch', obliques: 'brzuch', full_body: 'core', cardio: 'kardio',
+        };
+        return _epCanonicalCatalog.filter(ex => {
+          const group = groupMap[ex.primary_muscles?.[0]] || 'all';
+          const searchable = `${ex.name || ''} ${ex.muscles || ''} ${(ex.tags || []).join(' ')}`.toLowerCase();
+          return (category === 'all' || category === group) && (!q || searchable.includes(q));
+        });
+      }
       let pool = [];
 
       if (category === 'all' || category === '') {
@@ -25828,6 +26063,7 @@
       _editPlanDraft.push({ ...ex, id: 'ep_' + Date.now() });
       renderEditPlanList();
       epRenderCatalog();   // refresh to show "✓ W planie"
+      epUpdateImpactSummary();
       // Bounce the count badge
       const badge = document.getElementById('epExCount');
       if (badge) {
@@ -25866,22 +26102,49 @@
     }
 
     // --- Save ---
-    function saveEditedPlan() {
+    async function saveEditedPlan() {
+      if (_editPlanSaving) return;
+      _editPlanSaving = true;
+      const saveButton = document.querySelector('#editPlanModal [onclick="saveEditedPlan()"]');
+      if (saveButton) { saveButton.disabled = true; saveButton.textContent = 'Zapisywanie…'; }
       const p = getCurrentProfile();
-      const day = getCurrentDayKey();
-      if (!p.trainingPlan) p.trainingPlan = {};
-      p.trainingPlan[day] = _editPlanDraft.map(e => ({ ...e }));
-      // Sync display cache so the view shows saved exercises immediately
-      state._planExercises = p.trainingPlan[day].filter(e => !e.hidden);
-      // Sync slider to actual saved count (without regenerating)
-      const actualCount = state._planExercises.length;
-      state.exerciseCount = actualCount;
-      const slider = document.getElementById('exerciseCountSlider');
-      if (slider) { slider.value = actualCount; updateExerciseSlider(actualCount); }
+      if (!p) { _editPlanSaving = false; if (saveButton) saveButton.disabled = false; return; }
+      if (_editPlanDay) _editPlanDraftByDay[_editPlanDay] = _editPlanDraft.map(item => ({ ...item }));
+      const oldPlan = JSON.stringify(p.trainingPlan || {});
+      const nextPlan = Object.fromEntries(PB_DAYS.map(day => [day, (_editPlanDraftByDay[day] || []).map(item => ({ ...item }))]));
+      if (oldPlan !== JSON.stringify(nextPlan)) {
+        const historyKey = 'fitai_plan_history_' + p.id;
+        let history = [];
+        try { history = JSON.parse(localStorage.getItem(historyKey) || '[]'); } catch (error) { history = []; }
+        history.unshift({ isoDate: new Date().toISOString(), date: new Date().toLocaleString('pl-PL'), plan: JSON.parse(oldPlan), label: p.activePlanName || 'Poprzedni plan' });
+        try {
+          localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 20)));
+          _updatePlanHistoryBadge();
+        } catch (error) {
+          showToast('Nie udało się zabezpieczyć poprzedniej wersji planu. Zwolnij miejsce w pamięci aplikacji i ponów zapis.', 'warning');
+          _editPlanSaving = false;
+          if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Zapisz zmiany'; }
+          return;
+        }
+      }
+      p.trainingPlan = nextPlan;
       saveState();
+      clearTimeout(_planPersistTimer);
+      try {
+        await epPersistCanonicalPlan(p);
+      } catch (error) {
+        showToast('Plan zachowano lokalnie, ale zapis na serwerze nie powiódł się. Możesz ponowić zapis.', 'warning');
+        _editPlanSaving = false;
+        if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Zapisz zmiany'; }
+        return;
+      }
+      state._planExercises = p.trainingPlan[_editPlanDay].filter(item => !item.hidden);
+      state.exerciseCount = state._planExercises.length;
       closeEditPlanModal();
+      if (typeof refreshPlanStatus === 'function') await refreshPlanStatus();
       renderPlanTraining();
-      showToast('✅ Plan zapisany!');
+      showToast('✅ Zapisano plan. Wcześniejszy stan zachowano w historii.');
+      _editPlanSaving = false;
     }
 
     // ═══════════════════════════════════════════════════════
@@ -29994,7 +30257,17 @@
           <div>
             <h3 class="text-lg font-bold text-white" style="font-family:'Syne',sans-serif;letter-spacing:-0.02em;">
               Edytuj plan treningowy</h3>
-            <p id="editPlanDayLabel" class="text-xs mt-0.5 font-medium" style="color:#6b7280;"></p>
+            <label class="text-xs mt-0.5 font-medium flex items-center gap-2" style="color:#94a3b8;">
+              Dzień planu
+              <select id="epDaySelect" onchange="epSelectDay(this.value)"
+                style="padding:4px 8px;border-radius:8px;background:#171a27;border:1px solid rgba(255,255,255,.12);color:#e2e8f0;">
+                <option value="Pon">Poniedziałek</option><option value="Wt">Wtorek</option>
+                <option value="Śr">Środa</option><option value="Czw">Czwartek</option>
+                <option value="Pt">Piątek</option><option value="Sob">Sobota</option>
+                <option value="Niedz">Niedziela</option>
+              </select>
+              <span id="editPlanDayLabel" class="sr-only"></span>
+            </label>
           </div>
         </div>
         <button onclick="closeEditPlanModal()"
@@ -30075,7 +30348,8 @@
       </div>
 
       <!-- ── Footer ── -->
-      <div class="flex gap-3 px-6 py-4" style="border-top:1px solid rgba(255,255,255,0.07);background:rgba(0,0,0,0.2);">
+      <div class="flex flex-wrap items-center gap-3 px-6 py-4" style="border-top:1px solid rgba(255,255,255,0.07);background:rgba(0,0,0,0.2);">
+        <p id="epImpactSummary" class="flex-1 min-w-[220px] text-xs text-gray-400"></p>
         <button onclick="saveEditedPlan()"
           class="flex-1 btn-neon py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">
           <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -34640,6 +34914,7 @@
               <div class="mt-3">
                 <input id="smartMusclePrioritySlider" type="range" min="1" max="10" value="8"
                   oninput="onSmartMusclePriorityChange(this.value)"
+                  onchange="commitSmartMusclePriorityChange()"
                   class="w-full h-2 rounded-lg cursor-pointer accent-cyan-400"
                   style="background:linear-gradient(to right, rgba(124,58,237,0.6), rgba(0,229,255,0.8), rgba(251,191,36,0.9));" />
                 <div class="flex justify-between text-[10px] text-gray-500 mt-1 font-medium">
@@ -34650,8 +34925,7 @@
               </div>
 
               <p id="smartActiveMuscleDescription" class="text-xs text-gray-400 mt-3 italic leading-relaxed">
-                Partia priorytetowa — otrzyma najwyższy priorytet w sesjach, 4 serie ćwiczeń złożonych oraz miejsce na
-                początku treningu.
+                Priorytet określa względny nacisk, z uwzględnieniem całkowitej objętości i regeneracji.
               </p>
             </div>
 

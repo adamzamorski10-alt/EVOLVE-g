@@ -3491,6 +3491,11 @@ def build_split_plan(
         if nd:
             sport_days.add(nd)
     sport_focus = (getattr(user, "sport_focus", None) or "").strip().lower()
+    if getattr(user, "_plan_scope", "all") == "strength":
+        # A strength-only Plan request must not schedule sport sessions merely
+        # because the shared user profile keeps a basketball/sport schedule.
+        sport_focus = ""
+        sport_days.clear()
 
     # Read reserved sport time windows (optional). Only compared against strength
     # availability windows when both exist for the same day.

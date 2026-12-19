@@ -302,6 +302,10 @@ def _build_deterministic_plan_v1(
         for value in user.get_list("sport_training_days_json")
         if (day := _normalize_weekday(value)) is not None
     }
+    if getattr(user, "_plan_scope", "all") == "strength":
+        sport_focus = ""
+        sport_specialization = ""
+        configured_sport_days.clear()
 
     sport_drills: list[dict] = []
     performance_signals = build_performance_signals(

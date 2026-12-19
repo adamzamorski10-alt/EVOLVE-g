@@ -12,6 +12,7 @@ from sqlmodel import Session, select
 
 from app.auth.dependencies import get_current_user
 from app.database import get_session
+from app.exercises.data import get_exercise, list_exercises
 from app.legacy_routes import _is_profile_ready_for_plan
 from app.plan.deterministic import _normalize_weekday, build_deterministic_plan
 from app.plan.equipment_validator import (
@@ -453,6 +454,7 @@ def app_generate_plan(
     planning_user = UserDB(
         **{field: getattr(user, field) for field in UserDB.model_fields}
     )
+    object.__setattr__(planning_user, "_plan_scope", payload.plan_scope)
     _apply_plan_generation_overrides(
         planning_user,
         payload.profile_overrides,
@@ -567,6 +569,8 @@ def app_generate_plan(
             "progress_fingerprint": progress_fingerprint,
             "progress_evidence_count": len(planning_progress),
         }
+        if payload.plan_name and payload.plan_name.strip():
+            plan["plan_name"] = payload.plan_name.strip()
 
         # Blokuj zapis planu z błędami walidacji krytycznymi (brak sprzętu,
         # brak ciągnięcia mimo dostępnego sprzętu, brak wzorców ruchowych,
@@ -593,6 +597,18 @@ def app_generate_plan(
             except SQLAlchemyError as exc:
                 session.rollback()
                 raise HTTPException(status_code=500, detail="Database error - please try again later") from exc
+
+    elif payload.plan_name and payload.plan_name.strip() and not payload.preview:
+        plan["plan_name"] = payload.plan_name.strip()
+        user.set_dict("weekly_plan_json", plan)
+        user.updated_at = datetime.now()
+        try:
+            session.add(user)
+            session.commit()
+            session.refresh(user)
+        except SQLAlchemyError as exc:
+            session.rollback()
+            raise HTTPException(status_code=500, detail="Database error - please try again later") from exc
 
     result_plan = plan if payload.preview else user.get_dict("weekly_plan_json")
 
@@ -796,7 +812,8 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
     lines.append("")
     lines.append(f"Data wygenerowania: {_export_value(generated_at)}")
     lines.append(f"Źródło danych: zapisany plan użytkownika (weekly_plan_json)")
-    lines.append(f"Typ/źródło planu: {plan_source}")
+    lines.append(f"Nazwa planu: {_export_value(plan.get('plan_name'), 'EVOLVE Plan')}")
+    lines.append(f"Silnik planu: {plan_source}")
     lines.append(f"Wersja schematu planu: {_export_value(schema_version)}")
     git_sha = core.get("git_sha")
     if git_sha:
@@ -865,10 +882,12 @@ def _build_export_txt(plan: dict, user: UserDB) -> str:
     lines.append("B. INFORMACJE O PLANIE")
     lines.append("-" * 44)
     lines.append("")
-    lines.append(f"Nazwa/typ planu: {plan_source}")
+    lines.append(f"Nazwa planu: {_export_value(plan.get('plan_name'), 'EVOLVE Plan')}")
+    lines.append(f"Silnik / typ planu: {plan_source}")
     lines.append(f"Data wygenerowania: {_export_value(generated_at)}")
     lines.append(f"Liczba dni w planie: {len(days)}")
     lines.append(f"Liczba dni treningowych: {len(training_days)}")
+    lines.append(f"Liczba dni regeneracji: {len(rest_days)}")
     non_strength_days = len(rest_days) if rest_days else max(0, 7 - len(training_days))
     lines.append(f"Liczba dni bez treningu siłowego w tygodniu: {non_strength_days}")
     lines.append("")
@@ -1245,6 +1264,7 @@ def app_save_plan(
         if isinstance(location, dict)
         for item in (location.get("equipment") or [])
     }
+    configured_equipment.update(normalize_user_equipment(user))
     equipment_by_day = {
         str(day): {str(item).strip().lower() for item in items} & configured_equipment
         for day, items in raw_day_equipment.items()
@@ -1292,6 +1312,90 @@ def app_save_plan(
     except SQLAlchemyError as exc:
         session.rollback()
         raise HTTPException(status_code=500, detail="Database error - please try again later") from exc
+
+
+@router.get("/exercises/{exercise_key}/alternatives", tags=["plan"])
+def app_exercise_alternatives(
+    exercise_key: str,
+    day: str,
+    user: UserDB = Depends(get_current_user),
+):
+    """Return safe, equipment-matched replacements without mutating the plan."""
+    current = get_exercise(exercise_key)
+    if current is None:
+        raise HTTPException(status_code=404, detail="Nie znaleziono ćwiczenia w Atlasie.")
+
+    plan = user.get_dict("weekly_plan_json") if user.weekly_plan_json else {}
+    day_entry = next(
+        (entry for entry in plan.get("days", []) if isinstance(entry, dict) and entry.get("day") == day),
+        None,
+    )
+    if day_entry is None:
+        raise HTTPException(status_code=404, detail="Dzień nie występuje w aktywnym planie.")
+
+    raw_map = (plan.get("_planner") or {}).get("day_equipment_map", {})
+    locations_equipment = {
+        str(item).strip().lower()
+        for location in user.get_list("training_locations_json")
+        if isinstance(location, dict)
+        for item in (location.get("equipment") or [])
+    }
+    locations_equipment.update(normalize_user_equipment(user))
+    if isinstance(raw_map, dict) and isinstance(raw_map.get(day), list):
+        day_equipment = {str(item).strip().lower() for item in raw_map[day]} & locations_equipment
+    else:
+        day_equipment = normalize_user_equipment(user)
+
+    experience = str(user.strength_training_experience or user.training_experience or "beginner").lower()
+    level_rank = {"beginner": 0, "początkujący": 0, "novice": 0,
+                  "intermediate": 1, "średniozaawansowany": 1,
+                  "advanced": 2, "zaawansowany": 2, "elite": 3}
+    user_level = level_rank.get(experience, 0)
+    blocked_text = f"{user.injuries or ''} {user.health_limitations or ''}".casefold()
+    current_muscles = set(current.primary_muscles or [])
+    secondary_muscles = set(current.secondary_muscles or [])
+    candidates = []
+    for candidate in list_exercises():
+        if candidate.id == current.id or candidate.movement_pattern != current.movement_pattern:
+            continue
+        primary_overlap = len(current_muscles & set(candidate.primary_muscles or []))
+        secondary_overlap = len((current_muscles | secondary_muscles) & set(candidate.secondary_muscles or []))
+        reverse_overlap = len(secondary_muscles & set(candidate.primary_muscles or []))
+        if not (primary_overlap or secondary_overlap or reverse_overlap):
+            continue
+        if level_rank.get(candidate.level, 0) > user_level:
+            continue
+        if any(term in blocked_text for term in (candidate.contraindications or [])):
+            continue
+        compatibility = is_exercise_compatible(user, candidate.id, day_equipment)
+        if not compatibility.compatible:
+            continue
+        score = primary_overlap * 4 + reverse_overlap * 2 + secondary_overlap
+        if candidate.type == current.type:
+            score += 1
+        candidates.append((score, candidate))
+
+    candidates.sort(key=lambda item: (-item[0], item[1].name_pl.casefold(), item[1].id))
+    return {
+        "exercise_key": current.id,
+        "day": day,
+        "alternatives": [
+            {
+                "exercise_key": candidate.id,
+                "name": candidate.name_pl,
+                "description": candidate.description.summary,
+                "primary_muscles": candidate.primary_muscles,
+                "secondary_muscles": candidate.secondary_muscles,
+                "movement_pattern": candidate.movement_pattern,
+                "equipment": candidate.equipment,
+                "level": candidate.level,
+                "sets_range": candidate.sets_range,
+                "reps_range": candidate.reps_range,
+                "type": candidate.type,
+            }
+            for _, candidate in candidates[:5]
+        ],
+    }
 
 
 @router.post("/swap", tags=["plan"])

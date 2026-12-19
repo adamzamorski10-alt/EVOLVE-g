@@ -211,6 +211,31 @@ def test_e2e_full_loop_progression_carries_to_next_session():
     )
 
 
+def test_active_plan_edit_does_not_change_started_session_snapshot():
+    ctx = _register_and_setup()
+    headers = ctx["headers"]
+    started = _start_session(headers)
+    session_id = started["session"]["id"]
+    snapshot_before = started["session"]["planned"]
+    assert snapshot_before["exercises"]
+
+    current_response = client.get("/app/plan/current", headers=headers)
+    assert current_response.status_code == 200, current_response.text
+    plan = current_response.json()
+    training_day = next(
+        entry for entry in plan["days"]
+        if entry.get("workout", {}).get("exercises")
+    )
+    exercise = training_day["workout"]["exercises"][0]
+    exercise["sets"] = int(exercise.get("sets") or 3) + 1
+    saved = client.put("/app/plan/current", json={"plan": plan}, headers=headers)
+    assert saved.status_code == 200, saved.text
+
+    session_after = client.get(f"/app/training/sessions/{session_id}", headers=headers)
+    assert session_after.status_code == 200, session_after.text
+    assert session_after.json()["session"]["planned"] == snapshot_before
+
+
 # ── Test 2: Wielosesyjna sekwencja – progresja reps, brak progresji, gorszy trening ──
 
 

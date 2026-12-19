@@ -200,6 +200,18 @@ def test_export_txt_returns_utf8_file_with_disposition():
     assert "Koniec eksportu" in body
 
 
+def test_export_txt_keeps_plan_name_separate_from_generator_version():
+    named_plan = json.loads(json.dumps(PLAN_WITH_SNAPSHOT))
+    named_plan["plan_name"] = "Mój plan siłowy"
+    _, token = _seed_user(weekly_plan_json=named_plan)
+
+    body = _assert_export_ok(client.get("/app/plan/export-txt", headers=_auth_headers(token)))
+
+    assert "Nazwa planu: Mój plan siłowy" in body
+    assert "Silnik planu: deterministic-v2" in body
+    assert "Kod źródłowy (git): d7cd4e4abc" in body
+
+
 # ── Sekcja A: dane użytkownika ze snapshotu ──
 
 

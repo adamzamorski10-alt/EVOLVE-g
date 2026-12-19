@@ -225,6 +225,42 @@ def test_put_plan_does_not_trust_unconfigured_day_equipment():
     assert response.status_code == 422, response.text
 
 
+def test_exercise_alternatives_match_pattern_muscles_and_day_equipment():
+    _, token = _seed_user(
+        equipment="bodyweight",
+        available_equipment=["bodyweight"],
+        weekly_plan_json=PLAN_WITH_DUMBBELL,
+    )
+
+    response = client.get(
+        "/app/plan/exercises/dumbbell_bench_press/alternatives?day=Wtorek",
+        headers=_auth_headers(token),
+    )
+
+    assert response.status_code == 200, response.text
+    alternatives = response.json()["alternatives"]
+    assert alternatives
+    assert len(alternatives) <= 5
+    assert all(item["movement_pattern"] == "horizontal_push" for item in alternatives)
+    assert all("chest" in item["primary_muscles"] or "chest" in item["secondary_muscles"] for item in alternatives)
+    assert all(set(item["equipment"]) <= {"bodyweight"} for item in alternatives)
+
+
+def test_exercise_catalog_uses_canonical_atlas_and_filters_equipment():
+    _, token = _seed_user(equipment="bodyweight", available_equipment=["bodyweight"])
+
+    response = client.get(
+        "/app/exercises/catalog?day=Wtorek&q=pompki&limit=20",
+        headers=_auth_headers(token),
+    )
+
+    assert response.status_code == 200, response.text
+    exercises = response.json()["exercises"]
+    assert exercises
+    assert all(item["exercise_key"] and item["movement_pattern"] for item in exercises)
+    assert all(set(item["equipment"]) <= {"masa własna"} for item in exercises)
+
+
 # ── POST /app/plan/swap ───────────────────────────────────────────────
 
 

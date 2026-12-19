@@ -300,6 +300,7 @@ def test_smart_plan_preview_does_not_replace_active_plan():
         json={
             "force": True,
             "preview": False,
+            "plan_name": "Mój plan siłowy",
             "profile_overrides": _smart_profile_payload(),
             "availability": _smart_availability_payload(),
         },
@@ -320,3 +321,40 @@ def test_smart_plan_preview_does_not_replace_active_plan():
     assert availability_after_activation["days"] == _smart_availability_payload()["days"]
     current_after_activation = client.get("/app/plan/current", headers=headers).json()
     assert current_after_activation["days"][0]["workout"]["title"] != "Plan aktywny"
+    assert current_after_activation["plan_name"] == "Mój plan siłowy"
+
+
+def test_strength_smart_scope_keeps_basketball_profile_but_generates_no_sport_sessions():
+    user_id, token = _seed_user(profile_fields={
+        "sport_focus": "koszykówka",
+        "sport_specialization": "rzuty",
+        "basketball_position": "PG",
+        "sport_training_days_json": '["Wtorek"]',
+    })
+
+    response = client.post(
+        "/app/plan/generate",
+        json={
+            "force": True,
+            "preview": True,
+            "plan_scope": "strength",
+            "profile_overrides": _smart_profile_payload(),
+            "availability": _smart_availability_payload(),
+        },
+        headers=_auth_headers(token),
+    )
+
+    assert response.status_code == 200, response.text
+    days = response.json()["plan"]["days"]
+    assert all(day.get("day_type") != "sport" for day in days)
+    assert all(
+        not exercise.get("isDrill") and not exercise.get("_sport")
+        for day in days
+        for exercise in day.get("workout", {}).get("exercises", [])
+    )
+    with Session(engine) as session:
+        saved_user = session.get(UserDB, user_id)
+        assert saved_user.sport_focus == "koszykówka"
+        assert saved_user.sport_specialization == "rzuty"
+        assert saved_user.basketball_position == "PG"
+        assert saved_user.get_list("sport_training_days_json") == ["Wtorek"]

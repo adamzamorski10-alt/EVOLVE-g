@@ -4,7 +4,7 @@ FitAI Schemas — Pydantic request/response models for FastAPI
 
 import re  # kept for potential future validators
 from datetime import datetime
-from typing import Any, Optional, Union
+from typing import Any, Literal, Optional, Union
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -582,6 +582,8 @@ class PlanGenerationProfileOverrides(BaseModel):
 class PlanGenerateRequest(BaseModel):
     force: bool = False
     preview: bool = False
+    plan_scope: Literal["all", "strength"] = "all"
+    plan_name: Optional[str] = Field(default=None, max_length=100)
     profile_overrides: Optional[PlanGenerationProfileOverrides] = None
     availability: Optional[TrainingAvailabilityRequest] = None
 
