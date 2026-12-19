@@ -40425,9 +40425,12 @@
       player_name: 'Totals źródłowe',
       stats: {
         minutes_seconds: totals.minutes_seconds, points: totals.points,
-        two_pm: totals.two_pm, two_pa: totals.two_pa, two_pct: totals.two_pct,
-        three_pm: totals.three_pm, three_pa: totals.three_pa, three_pct: totals.three_pct,
-        ftm: totals.ftm, fta: totals.fta, ft_pct: totals.ft_pct,
+        two_pm: totals.two_pm, two_pa: totals.two_pa,
+        two_pct: totals.two_pct_reported == null ? totals.two_pct : totals.two_pct_reported,
+        three_pm: totals.three_pm, three_pa: totals.three_pa,
+        three_pct: totals.three_pct_reported == null ? totals.three_pct : totals.three_pct_reported,
+        ftm: totals.ftm, fta: totals.fta,
+        ft_pct: totals.ft_pct_reported == null ? totals.ft_pct : totals.ft_pct_reported,
         off_rebounds: totals.off_rebounds, def_rebounds: totals.def_rebounds,
         rebounds: totals.rebounds, assists: totals.assists, blocks: totals.blocks,
         steals: totals.steals, turnovers: totals.turnovers, fouls: totals.fouls,
@@ -40456,7 +40459,13 @@
     var errors = (parsed.errors || []).map(function (error) {
       return '<li>' + _basketballEscape(error) + '</li>';
     }).join('');
-    var warnings = (parsed.warnings || []).map(function (warning) {
+    var discrepancyMessages = (parsed.discrepancies || []).map(function (item) {
+      return String(item.message || '');
+    });
+    var warnings = (parsed.warnings || []).filter(function (warning) {
+      var message = String(warning).replace(/^(Moja drużyna|Przeciwnik): /, '');
+      return !discrepancyMessages.includes(message);
+    }).map(function (warning) {
       return '<li>' + _basketballEscape(warning) + '</li>';
     }).join('');
     var discrepancies = (parsed.discrepancies || []).map(function (discrepancy) {
@@ -40464,7 +40473,7 @@
     }).join('');
     var discrepancyNotice = parsed.requires_confirmation
       ? '<div class="rounded-xl p-3 text-xs text-amber-100" style="background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);" role="alert">' +
-        '<strong>Rozbieżności względem Totals — sprawdź przed importem:</strong>' +
+        '<strong>Rozbieżności statystyczne — sprawdź przed importem:</strong>' +
         '<ul class="list-disc ml-5 mt-1">' + discrepancies + '</ul>' +
         '<label class="flex items-start gap-2 mt-3 cursor-pointer">' +
         '<input id="basketballDalkConfirmDiscrepancies" type="checkbox" class="mt-0.5" ' +

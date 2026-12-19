@@ -519,12 +519,11 @@ Nie używać swobodnej interpretacji AI jako głównego parsera. Jeśli struktur
 
 ### 8.3. Walidacja
 
-- trafienia nie mogą przekraczać prób;
-- REB powinno odpowiadać DEF + OFF;
-- procenty wyliczać z trafień i prób, a nie bezrefleksyjnie kopiować;
-- punkty porównywać z wynikiem wynikającym z 2PM, 3PM i FTM;
-- Totals porównywać z sumą statystyk graczy;
-- rozbieżności pokazywać, nie poprawiać po cichu;
+- błędy strukturalne, brak wymaganych danych, niepoprawne typy i niemożliwe wartości (w tym trafienia przekraczające próby) blokują podgląd i zapis;
+- rozbieżności statystyczne, w tym REB względem DEF + OFF, punkty względem 2PM/3PM/FTM, procenty oraz Totals względem sumy zawodników, są ostrzeżeniami i same nie blokują podglądu;
+- pokazać wszystkie rozbieżności z konkretnymi wartościami; nie poprawiać ich ani nie zastępować źródłowych Totals po cichu;
+- przed zapisem z ostrzeżeniami wymagać jawnego potwierdzenia użytkownika;
+- procenty wyliczać z trafień i prób, zachowując oryginalnie zgłoszone wartości źródłowe;
 - gdy prób jest zero, skuteczność jest nieokreślona / brak mierzalnej próby, a nie 0%;
 - zachować dane obu drużyn, jeśli tabela je zawiera.
 

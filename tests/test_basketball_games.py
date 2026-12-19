@@ -120,6 +120,18 @@ def _opponent_dalk_with_players(count: int = 11) -> str:
     return "\n".join(lines)
 
 
+def _with_rebound_total_mismatch(source_text: str) -> str:
+    lines = []
+    for line in source_text.splitlines():
+        delimiter = "\t" if "\t" in line else ","
+        cells = next(csv.reader([line], delimiter=delimiter, skipinitialspace=True))
+        if len(cells) == 22 and any(cell.strip().casefold() == "totals" for cell in cells[:2]):
+            cells[15] = str(int(cells[13]) + int(cells[14]) + 1)
+            line = delimiter.join(cells)
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def test_dalk_parser_maps_both_teams_and_calculates_percentages():
     parsed = parse_dalk_box_score(_DALK)
 
@@ -230,16 +242,36 @@ def test_dalk_parser_rejects_missing_players_and_incomplete_rows():
     assert any("oczekiwano 22 kolumn" in error for error in malformed["errors"])
 
 
-def test_dalk_parser_rejects_inconsistent_stats_and_reports_ambiguous_name():
+def test_dalk_stat_disagreements_are_warnings_and_impossible_attempts_still_block():
     invalid = _DALK.replace(
         "4,Alex Example,20:00,12,3,5,60,1,2,50,3,4,75,4,2,6",
         "4,Alex Example,20:00,13,3,5,60,1,2,50,3,4,75,4,2,7",
         1,
     )
     parsed = parse_dalk_box_score(invalid)
-    assert parsed["valid"] is False
-    assert any("Pts nie zgadza" in error for error in parsed["errors"])
-    assert any("REB musi" in error for error in parsed["errors"])
+    assert parsed["valid"] is True, parsed["errors"]
+    assert parsed["errors"] == []
+    assert parsed["requires_confirmation"] is True
+    assert any("Pts (13)" in warning for warning in parsed["warnings"])
+    assert any("REB (7)" in warning and "DEF + OFF (4 + 2 = 6)" in warning for warning in parsed["warnings"])
+    assert any(
+        item["row_type"] == "player"
+        and item["player_name"] == "Alex Example"
+        and item["field"] == "points"
+        and item["reported_value"] == 13
+        and item["expected_value"] == 12
+        for item in parsed["discrepancies"]
+    )
+
+    impossible_attempts = parse_dalk_box_score(
+        _DALK.replace(
+            "4,Alex Example,20:00,12,3,5,60",
+            "4,Alex Example,20:00,12,6,5,60",
+            1,
+        )
+    )
+    assert impossible_attempts["valid"] is False
+    assert any("2PM nie może przekraczać" in error for error in impossible_attempts["errors"])
 
     duplicate_name = _DALK.replace("Opponent One", "Alex Example")
     ambiguous = parse_dalk_box_score(duplicate_name)
@@ -489,6 +521,105 @@ def test_dalk_two_team_preview_import_and_optional_opponent():
     )
     assert missing_opponent.status_code == 200
     assert any("Nie zaimportowano Box Score przeciwnika" in warning for warning in missing_opponent.json()["warnings"])
+
+
+def test_dalk_two_team_stat_warnings_allow_selection_and_confirmed_import_without_rewriting_source():
+    user_id, headers = _seed_user("Adam Zamorski", jersey_number=1)
+    _, other_headers = _seed_user("Other Player")
+    own_source = _with_rebound_total_mismatch(_split_dalk_text())
+    opponent_source = _with_rebound_total_mismatch(_opponent_dalk_with_players(11))
+
+    preview = client.post(
+        "/app/basketball/games/dalk-preview",
+        headers=headers,
+        json={
+            "own_source_text": own_source,
+            "opponent_source_text": opponent_source,
+        },
+    )
+    assert preview.status_code == 200
+    body = preview.json()
+    assert body["valid"] is True
+    assert body["errors"] == []
+    assert body["requires_confirmation"] is True
+    assert len(next(team for team in body["teams"] if team["side"] == "own")["players"]) == 9
+    assert len(next(team for team in body["teams"] if team["side"] == "opponent")["players"]) == 11
+    assert body["player_match"]["confidence"] == "high"
+    assert body["player_match"]["suggested_player_key"] == "own:0"
+    own_team = next(team for team in body["teams"] if team["side"] == "own")
+    opponent_team = next(team for team in body["teams"] if team["side"] == "opponent")
+    assert [player["player_key"] for player in own_team["players"]] == [
+        f"own:{index}" for index in range(9)
+    ]
+    assert all(player["player_key"].startswith("opponent:") for player in opponent_team["players"])
+    assert any("REB (43)" in warning and "DEF + OFF (31 + 11 = 42)" in warning for warning in body["warnings"])
+    assert any("REB (23)" in warning and "DEF + OFF (11 + 11 = 22)" in warning for warning in body["warnings"])
+    assert {item["side"] for item in body["discrepancies"]} == {"own", "opponent"}
+
+    payload = _import_payload(
+        source_text=None,
+        own_source_text=own_source,
+        opponent_source_text=opponent_source,
+        own_player_key="own:0",
+        opponent="River Club",
+    )
+    payload.pop("source_text", None)
+    needs_confirmation = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=payload,
+    )
+    assert needs_confirmation.status_code == 422
+    assert needs_confirmation.json()["detail"]["discrepancies"]
+    with Session(engine) as session:
+        assert session.exec(
+            select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)
+        ).all() == []
+
+    payload["confirm_totals_discrepancies"] = True
+    imported = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=payload,
+    )
+    assert imported.status_code == 200, imported.text
+    game = imported.json()
+    assert game["own_score"] == 22
+    assert game["opponent_score"] == 12
+    own_team = next(team for team in game["box_score"]["teams"] if team["side"] == "own")
+    opponent_team = next(team for team in game["box_score"]["teams"] if team["side"] == "opponent")
+    assert len(own_team["players"]) == 9
+    assert len(opponent_team["players"]) == 11
+    assert own_team["players"][0]["player_name"] == "Adam Zamorski"
+    assert own_team["players"][0]["points"] == 4
+    assert opponent_team["players"][0]["points"] == 2
+    assert own_team["source_totals"]["stats"]["points"] == 24
+    assert own_team["source_totals"]["stats"]["rebounds"] == 43
+    assert own_team["source_totals"]["stats"]["two_pa"] == 42
+    assert opponent_team["source_totals"]["stats"]["rebounds"] == 23
+
+    assert client.get(
+        f"/app/basketball/games/{game['id']}",
+        headers=other_headers,
+    ).status_code == 404
+    with Session(engine) as session:
+        stored_game = session.exec(
+            select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)
+        ).one()
+        stored_totals = json.loads(stored_game.source_totals_json or "[]")
+        assert [(item["team_side"], item["stats"]["rebounds"]) for item in stored_totals] == [
+            ("own", 43),
+            ("opponent", 23),
+        ]
+        rows = session.exec(
+            select(BasketballBoxScoreDB).where(
+                BasketballBoxScoreDB.user_id == user_id,
+                BasketballBoxScoreDB.game_id == game["id"],
+            )
+        ).all()
+        assert len(rows) == 20
+        assert sum(row.team_side == "own" for row in rows) == 9
+        assert sum(row.team_side == "opponent" for row in rows) == 11
 
 
 def test_dalk_missing_opponent_import_is_allowed():

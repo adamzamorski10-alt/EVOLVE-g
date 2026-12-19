@@ -247,7 +247,45 @@ def _computed_pct(made: int, attempts: int) -> Optional[float]:
     return round(made / attempts * 100, 1) if attempts else None
 
 
-def _parse_stats(cells: dict[str, str], label: str, errors: list[str]) -> dict[str, Any]:
+def _record_stat_discrepancy(
+    discrepancies: list[dict[str, Any]],
+    warnings: list[str],
+    *,
+    team_index: int,
+    team_name: Optional[str],
+    row_type: str,
+    player_name: Optional[str],
+    field: str,
+    reported_value: Any,
+    expected_value: Any,
+    message: str,
+) -> None:
+    discrepancies.append({
+        "kind": "row_consistency",
+        "team_index": team_index,
+        "team_name": team_name,
+        "row_type": row_type,
+        "player_name": player_name,
+        "field": field,
+        "reported_value": reported_value,
+        "expected_value": expected_value,
+        "message": message,
+    })
+    warnings.append(message)
+
+
+def _parse_stats(
+    cells: dict[str, str],
+    label: str,
+    errors: list[str],
+    warnings: list[str],
+    discrepancies: list[dict[str, Any]],
+    *,
+    team_index: int,
+    team_name: Optional[str],
+    row_type: str,
+    player_name: Optional[str],
+) -> dict[str, Any]:
     jersey = _integer(cells["jersey_number"], f"{label}, No", errors, optional=True)
     if jersey is not None and jersey > 99:
         errors.append(f"{label}, No: numer koszulki musi mieścić się w zakresie 0–99.")
@@ -281,18 +319,65 @@ def _parse_stats(cells: dict[str, str], label: str, errors: list[str]) -> dict[s
         if attempts == 0:
             if reported is not None and reported > 0:
                 errors.append(f"{label}: {display} ma 0 prób, więc skuteczność nie jest mierzalna.")
-        elif reported is not None and calculated is not None and abs(reported - calculated) > 1:
-            errors.append(
-                f"{label}: podane {display[:-1]}% ({reported:g}%) różni się od wyliczonego "
-                f"wyniku ({calculated:g}%)."
+        elif (
+            row_type != "totals"
+            and reported is not None
+            and calculated is not None
+            and abs(reported - calculated) > 1
+        ):
+            _record_stat_discrepancy(
+                discrepancies,
+                warnings,
+                team_index=team_index,
+                team_name=team_name,
+                row_type=row_type,
+                player_name=player_name,
+                field=reported_field.replace("_reported", ""),
+                reported_value=reported,
+                expected_value=calculated,
+                message=(
+                    f"{label}: podane {display[:-1]}% ({reported:g}%) różni się od "
+                    f"wyliczonego wyniku ({calculated:g}%)."
+                ),
             )
 
-    if stats["def_rebounds"] is not None and stats["off_rebounds"] is not None and stats["rebounds"] is not None:
-        if stats["rebounds"] != stats["def_rebounds"] + stats["off_rebounds"]:
-            errors.append(f"{label}: REB musi być sumą DEF i OFF.")
-    expected_points = 2 * (stats["two_pm"] or 0) + 3 * (stats["three_pm"] or 0) + (stats["ftm"] or 0)
-    if stats["points"] is not None and stats["points"] != expected_points:
-        errors.append(f"{label}: Pts nie zgadza się z 2PM×2 + 3PM×3 + FTM.")
+    if all(stats[field] is not None for field in ("def_rebounds", "off_rebounds", "rebounds")):
+        expected_rebounds = stats["def_rebounds"] + stats["off_rebounds"]
+        if stats["rebounds"] != expected_rebounds:
+            _record_stat_discrepancy(
+                discrepancies,
+                warnings,
+                team_index=team_index,
+                team_name=team_name,
+                row_type=row_type,
+                player_name=player_name,
+                field="rebounds",
+                reported_value=stats["rebounds"],
+                expected_value=expected_rebounds,
+                message=(
+                    f"{label}: REB ({stats['rebounds']}) różni się od DEF + OFF "
+                    f"({stats['def_rebounds']} + {stats['off_rebounds']} = {expected_rebounds})."
+                ),
+            )
+    scoring_fields = ("points", "two_pm", "three_pm", "ftm")
+    if all(stats[field] is not None for field in scoring_fields):
+        expected_points = 2 * stats["two_pm"] + 3 * stats["three_pm"] + stats["ftm"]
+        if stats["points"] != expected_points:
+            _record_stat_discrepancy(
+                discrepancies,
+                warnings,
+                team_index=team_index,
+                team_name=team_name,
+                row_type=row_type,
+                player_name=player_name,
+                field="points",
+                reported_value=stats["points"],
+                expected_value=expected_points,
+                message=(
+                    f"{label}: Pts ({stats['points']}) nie zgadza się z 2PM×2 + "
+                    f"3PM×3 + FTM ({expected_points})."
+                ),
+            )
     return stats
 
 
@@ -308,7 +393,11 @@ def _team_label(value: str) -> str:
     return label[:120]
 
 
-def _validate_totals(team: dict[str, Any], discrepancies: list[dict[str, Any]]) -> None:
+def _validate_totals(
+    team: dict[str, Any],
+    discrepancies: list[dict[str, Any]],
+    warnings: list[str],
+) -> None:
     totals = team.get("totals")
     players = team["players"]
     if not totals or not players:
@@ -325,6 +414,7 @@ def _validate_totals(team: dict[str, Any], discrepancies: list[dict[str, Any]]) 
         tolerance = 1 if field == "minutes_seconds" else 0
         if abs(total_value - actual) > tolerance:
             discrepancies.append({
+                "kind": "totals_sum",
                 "team_index": team["team_index"],
                 "team_name": team_label,
                 "field": field,
@@ -335,6 +425,7 @@ def _validate_totals(team: dict[str, Any], discrepancies: list[dict[str, Any]]) 
                     f"z sumą zawodników ({actual})."
                 ),
             })
+            warnings.append(discrepancies[-1]["message"])
     for made_field, attempts_field, pct_field, label in (
         ("two_pm", "two_pa", "two_pct", "2P%"),
         ("three_pm", "three_pa", "three_pct", "3P%"),
@@ -347,6 +438,7 @@ def _validate_totals(team: dict[str, Any], discrepancies: list[dict[str, Any]]) 
         calculated = _computed_pct(made, attempts)
         if calculated is not None and abs(reported - calculated) > 1:
             discrepancies.append({
+                "kind": "totals_percentage",
                 "team_index": team["team_index"],
                 "team_name": team_label,
                 "field": pct_field,
@@ -357,6 +449,7 @@ def _validate_totals(team: dict[str, Any], discrepancies: list[dict[str, Any]]) 
                     f"z wyliczonym wynikiem ({calculated:g}%)."
                 ),
             })
+            warnings.append(discrepancies[-1]["message"])
 
 
 def parse_dalk_box_score(text: str) -> dict[str, Any]:
@@ -409,7 +502,15 @@ def parse_dalk_box_score(text: str) -> dict[str, Any]:
                 return
             mapped["jersey_number"] = ""
             current["totals"] = _parse_stats(
-                mapped, f"Totals drużyny {current['team_index'] + 1}", errors
+                mapped,
+                f"Totals drużyny {current['team_index'] + 1}",
+                errors,
+                warnings,
+                discrepancies,
+                team_index=current["team_index"],
+                team_name=current.get("name"),
+                row_type="totals",
+                player_name=None,
             )
             return
         if not player_name:
@@ -417,7 +518,17 @@ def parse_dalk_box_score(text: str) -> dict[str, Any]:
             return
 
         player_index = len(current["players"])
-        stats = _parse_stats(mapped, player_name, errors)
+        stats = _parse_stats(
+            mapped,
+            player_name,
+            errors,
+            warnings,
+            discrepancies,
+            team_index=current["team_index"],
+            team_name=current.get("name"),
+            row_type="player",
+            player_name=player_name,
+        )
         current["players"].append({
             "player_key": f"{current['team_index']}:{player_index}",
             "player_name": player_name[:120],
@@ -521,7 +632,7 @@ def parse_dalk_box_score(text: str) -> dict[str, Any]:
             warnings.append(f"Nie rozpoznano nazwy drużyny {team['team_index'] + 1}; będzie można ją uzupełnić.")
         if team["totals"] is None:
             warnings.append(f"Brak wiersza Totals dla drużyny {team['team_index'] + 1}; sumy nie mogły zostać porównane.")
-        _validate_totals(team, discrepancies)
+        _validate_totals(team, discrepancies, warnings)
         for player in team["players"]:
             player["stats"]["reported_percentages"] = {
                 "two_pct": player["stats"].pop("two_pct_reported", None),
