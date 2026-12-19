@@ -13,6 +13,7 @@ from app.plan.equipment_validator import (
     get_exercise_required_equipment,
     is_exercise_compatible,
     normalize_user_equipment,
+    plan_equipment_by_day,
     validate_plan_exercises,
 )
 
@@ -28,7 +29,8 @@ class _MockUser:
     def get_list(self, field):
         if field == "available_equipment_json":
             return list(self._available)
-        return []
+        value = getattr(self, field, [])
+        return list(value) if isinstance(value, list) else []
 
 
 # ── normalize_user_equipment ──────────────────────────────────────────────
@@ -179,3 +181,57 @@ def test_incompatible_exercises_only():
     bad = incompatible_exercises(user, exercises)
     assert len(bad) == 2
     assert all(not r.compatible for r in bad)
+
+
+def test_plan_day_equipment_normalizes_location_catalog_ids_like_generator():
+    from app.plan.generator_v2 import _equipment_aliases
+
+    location_ids = ["pull-up-bar", "resistance-band", "dumbbells", "bench"]
+    assert _equipment_aliases(location_ids) == {"pullup_bar", "bands", "dumbbell", "bench"}
+    user = _MockUser(
+        equipment="bodyweight",
+        available_equipment=["bodyweight"],
+        training_locations_json=[{
+            "id": "home",
+            "equipment": location_ids,
+        }],
+    )
+    plan = {
+        "days": [{"day": "Piątek", "day_type": "workout", "locations": [{"id": "home"}]}],
+        "_planner": {"day_equipment_map": {
+            "Piątek": ["pullup_bar", "bands", "dumbbell", "bench", "barbell"],
+        }},
+    }
+
+    assert plan_equipment_by_day(user, plan) == {
+        "Piątek": {"pullup_bar", "bands", "dumbbell", "bench"},
+    }
+
+
+def test_plan_day_equipment_does_not_leak_between_scheduled_locations():
+    user = _MockUser(
+        equipment="bodyweight",
+        available_equipment=["bodyweight"],
+        training_locations_json=[
+            {"id": "gym", "equipment": ["dumbbells", "bench"], "days": ["Poniedziałek"]},
+            {"id": "home", "equipment": ["bodyweight"], "days": ["Piątek"]},
+        ],
+    )
+    plan = {
+        "days": [
+            {"day": "Poniedziałek", "day_type": "workout"},
+            # Old plan metadata points to the gym, but current profile assigns Friday to home.
+            {"day": "Piątek", "day_type": "workout", "locations": [{"id": "gym"}]},
+        ],
+        "_planner": {"day_equipment_map": {
+            "Poniedziałek": ["dumbbell", "bench", "bodyweight"],
+            "Piątek": ["dumbbell", "bench", "bodyweight"],
+        }},
+    }
+
+    result = plan_equipment_by_day(user, plan)
+
+    assert result == {
+        "Poniedziałek": {"dumbbell", "bench"},
+        "Piątek": {"bodyweight"},
+    }

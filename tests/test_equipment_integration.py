@@ -299,6 +299,130 @@ def test_put_plan_does_not_trust_unconfigured_day_equipment():
     assert response.status_code == 422, response.text
 
 
+def test_put_plan_allows_unrelated_edit_with_legacy_equipment_issues_but_keeps_reporting_them():
+    plan = {
+        "days": [
+            {
+                "day": "Poniedziałek",
+                "day_type": "workout",
+                "workout": {"exercises": [
+                    {"exercise_key": "negative_pullup", "name": "Podciąganie negatywne na drążku", "sets": 3, "reps": "5"},
+                    {"exercise_key": "band_pushdown", "name": "Prostowanie ramion z gumą oporową", "sets": 3, "reps": "12"},
+                ]},
+            },
+            {
+                "day": "Piątek",
+                "day_type": "workout",
+                "workout": {"exercises": [{
+                    "exercise_key": "dumbbell_bench_press",
+                    "name": "Wyciskanie hantli na ławce płaskiej",
+                    "sets": 3,
+                    "reps": "8-10",
+                    "weight_kg": 10,
+                    "rest_seconds": 90,
+                }]},
+            },
+        ],
+        "_planner": {"day_equipment_map": {
+            "Poniedziałek": ["bodyweight"],
+            "Piątek": ["bodyweight", "dumbbell", "bench"],
+        }},
+        "diet": {},
+        "training": {},
+    }
+    _, token = _seed_user(
+        equipment="bodyweight",
+        available_equipment=["bodyweight"],
+        training_locations=[{
+            "id": "home",
+            "name": "Dom",
+            "equipment": ["dumbbells", "bench"],
+        }],
+        weekly_plan_json=plan,
+    )
+    headers = _auth_headers(token)
+
+    before = client.get("/app/plan/current", headers=headers)
+    assert before.status_code == 200
+    old_issues = before.json()["incompatible_exercises"]
+    assert {item["exercise_key"] for item in old_issues} == {"negative_pullup", "band_pushdown"}
+
+    edited = before.json()
+    friday = next(day for day in edited["days"] if day["day"] == "Piątek")
+    friday["workout"]["exercises"][0].update({
+        "exercise_key": "pushups_classic",
+        "name": "Pompki klasyczne",
+        "weight_kg": 0,
+    })
+    saved = client.put("/app/plan/current", headers=headers, json={"plan": edited})
+    assert saved.status_code == 200, saved.text
+
+    reopened = client.get("/app/plan/current", headers=headers)
+    assert reopened.status_code == 200
+    body = reopened.json()
+    saved_friday = next(day for day in body["days"] if day["day"] == "Piątek")
+    assert saved_friday["workout"]["exercises"][0]["exercise_key"] == "pushups_classic"
+    saved_monday = next(day for day in body["days"] if day["day"] == "Poniedziałek")
+    original_monday = next(day for day in before.json()["days"] if day["day"] == "Poniedziałek")
+    assert saved_monday == original_monday
+    assert {item["exercise_key"] for item in body["incompatible_exercises"]} == {
+        "negative_pullup", "band_pushdown",
+    }
+    assert body["equipment_compatible"] is False
+
+    # An added exercise with equipment absent from that day is still rejected.
+    edited = body
+    saved_friday["workout"]["exercises"].append({
+        "exercise_key": "conventional_deadlift",
+        "name": "Martwy ciąg klasyczny",
+        "sets": 3,
+        "reps": "5",
+        "weight_kg": 40,
+    })
+    rejected = client.put("/app/plan/current", headers=headers, json={"plan": edited})
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()["detail"]["code"] == "equipment_incompatible"
+
+    still_saved = client.get("/app/plan/current", headers=headers).json()
+    saved_friday = next(day for day in still_saved["days"] if day["day"] == "Piątek")
+    assert [exercise["exercise_key"] for exercise in saved_friday["workout"]["exercises"]] == ["pushups_classic"]
+
+
+def test_put_plan_normalizes_location_catalog_equipment_ids():
+    plan = {
+        "days": [{
+            "day": "Piątek",
+            "day_type": "workout",
+            "workout": {"exercises": [
+                {"exercise_key": "negative_pullup", "name": "Podciąganie negatywne na drążku", "sets": 3, "reps": "5"},
+                {"exercise_key": "band_pushdown", "name": "Prostowanie ramion z gumą oporową", "sets": 3, "reps": "12"},
+            ]},
+        }],
+        "_planner": {"day_equipment_map": {
+            "Piątek": ["pullup_bar", "bands", "bodyweight"],
+        }},
+        "diet": {},
+        "training": {},
+    }
+    _, token = _seed_user(
+        equipment="bodyweight",
+        available_equipment=["bodyweight"],
+        training_locations=[{
+            "id": "home",
+            "name": "Dom",
+            "equipment": ["pull-up-bar", "resistance-band"],
+            "days": ["Piątek"],
+        }],
+    )
+
+    saved = client.put("/app/plan/current", headers=_auth_headers(token), json={"plan": plan})
+
+    assert saved.status_code == 200, saved.text
+    status = client.get("/app/plan/current", headers=_auth_headers(token)).json()
+    assert status["equipment_compatible"] is True
+    assert status["incompatible_exercises"] == []
+
+
 def test_exercise_alternatives_match_pattern_muscles_and_day_equipment():
     _, token = _seed_user(
         equipment="bodyweight",
@@ -476,6 +600,11 @@ def test_current_plan_equipment_status_uses_scheduled_location_equipment():
     _, token = _seed_user(
         equipment="dumbbells",
         available_equipment=["dumbbell", "bench", "bodyweight"],
+        training_locations=[{
+            "id": "home",
+            "name": "Dom",
+            "equipment": ["pull-up-bar", "resistance-band", "dumbbells", "bench"],
+        }],
         weekly_plan_json=plan,
     )
 

@@ -53,6 +53,89 @@ def normalize_user_equipment(user: Any) -> set[str]:
     return {e for e in _equipment_aliases(raw) if e in EQUIPMENT}
 
 
+def plan_equipment_by_day(user: Any, plan: dict[str, Any]) -> dict[str, set[str]] | None:
+    """Resolve the plan's day map against canonical equipment configured by the user.
+
+    Location IDs use catalog spellings (for example ``pull-up-bar``), while
+    generator plans store canonical exercise IDs (``pullup_bar``). Normalize
+    both sides before intersecting so configured equipment is not discarded.
+    """
+    locations = [
+        location for location in (user.get_list("training_locations_json") or [])
+        if isinstance(location, dict)
+    ]
+    configured = normalize_user_equipment(user)
+    for location in locations:
+        values = location.get("equipment") or []
+        if isinstance(values, list):
+            configured.update(_equipment_aliases([str(value) for value in values]))
+    configured.intersection_update(EQUIPMENT)
+
+    planner = plan.get("_planner") if isinstance(plan, dict) else None
+    raw_map = planner.get("day_equipment_map") if isinstance(planner, dict) else None
+    plan_days = plan.get("days", []) if isinstance(plan, dict) else []
+    if not isinstance(plan_days, list):
+        plan_days = []
+
+    global_equipment = normalize_user_equipment(user)
+    explicit_location_days = any(
+        isinstance(location.get("days"), list) and bool(location["days"])
+        for location in locations
+    )
+    configured_by_id = {str(location.get("id")): location for location in locations if location.get("id")}
+    resolved: dict[str, set[str]] = {}
+    training_day_index = 0
+    for entry in plan_days:
+        if not isinstance(entry, dict) or not isinstance(entry.get("day"), str):
+            continue
+        day = entry["day"]
+        declared_locations = entry.get("locations")
+        if explicit_location_days:
+            # The user's current day assignment is authoritative over any
+            # stale location snapshot embedded in a previously generated plan.
+            selected_locations = [
+                location for location in locations
+                if isinstance(location.get("days"), list) and day in location["days"]
+            ]
+        else:
+            selected_locations = [
+                configured_by_id[str(location.get("id"))]
+                for location in declared_locations or []
+                if isinstance(location, dict) and str(location.get("id")) in configured_by_id
+            ] if isinstance(declared_locations, list) else []
+            if not selected_locations and locations:
+                selected_locations = [locations[training_day_index % len(locations)]]
+
+        location_equipment = set().union(*(
+            _equipment_aliases([str(value) for value in (location.get("equipment") or [])])
+            for location in selected_locations
+            if isinstance(location.get("equipment") or [], list)
+        )) if selected_locations else set()
+        if selected_locations and not location_equipment:
+            allowed = global_equipment
+        elif selected_locations:
+            allowed = location_equipment
+        elif explicit_location_days:
+            # Generator deliberately limits unassigned days to bodyweight.
+            allowed = {"bodyweight"}
+        else:
+            allowed = global_equipment
+        resolved[day] = allowed & configured
+        if entry.get("day_type") == "workout" or (entry.get("workout") or {}).get("exercises"):
+            training_day_index += 1
+
+    if not isinstance(raw_map, dict):
+        return resolved or None
+    result: dict[str, set[str]] = {}
+    for day, items in raw_map.items():
+        if not isinstance(day, str) or not isinstance(items, list):
+            continue
+        # A persisted map narrows the actual scheduled location; it never
+        # grants equipment from a different configured location.
+        result[day] = _equipment_aliases([str(item) for item in items]) & resolved.get(day, global_equipment)
+    return result
+
+
 def get_exercise_required_equipment(exercise_key_or_name: str) -> set[str] | None:
     """Zwróć wymagany sprzęt ćwiczenia z bazy danych.
 

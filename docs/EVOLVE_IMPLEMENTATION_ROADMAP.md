@@ -1,7 +1,7 @@
 # EVOLVE — Implementation Roadmap
 
-**Updated:** 2026-12-17
-**Baseline:** local `main` at `d2d32ff46074dfc833c18f5450aadf55352b0154`
+**Updated:** 2026-12-19
+**Baseline:** local `main` at `934537b48c7b1ec058b127dee28a6617d45ab32e`
 **Status:** active; synchronized with `origin/main` before implementation.
 
 This roadmap turns [the product vision](EVOLVE_PRODUCT_VISION.md) into measurable delivery steps. Status is based on the code and checks actually reviewed in this working tree, not historical stage reports. Nutrition and Recovery are maintenance-only for this roadmap; keep existing data and behavior intact.
@@ -10,7 +10,7 @@ This roadmap turns [the product vision](EVOLVE_PRODUCT_VISION.md) into measurabl
 
 | Priority | Outcome | Completion criteria | Status |
 |---|---|---|---|
-| P0 — Restore access | Plan status reflects the equipment available on each scheduled training day, and valid plans no longer lock the Training flow. | Regression test covers day-specific equipment; an actually incompatible exercise remains reported; Plan and Training open for a compatible current plan. | **In progress** — endpoint behavior and equipment regression tests pass; browser confirmation of both navigation paths remains pending. |
+| P0 — Restore access | Plan status reflects the equipment available on each scheduled training day, and valid plans no longer lock the Training flow. | Regression test covers day-specific equipment; an actually incompatible exercise remains reported; Plan and Training open for a compatible current plan. | **In progress** — equipment ID normalization, day/location resolution, and safe handling of inherited mismatches are implemented locally; focused API/E2E tests pass. Production deployment and browser confirmation remain pending. |
 | P1 — EVOLVE Smart creator | One strength-only creation flow with schedule, time, location/equipment, muscle map, preview, library save and explicit activation. | No custom/sport mode in creator UI; per-day equipment matches generation and validation; generated plans reviewed on representative profiles; preview/save/activation and session snapshots verified. | **In progress** — UI/API preview uses isolated settings and does not persist plan/profile; API activation persists both together; browser confirmation and review of generated plan quality remain pending. |
 | P1 — Active plan editor | Edit the active week and exercises safely; then add settings preview and current-vs-rebuild actions. | Actual active week loads; targeted substitutions and exercise parameter/order/add/remove edits; accepted updates preserve session snapshots and recoverable prior state; settings previews support adjust-current and rebuild-new. | **In progress** — an independent weekly exercise editor and targeted Atlas alternatives are implemented locally; settings preview/actions and browser verification remain. |
 | P2 — Plan library and versions | Safely inspect, save, activate and remove saved plans; restore previous accepted versions. | Library details and activation flow verified; accepted plan changes can be restored; deleting a library item cannot delete active/history data. | **Not started** — current saved plan modal is present; its end-to-end behavior and ownership/version guarantees need verification. |
@@ -43,6 +43,14 @@ This roadmap turns [the product vision](EVOLVE_PRODUCT_VISION.md) into measurabl
 - **Finding:** the generator stores `_planner.day_equipment_map`, but `/app/plan/current` previously validated every exercise only against the profile's global equipment list. That disagrees with generation for sessions assigned to a specific location and causes the UI's shared plan-status gate to block Training.
 - **Implemented locally:** pass each exercise's day and the persisted day-equipment map into status validation. Manual plan save and exercise substitution continue to validate against the user's declared equipment unless their request explicitly supplies a trusted scheduling context.
 - **Verification:** `.venv\Scripts\python.exe -m pytest tests/test_equipment_validator.py tests/test_equipment_integration.py` → **26 passed**. `.venv\Scripts\python.exe -m pytest tests/test_plan_regression.py test_training_e2e_flow.py test_training_ui.py test_progress_ui.py` → **34 passed, 2 failed**: one plan UI source-marker mismatch (`data.sport_training_schedule?.windows`) and one progress UI test assumes nonexistent `app/index.html` (the served frontend is root `index.html`). These failures are outside the equipment-status change; a pre-change baseline was not run. Browser confirmation remains pending.
+
+### Zgłoszenie produkcyjne: zapis edycji blokowany przez sprzęt — 2026-12-19
+
+- **Potwierdzona przyczyna w kodzie:** generator normalizuje ID lokalizacji (`pull-up-bar`, `resistance-band`) do kanonicznych ID (`pullup_bar`, `bands`), ale wcześniejszy PUT przecinał mapę dnia z surowymi ID lokalizacji. To usuwało skonfigurowany sprzęt i dawało fałszywe `equipment_incompatible`. Zgłoszone nazwy `negative_pullup` i `band_pushdown` odpowiadają dokładnie brakującym ID.
+- **Naprawiono lokalnie:** wspólne `plan_equipment_by_day()` normalizuje identyfikatory, wiąże mapę dnia z lokalizacją przypisaną użytkownikowi i ogranicza ją do realnie skonfigurowanego sprzętu. GET/status, zapis PUT i alternatywy ćwiczeń korzystają z tej samej reguły. Sprzęt z innej lokalizacji/dnia nie jest dopuszczany.
+- **Bezpieczna obsługa odziedziczonych błędów:** PUT porównuje ćwiczenia z aktualnym planem zapisanym dla użytkownika. Niezmienione ćwiczenie, które już wcześniej było niezgodne, nie blokuje niezwiązanej edycji; status GET nadal raportuje je jako niezgodne. Nowe lub zmienione niezgodne ćwiczenie nadal kończy się 422.
+- **Testy:** dodano przypadek zamiany piątkowej ławki na pompki przy dwóch starszych błędach, ich dalsze raportowanie, odrzucenie nowego martwego ciągu bez sztangi, normalizację ID lokalizacji oraz brak przecieku sprzętu między lokalizacjami/dniami. Weryfikacja: `.venv\\Scripts\\python.exe -m pytest tests/test_equipment_validator.py tests/test_equipment_integration.py test_training_e2e_flow.py` — **42 passed** (300 ostrzeżeń); `git diff --check` czysty.
+- **Ograniczenia:** brak bezpośredniego dostępu do danych profilu/DB produkcyjnej i logów wdrożenia; nie zmieniano danych użytkownika. Nie potwierdzono produkcyjnego SHA ani wdrożenia. Nie commitowano ani nie pushowano.
 
 ## Working sequence after P0
 

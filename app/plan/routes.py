@@ -19,6 +19,7 @@ from app.plan.equipment_validator import (
     EquipmentCompatibilityResult,
     is_exercise_compatible,
     normalize_user_equipment,
+    plan_equipment_by_day,
     validate_plan_exercises,
 )
 from app.plan.progress_evidence import build_planning_progress_evidence
@@ -718,12 +719,7 @@ def app_get_plan(
                     if isinstance(ex, dict):
                         all_exercises.append({**ex, "day": day_entry.get("day", "")})
 
-        raw_day_equipment = (raw.get("_planner") or {}).get("day_equipment_map", {})
-        equipment_by_day = {
-            str(day): set(items)
-            for day, items in raw_day_equipment.items()
-            if isinstance(day, str) and isinstance(items, list)
-        } if isinstance(raw_day_equipment, dict) else None
+        equipment_by_day = plan_equipment_by_day(user, raw)
         compat_results = validate_plan_exercises(user, all_exercises, equipment_by_day)
         incompatible = [r for r in compat_results if not r.compatible]
         result["equipment_compatible"] = len(incompatible) == 0
@@ -1248,6 +1244,10 @@ def app_save_plan(
     if not isinstance(payload.plan, dict):
         raise HTTPException(status_code=422, detail="plan musi być obiektem JSON")
 
+    db_user = session.get(UserDB, user.id)
+    if not db_user:
+        raise HTTPException(status_code=404, detail="Użytkownik nie znaleziony")
+
     plan = dict(payload.plan)
     plan.setdefault("days", [])
     plan.setdefault("diet", {})
@@ -1257,19 +1257,7 @@ def app_save_plan(
 
     # Walidacja kompatybilności sprzętowej wszystkich ćwiczeń przed zapisem.
     all_exercises: list[dict] = []
-    raw_day_equipment = (plan.get("_planner") or {}).get("day_equipment_map", {})
-    configured_equipment = {
-        str(item).strip().lower()
-        for location in user.get_list("training_locations_json")
-        if isinstance(location, dict)
-        for item in (location.get("equipment") or [])
-    }
-    configured_equipment.update(normalize_user_equipment(user))
-    equipment_by_day = {
-        str(day): {str(item).strip().lower() for item in items} & configured_equipment
-        for day, items in raw_day_equipment.items()
-        if isinstance(day, str) and isinstance(items, list)
-    } if isinstance(raw_day_equipment, dict) else None
+    equipment_by_day = plan_equipment_by_day(db_user, plan)
     for day_entry in plan.get("days", []):
         workout = day_entry.get("workout") if isinstance(day_entry, dict) else None
         if isinstance(workout, dict):
@@ -1277,9 +1265,44 @@ def app_save_plan(
                 if isinstance(ex, dict):
                     all_exercises.append({**ex, "day": day_entry.get("day", "")})
 
-    incompatible = [
-        r for r in validate_plan_exercises(user, all_exercises, equipment_by_day) if not r.compatible
-    ]
+    current_plan = db_user.get_dict("weekly_plan_json") if db_user.weekly_plan_json else {}
+    previous_exercises: list[dict] = []
+    for day_entry in (current_plan.get("days", []) if isinstance(current_plan, dict) else []):
+        workout = day_entry.get("workout") if isinstance(day_entry, dict) else None
+        if isinstance(workout, dict):
+            previous_exercises.extend(
+                {**exercise, "day": day_entry.get("day", "")}
+                for exercise in workout.get("exercises", [])
+                if isinstance(exercise, dict)
+            )
+
+    def unchanged_signature(item: dict) -> str:
+        # Alternative suggestions are UI metadata; the exercise prescription
+        # and identity determine whether this is an unchanged existing item.
+        stable = {key: value for key, value in item.items() if key != "alternatives"}
+        return json.dumps(stable, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+    previous_equipment_by_day = plan_equipment_by_day(db_user, current_plan)
+    existing_counts: dict[str, int] = {}
+    for result, exercise in zip(
+        validate_plan_exercises(db_user, previous_exercises, previous_equipment_by_day),
+        previous_exercises,
+    ):
+        if not result.compatible:
+            signature = unchanged_signature(exercise)
+            existing_counts[signature] = existing_counts.get(signature, 0) + 1
+
+    incompatible = []
+    for result, exercise in zip(
+        validate_plan_exercises(db_user, all_exercises, equipment_by_day), all_exercises
+    ):
+        if result.compatible:
+            continue
+        signature = unchanged_signature(exercise)
+        if existing_counts.get(signature, 0):
+            existing_counts[signature] -= 1
+            continue
+        incompatible.append(result)
     if incompatible:
         raise HTTPException(
             status_code=422,
@@ -1300,9 +1323,6 @@ def app_save_plan(
         )
 
     try:
-        db_user = session.get(UserDB, user.id)
-        if not db_user:
-            raise HTTPException(status_code=404, detail="Użytkownik nie znaleziony")
         db_user.set_dict("weekly_plan_json", plan)
         db_user.updated_at = datetime.now()
         session.add(db_user)
@@ -1333,18 +1353,8 @@ def app_exercise_alternatives(
     if day_entry is None:
         raise HTTPException(status_code=404, detail="Dzień nie występuje w aktywnym planie.")
 
-    raw_map = (plan.get("_planner") or {}).get("day_equipment_map", {})
-    locations_equipment = {
-        str(item).strip().lower()
-        for location in user.get_list("training_locations_json")
-        if isinstance(location, dict)
-        for item in (location.get("equipment") or [])
-    }
-    locations_equipment.update(normalize_user_equipment(user))
-    if isinstance(raw_map, dict) and isinstance(raw_map.get(day), list):
-        day_equipment = {str(item).strip().lower() for item in raw_map[day]} & locations_equipment
-    else:
-        day_equipment = normalize_user_equipment(user)
+    equipment_by_day = plan_equipment_by_day(user, plan)
+    day_equipment = (equipment_by_day or {}).get(day, normalize_user_equipment(user))
 
     experience = str(user.strength_training_experience or user.training_experience or "beginner").lower()
     level_rank = {"beginner": 0, "początkujący": 0, "novice": 0,
@@ -1447,22 +1457,13 @@ def app_swap_plan_item(
             selected_name = selected.get("name") or selected.get("exercise_name") or ""
             selected_key = selected.get("exercise_key") or selected.get("id") or selected.get("exercise_id") or selected_name
             day_name = day.get("day")
-            day_eq_map = (plan.get("_planner") or {}).get("day_equipment_map") or {}
-            if isinstance(day_eq_map, dict) and day_name in day_eq_map:
-                from app.exercises.data import get_exercise as _get_ex
-                from app.plan.generator_v2 import _exercise_allowed as _ex_allowed
-                _sel_obj = _get_ex(selected_key or selected_name)
-                _day_eq = set(day_eq_map.get(day_name) or [])
-                if _sel_obj is not None and not _ex_allowed(_sel_obj.name_pl, _day_eq, []):
-                    raise HTTPException(
-                        status_code=422,
-                        detail={
-                            "code": "equipment_incompatible",
-                            "message": f"Wybrane ćwiczenie nie pasuje do sprzętu dostępnego w dniu {day_name}.",
-                        },
-                    )
-            compat = is_exercise_compatible(user, selected_key or selected_name)
-            if not compat.compatible and not (isinstance(day_eq_map, dict) and day_name in day_eq_map):
+            day_eq_map = plan_equipment_by_day(user, plan) or {}
+            compat = is_exercise_compatible(
+                user,
+                selected_key or selected_name,
+                day_eq_map.get(day_name, normalize_user_equipment(user)),
+            )
+            if not compat.compatible:
                 raise HTTPException(
                     status_code=422,
                     detail={
