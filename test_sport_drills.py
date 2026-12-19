@@ -5,6 +5,7 @@ import uuid
 from fastapi.testclient import TestClient
 
 from main import app
+from app.sports.drills import _BASKETBALL_DRILLS, basketball_categories
 
 
 client = TestClient(app)
@@ -95,6 +96,62 @@ def test_basketball_drill_catalog_filters_and_stable_ids():
         headers=headers,
     )
     assert missing.status_code == 404
+
+
+def test_basketball_catalog_completeness_and_distribution():
+    assert 50 <= len(_BASKETBALL_DRILLS) <= 70
+
+    ids = [drill["id"] for drill in _BASKETBALL_DRILLS]
+    assert len(ids) == len(set(ids))
+    assert set(drill["level"] for drill in _BASKETBALL_DRILLS) == {
+        "beginner",
+        "intermediate",
+        "advanced",
+    }
+
+    required = {
+        "id", "name", "sport", "category", "skills", "goal",
+        "execution", "equipment", "location", "level", "duration",
+        "sets", "repetitions", "measurement", "common_mistakes",
+        "easier_variant", "harder_variant", "variants", "progression",
+    }
+    for drill in _BASKETBALL_DRILLS:
+        missing = required - drill.keys()
+        assert not missing, f"{drill['id']} missing {sorted(missing)}"
+        assert drill["sport"] == "koszykówka"
+        assert len(drill["execution"]) >= 3
+        assert drill["common_mistakes"]
+        assert drill["easier_variant"].strip()
+        assert drill["harder_variant"].strip()
+        assert drill["progression"].strip()
+        assert drill["variants"]
+
+    assert len(basketball_categories()) >= 15
+
+
+def test_basketball_catalog_api_has_full_detail():
+    headers = _headers()
+    catalog = client.get(
+        "/app/drills/catalog?sport=koszykówka&q=layup",
+        headers=headers,
+    )
+    assert catalog.status_code == 200
+    drills = catalog.json()["drills"]
+    assert drills
+
+    for item in drills[:3]:
+        detail = client.get(
+            f"/app/drills/catalog/{item['id']}",
+            headers=headers,
+        )
+        assert detail.status_code == 200
+        payload = detail.json()
+        assert payload["goal"]
+        assert len(payload["execution"]) >= 3
+        assert payload["equipment"]
+        assert payload["location"]
+        assert payload["measurement"]
+        assert payload["progression"]
 
 
 def test_drill_result_can_be_deleted_only_by_owner():

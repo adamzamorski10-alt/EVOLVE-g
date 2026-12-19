@@ -367,7 +367,7 @@ _LEGACY_CATEGORY_MAP = {
     "Rzuty wolne": "rzuty",
     "Półdystans": "rzuty",
     "Catch and shoot": "rzuty",
-    "Rzuty po kozle": "rzuty",
+    "Rzuty po koźle": "rzuty",
     "Ball handling": "drybling",
     "Zmiany kierunku i tempa": "drybling",
     "Wykończenia spod kosza": "rzuty",

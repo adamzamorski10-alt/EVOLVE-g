@@ -1361,6 +1361,66 @@
       background: rgba(0, 229, 255, 0.03);
     }
 
+    #drillInfoModal {
+      overflow: hidden;
+    }
+
+    #drillInfoModal .drill-detail-panel {
+      width: min(940px, calc(100vw - 32px));
+      max-height: 88vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: 0 24px 80px rgba(0,0,0,.55);
+    }
+
+    #drillInfoModal .drill-detail-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(260px, .92fr);
+      gap: 18px;
+    }
+
+    #drillInfoModal .drill-detail-section {
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 16px;
+      padding: 16px;
+      background: rgba(255,255,255,.025);
+    }
+
+    #drillInfoModal .drill-detail-section h6 {
+      margin: 0 0 10px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .02em;
+    }
+
+    #drillInfoModal .drill-detail-close {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.28);
+      color: #cbd5e1;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    #drillInfoModal .drill-detail-close:hover,
+    #drillInfoModal .drill-detail-close:focus-visible {
+      color: #fff;
+      border-color: rgba(0,229,255,.45);
+      outline: none;
+    }
+
+    @media (max-width: 760px) {
+      #drillInfoModal .drill-detail-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .drill-add-btn {
       flex-shrink: 0;
       padding: 6px 14px;
@@ -4689,7 +4749,7 @@
                         <option value="Półdystans">Półdystans</option>
                         <option value="Rzuty wolne">Rzuty wolne</option>
                         <option value="Catch and shoot">Catch and shoot</option>
-                        <option value="Rzuty po kozle">Rzuty po koźle</option>
+                        <option value="Rzuty po koźle">Rzuty po koźle</option>
                         <option value="Ball handling">Ball handling</option>
                         <option value="Zmiany kierunku i tempa">Zmiany kierunku i tempa</option>
                         <option value="Wykończenia spod kosza">Wykończenia spod kosza</option>
@@ -4974,42 +5034,45 @@
         <!-- Drill Info Modal -->
         <div id="drillInfoModal" class="hidden fixed inset-0 z-[200] flex items-center justify-center p-4"
           style="background:rgba(0,0,0,0.85);backdrop-filter:blur(12px);">
-          <div class="glass rounded-3xl w-full max-w-md p-6 space-y-5 max-h-[80vh] overflow-y-auto"
-            style="position:relative;">
-            <div style="position:absolute;right:14px;top:12px;z-index:10;">
-              <button onclick="closeDrillInfoModal()" class="text-gray-400 hover:text-white text-2xl leading-none"
-                aria-label="Zamknij">×</button>
+          <div class="glass rounded-3xl p-6 md:p-7 drill-detail-panel" role="dialog" aria-modal="true"
+            aria-labelledby="drillInfoName" style="position:relative;">
+            <div style="position:absolute;right:16px;top:16px;z-index:10;">
+              <button type="button" onclick="closeDrillInfoModal()" class="drill-detail-close"
+                aria-label="Zamknij szczegóły drilla">×</button>
             </div>
 
-            <div style="padding-bottom:6px;">
-              <h5 class="text-lg font-bold text-white" style="font-family:'Syne',sans-serif;margin:0;">Info Drilla</h5>
+            <div style="padding:0 56px 18px 0;border-bottom:1px solid rgba(255,255,255,.08);">
+              <h5 class="text-xs font-bold uppercase" style="color:var(--muted);margin:0 0 6px;">Szczegóły drilla</h5>
               <div id="drillInfoName" class="font-extrabold text-2xl"
                 style="color:var(--cyan);margin-top:8px;line-height:1.15;word-break:break-word;"> </div>
               <div id="drillInfoBadges" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"> </div>
             </div>
 
-            <section>
-              <h6 class="text-xs font-semibold" style="color:var(--muted);margin:0 0 6px 0;">Sposób wykonania</h6>
-              <div id="drillInfoExecution" class="text-sm"
-                style="color:rgba(255,255,255,0.95);line-height:1.6;padding:12px;background:rgba(255,255,255,0.02);border-radius:10px;border:1px solid rgba(255,255,255,0.02);box-shadow:inset 0 1px 0 rgba(255,255,255,0.02);">
+            <div class="drill-detail-grid" style="margin-top:18px;">
+              <section class="drill-detail-section">
+                <h6>Sposób wykonania</h6>
+                <div id="drillInfoExecution" class="text-sm"
+                  style="color:rgba(255,255,255,.92);line-height:1.75;"></div>
+              </section>
+              <div style="display:flex;flex-direction:column;gap:18px;">
+                <section class="drill-detail-section">
+                  <h6>Cel i rozwijane umiejętności</h6>
+                  <div id="drillInfoBenefits" class="text-sm" style="color:rgba(255,255,255,.85);line-height:1.65;"></div>
+                </section>
+                <section class="drill-detail-section">
+                  <h6>Parametry treningowe i pomiar</h6>
+                  <div id="drillInfoExtras" class="text-sm" style="color:rgba(255,255,255,.78);line-height:1.65;"></div>
+                </section>
               </div>
-            </section>
-
-            <section style="display:grid;grid-template-columns:1fr;gap:8px;">
-              <div>
-                <h6 class="text-xs font-semibold" style="color:var(--muted);margin:0 0 6px 0;">Korzyści</h6>
-                <div id="drillInfoBenefits" class="text-sm" style="color:rgba(255,255,255,0.85);"></div>
-              </div>
-              <div>
-                <h6 class="text-xs font-semibold" style="color:var(--muted);margin:0 0 6px 0;">Dodatkowe informacje</h6>
-                <div id="drillInfoExtras" class="text-sm" style="color:rgba(255,255,255,0.75);"></div>
-              </div>
-            </section>
-
-            <section>
-              <h6 class="text-xs font-semibold" style="color:var(--muted);margin:0 0 6px 0;">Progresja / Poziomy</h6>
-              <div id="drillInfoProgression" class="text-sm" style="color:rgba(255,255,255,0.85);"></div>
-            </section>
+              <section class="drill-detail-section">
+                <h6>Najczęstsze błędy i warianty</h6>
+                <div id="drillInfoMistakes" class="text-sm" style="color:rgba(255,255,255,.78);line-height:1.65;"></div>
+              </section>
+              <section class="drill-detail-section">
+                <h6>Kryteria progresji</h6>
+                <div id="drillInfoProgression" class="text-sm" style="color:rgba(255,255,255,.85);line-height:1.65;"></div>
+              </section>
+            </div>
 
             <div style="display:flex;gap:10px;">
               <button onclick="openTrainingExerciseAddModal()" class="flex-1 py-3 rounded-xl font-extrabold text-sm"
@@ -27210,7 +27273,7 @@
               </div>
               <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
                 ${drills.map((drill, index) => `
-                  <article class="glass rounded-2xl p-4 flex flex-col min-h-[220px]">
+                  <article class="glass rounded-2xl p-5 flex flex-col min-h-[250px]" style="border:1px solid rgba(255,255,255,.09);">
                     <div class="flex items-start justify-between gap-3 mb-3">
                       <div>
                         <div class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--cyan);">${escapeCatalogText(drill.category || '')}</div>
@@ -27219,6 +27282,7 @@
                       <span class="text-[11px] px-2 py-1 rounded-full whitespace-nowrap" style="border:1px solid rgba(255,255,255,.12);color:var(--muted);">${escapeCatalogText(levelLabels[drill.level] || drill.level || '')}</span>
                     </div>
                     <p class="text-xs leading-relaxed flex-1" style="color:rgba(255,255,255,.68);">${escapeCatalogText(drill.goal || '')}</p>
+                    <p class="text-[11px] leading-relaxed mt-3" style="color:var(--cyan);">${Array.isArray(drill.skills) ? drill.skills.slice(0,3).map(skill => escapeCatalogText(skill)).join(' · ') : ''}</p>
                     <div class="grid grid-cols-2 gap-2 mt-4 text-[11px]" style="color:var(--muted);">
                       <div><span class="block text-white font-bold">${escapeCatalogText(drill.duration || '—')}</span>Czas</div>
                       <div><span class="block text-white font-bold">${escapeCatalogText(drill.repetitions || drill.sets || '—')}</span>Zakres</div>
@@ -27556,11 +27620,15 @@
       const sport = safe(drill.sport || drill.sport_name, 'Sport');
       const category = safe(drill.category || drill.type, 'Kategoria');
       const difficulty = safe(drill.difficulty || drill.level, 'beginner');
+      const levelLabels = { beginner: 'Początkujący', intermediate: 'Średniozaawansowany', advanced: 'Zaawansowany' };
+      const difficultyLabel = levelLabels[difficulty.toLowerCase()] || difficulty;
 
       const duration = safe(drill.duration || drill.time || drill.length, '—');
       const equipmentArr = asArray(drill.equipment || drill.equip || drill.tags);
       const equipmentText = equipmentArr.length ? equipmentArr.join(', ') : 'brak';
-      const targetPct = safe(drill.target_pct || drill.success_rate || drill.efficiency_pct, '—');
+      const targetPct = drill.target_pct != null
+        ? String(drill.target_pct)
+        : safe(drill.success_rate || drill.efficiency_pct, '—');
 
       let execution = Array.isArray(drill.execution)
         ? drill.execution.map(item => String(item).trim()).filter(Boolean).join('\n')
@@ -27594,15 +27662,16 @@
       const sportColor = sportColorMap[sportKey] || 'var(--cyan)';
 
       const badges = [];
-      badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.18);padding:6px 10px;border-radius:999px;font-weight:800;color:${sportColor};">🏅 ${escapeHtml(sport)}</span>`);
-      badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(148,163,184,0.16);border:1px solid rgba(148,163,184,0.35);padding:6px 10px;border-radius:999px;font-weight:700;color:#cbd5e1;">📂 ${escapeHtml(category)}</span>`);
-      badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.18);padding:6px 10px;border-radius:999px;font-weight:800;color:${diffColor};">⚡ ${escapeHtml(difficulty)}</span>`);
-      equipmentArr.forEach(eq => {
-        badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(148,163,184,0.14);border:1px solid rgba(148,163,184,0.35);padding:6px 10px;border-radius:999px;font-weight:700;color:#cbd5e1;">🏷️ ${escapeHtml(eq)}</span>`);
-      });
+      badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.18);padding:7px 11px;border-radius:999px;font-weight:800;color:${sportColor};">${escapeHtml(sport)}</span>`);
+      badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(148,163,184,0.16);border:1px solid rgba(148,163,184,0.35);padding:7px 11px;border-radius:999px;font-weight:700;color:#cbd5e1;">${escapeHtml(category)}</span>`);
+      badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.18);padding:7px 11px;border-radius:999px;font-weight:800;color:${diffColor};">${escapeHtml(difficultyLabel)}</span>`);
+      badges.push(`<span style="display:inline-flex;align-items:center;gap:6px;background:rgba(34,197,94,.10);border:1px solid rgba(34,197,94,.25);padding:7px 11px;border-radius:999px;font-weight:800;color:#86efac;">${escapeHtml(duration)}</span>`);
 
       const buildExecutionHtml = (text) => {
         const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (Array.isArray(drill.execution) && drill.execution.length) {
+          return `<ol style="margin:0;padding-left:22px;line-height:1.75;">${drill.execution.map((step, index) => `<li style="margin-bottom:${index === drill.execution.length - 1 ? '0' : '10px'};"><strong style="color:#fff;">${escapeHtml(String(step))}</strong></li>`).join('')}</ol>`;
+        }
         const numbered = lines.filter(l => /^\d+[.)]\s+/.test(l));
         const bullets = lines.filter(l => /^[\-•*]\s+/.test(l));
 
@@ -27616,10 +27685,14 @@
       };
 
       let benefitsHtml = '<div style="color:var(--muted);">Brak danych o korzyściach</div>';
+      const goalText = safe(drill.goal, '');
+      if (goalText !== '—' && goalText) {
+        benefitsHtml = `<div style="margin-bottom:10px;"><strong style="color:#fff;">Cel:</strong> ${escapeHtml(goalText)}</div>`;
+      }
       if (Array.isArray(benefits) && benefits.length) {
-        benefitsHtml = `<ul style="margin:0;padding-left:18px;line-height:1.7;">${benefits.map(b => `<li>${escapeHtml(String(b))}</li>`).join('')}</ul>`;
+        benefitsHtml += `<div style="margin-top:8px;"><strong style="color:#fff;">Rozwijane umiejętności:</strong></div><ul style="margin:6px 0 0;padding-left:18px;line-height:1.7;">${benefits.map(b => `<li>${escapeHtml(String(b))}</li>`).join('')}</ul>`;
       } else if (typeof benefits === 'string' && benefits.trim()) {
-        benefitsHtml = `<div style="line-height:1.7;">${escapeHtml(benefits)}</div>`;
+        benefitsHtml += `<div style="margin-top:8px;line-height:1.7;">${escapeHtml(benefits)}</div>`;
       }
 
       document.getElementById('drillInfoName').textContent = name;
@@ -27631,20 +27704,24 @@
       const commonMistakes = asArray(drill.common_mistakes);
       const variants = asArray(drill.variants);
       const extrasParts = [
-        `Czas: ${duration}`,
-        `Sprzęt: ${equipmentText}`,
-        `Miejsce: ${locationText}`,
-        `Pomiar: ${measurementText}`,
-        `Cel: ${targetPct !== '—' ? targetPct + '%' : 'indywidualny'}`,
+        `<strong>Serie:</strong> ${safe(drill.sets, '—')}`,
+        `<strong>Powtórzenia:</strong> ${safe(drill.repetitions, '—')}`,
+        `<strong>Sprzęt:</strong> ${equipmentText}`,
+        `<strong>Miejsce:</strong> ${locationText}`,
+        `<strong>Pomiar:</strong> ${measurementText}`,
       ];
-      let extrasHtml = `<div>${extrasParts.map(part => escapeHtml(part)).join(' | ')}</div>`;
+      if (targetPct !== '—') extrasParts.push(`<strong>Procentowy cel:</strong> ${targetPct}%`);
+      let extrasHtml = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;">${extrasParts.map(part => `<div>${part}</div>`).join('')}</div>`;
+
+      let mistakesHtml = '<div style="color:var(--muted);">Brak danych o błędach</div>';
       if (commonMistakes.length) {
-        extrasHtml += `<div style="margin-top:8px;"><strong>Najczęstsze błędy:</strong><ul style="margin:4px 0 0;padding-left:18px;">${commonMistakes.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>`;
+        mistakesHtml = `<div><strong style="color:#fff;">Najczęstsze błędy:</strong><ul style="margin:6px 0 12px;padding-left:18px;">${commonMistakes.map(item => `<li style="margin-bottom:5px;">${escapeHtml(item)}</li>`).join('')}</ul></div>`;
       }
       if (variants.length) {
-        extrasHtml += `<div style="margin-top:8px;"><strong>Warianty:</strong><ul style="margin:4px 0 0;padding-left:18px;">${variants.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></div>`;
+        mistakesHtml += `<div><strong style="color:#fff;">Warianty:</strong><ul style="margin:6px 0 0;padding-left:18px;">${variants.map(item => `<li style="margin-bottom:5px;">${escapeHtml(item)}</li>`).join('')}</ul></div>`;
       }
       document.getElementById('drillInfoExtras').innerHTML = extrasHtml;
+      document.getElementById('drillInfoMistakes').innerHTML = mistakesHtml;
 
       const progContainer = document.getElementById('drillInfoProgression');
       progContainer.innerHTML = progressionTip
@@ -27652,11 +27729,27 @@
         : '<div style="color:var(--muted);">Brak wskazówki progresji</div>';
 
       modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      modal.querySelector('.drill-detail-panel')?.scrollTo({ top: 0 });
+      setTimeout(() => modal.querySelector('.drill-detail-close')?.focus(), 0);
     };
 
     window.closeDrillInfoModal = function () {
-      document.getElementById('drillInfoModal')?.classList.add('hidden');
+      const modal = document.getElementById('drillInfoModal');
+      modal?.classList.add('hidden');
+      document.body.style.overflow = '';
     };
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && document.getElementById('drillInfoModal')?.classList.contains('hidden') === false) {
+        event.preventDefault();
+        window.closeDrillInfoModal();
+      }
+    });
+
+    document.getElementById('drillInfoModal')?.addEventListener('click', function (event) {
+      if (event.target === event.currentTarget) window.closeDrillInfoModal();
+    });
 
     // Delegate to the canonical exercise detail modal (exerciseDetailModal)
     window.showExerciseInfo = function (exercise) {
