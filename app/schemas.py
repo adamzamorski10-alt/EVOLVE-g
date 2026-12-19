@@ -342,6 +342,7 @@ class BasketballDalkPreviewRequest(BaseModel):
 class BasketballDalkImportRequest(BasketballDalkPreviewRequest):
     client_id: str = Field(min_length=1, max_length=100)
     own_player_key: str = Field(min_length=1, max_length=100)
+    confirm_totals_discrepancies: bool = False
     game_date: Optional[datetime] = None
     opponent: Optional[str] = Field(default=None, max_length=160)
     venue: Optional[str] = Field(default=None, max_length=160)

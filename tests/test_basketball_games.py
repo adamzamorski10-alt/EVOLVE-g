@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import csv
+import html
+import json
 import uuid
 
 from fastapi.testclient import TestClient
@@ -27,8 +30,41 @@ River Club
 Totals,,30:00,20,4,7,57.1,3,5,60,3,3,100,5,2,7,5,1,1,3,5,28
 """
 
+_SPLIT_DALK_PLAYERS = (
+    (1, "**[Adam Zamorski](https://dalk.invalid/player/1)**",
+     "33:47\t4\t1\t10\t10\t0\t0\t0\t2\t12\t16.7\t4\t1\t5\t3\t0\t0\t7\t2\t-14"),
+    (11, "Player 11",
+     "29:38\t1\t0\t6\t0\t0\t2\t0\t1\t2\t50\t1\t1\t2\t0\t0\t1\t4\t4\t-9"),
+    (6, "Player 6",
+     "28:10\t9\t4\t7\t57.1\t0\t0\t0\t1\t2\t50\t10\t4\t14\t0\t3\t2\t4\t5\t20"),
+    (99, "Player 99",
+     "4:42\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1\t1\t0\t0\t0\t0\t0\t1"),
+    (5, "Player 5",
+     "10:20\t4\t2\t2\t100\t0\t0\t0\t0\t0\t0\t1\t1\t2\t0\t0\t0\t1\t0\t5"),
+    (0, "Player 0",
+     "9:29\t0\t0\t1\t0\t0\t0\t0\t0\t0\t0\t2\t0\t2\t0\t0\t0\t1\t1\t0"),
+    (88, "Player 88",
+     "3:43\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0"),
+    (3, "Player 3",
+     "10:04\t0\t0\t2\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1\t-2"),
+    (33, "Player 33",
+     "29:38\t4\t2\t6\t33.3\t0\t0\t0\t0\t1\t0\t2\t2\t4\t0\t0\t1\t6\t4\t-2"),
+)
+_SPLIT_DALK_TOTALS = (
+    "Totals\t\t\t24\t10\t42\t23.8\t0\t3\t0.0\t4\t19\t21.1"
+    "\t31\t11\t42\t6\t3\t6\t31\t18\t0.0"
+)
 
-def _seed_user(name: str = "Alex Example"):
+
+def _split_dalk_text() -> str:
+    lines = [_HEADER.replace(", ", "\t")]
+    for number, name, stats in _SPLIT_DALK_PLAYERS:
+        lines.extend((f"{number}\t", "", name, stats))
+    lines.append(_SPLIT_DALK_TOTALS)
+    return "\r\n".join(lines)
+
+
+def _seed_user(name: str = "Alex Example", jersey_number: int | None = None):
     suffix = uuid.uuid4().hex[:12]
     user = UserDB(
         user_key=f"test-basketball-games:{suffix}",
@@ -40,6 +76,9 @@ def _seed_user(name: str = "Alex Example"):
         token_version=1,
         role="free_user",
         plan="free",
+        basketball_profile_json=json.dumps(
+            {"jersey_number": jersey_number} if jersey_number is not None else {}
+        ),
     )
     with Session(engine) as session:
         session.add(user)
@@ -75,6 +114,101 @@ def test_dalk_parser_maps_both_teams_and_calculates_percentages():
     assert suggest_user_player_match(parsed["teams"], "Alex Example")["confidence"] == "high"
 
 
+def test_dalk_parser_reassembles_split_tsv_rows_and_reports_all_source_discrepancies():
+    parsed = parse_dalk_box_score(_split_dalk_text())
+
+    assert parsed["valid"] is True, parsed["errors"]
+    assert parsed["requires_confirmation"] is True
+    assert len(parsed["teams"]) == 1
+    team = parsed["teams"][0]
+    assert len(team["players"]) == 9
+    assert team["players"][0]["player_name"] == "Adam Zamorski"
+    assert team["players"][0]["jersey_number"] == 1
+    assert team["players"][0]["stats"]["points"] == 4
+    assert team["players"][0]["stats"]["two_pct"] == 10.0
+    assert team["totals"]["points"] == 24
+
+    discrepancies = {
+        item["field"]: (item["totals_value"], item["players_sum"])
+        for item in parsed["discrepancies"]
+    }
+    assert discrepancies == {
+        "points": (24, 22),
+        "two_pm": (10, 9),
+        "two_pa": (42, 34),
+        "three_pa": (3, 2),
+        "fta": (19, 17),
+        "def_rebounds": (31, 20),
+        "off_rebounds": (11, 10),
+        "rebounds": (42, 30),
+        "assists": (6, 3),
+        "steals": (6, 4),
+        "turnovers": (31, 23),
+        "fouls": (18, 17),
+        "efficiency": (0, -1),
+    }
+    assert suggest_user_player_match(parsed["teams"], "Adam Zamorski", 1)["confidence"] == "high"
+
+    mismatch = suggest_user_player_match(parsed["teams"], "Adam Zamorski", 11)
+    assert mismatch["confidence"] == "medium"
+    assert mismatch["suggested_player_key"] is None
+
+
+def test_dalk_parser_handles_markdown_tables_and_html_player_links():
+    first_team_lines = _DALK.split("River Club", 1)[0].splitlines()
+    rows = [next(csv.reader([line])) for line in first_team_lines if "," in line]
+
+    markdown_lines = ["North Stars"]
+    markdown_rows = [list(row) for row in rows]
+    for row in markdown_rows:
+        if row[1] == "Alex Example":
+            row[1] = "**[Alex Example](https://dalk.invalid/player/4)**"
+        markdown_lines.append("| " + " | ".join(row) + " |")
+        if row == rows[0]:
+            markdown_lines.append("| " + " | ".join(["---"] * len(row)) + " |")
+    markdown = "\n".join(markdown_lines)
+
+    parsed_markdown = parse_dalk_box_score(markdown)
+    assert parsed_markdown["valid"] is True, parsed_markdown["errors"]
+    assert parsed_markdown["teams"][0]["players"][0]["player_name"] == "Alex Example"
+
+    html_rows = [rows[0], rows[1], rows[2], rows[3]]
+    html_lines = ["<table><caption>North Stars</caption><thead><tr>"]
+    html_lines.extend(f"<th>{html.escape(value)}</th>" for value in html_rows[0])
+    html_lines.append("</tr></thead><tbody>")
+    for row in html_rows[1:]:
+        html_lines.append("<tr>")
+        for index, value in enumerate(row):
+            cell = (
+                '<a href="https://dalk.invalid/player/4"><b>Alex Example</b></a>'
+                if index == 1 and value == "Alex Example"
+                else html.escape(value)
+            )
+            html_lines.append(f"<td>{cell}</td>")
+        html_lines.append("</tr>")
+    html_lines.append("</tbody></table>")
+
+    parsed_html = parse_dalk_box_score("\n".join(html_lines))
+    assert parsed_html["valid"] is True, parsed_html["errors"]
+    assert parsed_html["teams"][0]["name"] == "North Stars"
+    assert parsed_html["teams"][0]["players"][0]["player_name"] == "Alex Example"
+    assert parsed_html["teams"][0]["totals"]["points"] == 20
+
+
+def test_dalk_parser_rejects_missing_players_and_incomplete_rows():
+    header = _HEADER.replace(", ", "\t")
+    totals_only = f"{header}\n{_SPLIT_DALK_TOTALS}"
+    missing_players = parse_dalk_box_score(totals_only)
+    assert missing_players["valid"] is False
+    assert any("brak wierszy zawodników" in error for error in missing_players["errors"])
+    assert missing_players["discrepancies"] == []
+
+    malformed = parse_dalk_box_score(f"{header}\n1\t\nOnly a name\n20:00\t4\t1")
+    assert malformed["valid"] is False
+    assert any("niekompletny wiersz zawodnika" in error for error in malformed["errors"])
+    assert any("oczekiwano 22 kolumn" in error for error in malformed["errors"])
+
+
 def test_dalk_parser_rejects_inconsistent_stats_and_reports_ambiguous_name():
     invalid = _DALK.replace(
         "4,Alex Example,20:00,12,3,5,60,1,2,50,3,4,75,4,2,6",
@@ -94,12 +228,22 @@ def test_dalk_parser_rejects_inconsistent_stats_and_reports_ambiguous_name():
 
 
 def test_dalk_parser_reports_totals_disagreement_instead_of_rewriting_values():
-    inconsistent_totals = _DALK.replace("Totals,,35:00,20,6,9", "Totals,,35:00,21,6,9", 1)
+    inconsistent_totals = _DALK.replace(
+        "Totals,,35:00,20,6,9,66.7,1,2,50,5,6,83.3",
+        "Totals,,35:00,21,6,9,66.7,1,2,50,6,6,100",
+        1,
+    )
 
     parsed = parse_dalk_box_score(inconsistent_totals)
 
-    assert parsed["valid"] is False
-    assert any("Totals" in error and "nie zgadza się" in error for error in parsed["errors"])
+    assert parsed["valid"] is True
+    assert parsed["requires_confirmation"] is True
+    disagreements = {
+        item["field"]: (item["totals_value"], item["players_sum"])
+        for item in parsed["discrepancies"]
+    }
+    assert disagreements["points"] == (21, 20)
+    assert disagreements["ftm"] == (6, 5)
 
 
 def test_dalk_parser_requires_the_named_headers_and_handles_tabular_input():
@@ -165,6 +309,77 @@ def test_dalk_import_requires_preview_confirmation_and_scopes_all_data_to_user()
     with Session(engine) as session:
         assert len(session.exec(select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)).all()) == 1
         assert len(session.exec(select(BasketballBoxScoreDB).where(BasketballBoxScoreDB.user_id == user_id)).all()) == 4
+
+
+def test_dalk_import_requires_totals_ack_and_preserves_source_totals_for_one_team():
+    user_id, headers = _seed_user("Adam Zamorski", jersey_number=1)
+    _, other_headers = _seed_user("Another User")
+    source_text = _split_dalk_text()
+    preview = client.post(
+        "/app/basketball/games/dalk-preview",
+        headers=headers,
+        json={"source_text": source_text},
+    )
+    assert preview.status_code == 200
+    assert preview.json()["player_match"]["confidence"] == "high"
+    assert preview.json()["player_match"]["suggested_player_key"] == "0:0"
+    assert len(preview.json()["teams"][0]["players"]) == 9
+    assert preview.json()["requires_confirmation"] is True
+
+    payload = _import_payload(
+        source_text=source_text,
+        own_player_key="0:0",
+        opponent="Opponent",
+    )
+    requires_ack = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=payload,
+    )
+    assert requires_ack.status_code == 422
+    assert "discrepancies" in requires_ack.json()["detail"]
+    with Session(engine) as session:
+        assert session.exec(
+            select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)
+        ).all() == []
+
+    payload["confirm_totals_discrepancies"] = True
+    imported = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=payload,
+    )
+    assert imported.status_code == 200, imported.text
+    game = imported.json()
+    assert game["own_score"] == 22
+    assert game["opponent_score"] is None
+    assert len(game["box_score"]["teams"][0]["players"]) == 9
+    assert game["box_score"]["teams"][0]["totals"]["points"] == 22
+    assert game["box_score"]["teams"][0]["source_totals"]["stats"]["points"] == 24
+    assert game["box_score"]["teams"][0]["source_totals"]["stats"]["two_pa"] == 42
+
+    replay = client.post(
+        "/app/basketball/games/dalk-import",
+        headers=headers,
+        json=payload,
+    )
+    assert replay.status_code == 200
+    assert replay.json()["id"] == game["id"]
+    assert client.get(f"/app/basketball/games/{game['id']}", headers=other_headers).status_code == 404
+
+    with Session(engine) as session:
+        stored_game = session.exec(
+            select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)
+        ).one()
+        stored_totals = json.loads(stored_game.source_totals_json or "[]")
+        assert stored_totals[0]["stats"]["points"] == 24
+        assert stored_totals[0]["stats"]["two_pa"] == 42
+        assert len(session.exec(
+            select(BasketballBoxScoreDB).where(
+                BasketballBoxScoreDB.user_id == user_id,
+                BasketballBoxScoreDB.game_id == game["id"],
+            )
+        ).all()) == 9
 
 
 def test_manual_schedule_and_result_flow_is_validated_and_user_scoped():

@@ -731,6 +731,7 @@ class BasketballGameDB(SQLModel, table=True):
     source: str = Field(default="manual", max_length=20)
     client_id: Optional[str] = Field(default=None, index=True)
     source_fingerprint: Optional[str] = Field(default=None, max_length=64)
+    source_totals_json: Optional[str] = Field(default=None, sa_type=Text)
     created_at: datetime = Field(default_factory=datetime.now, index=True)
     updated_at: datetime = Field(default_factory=datetime.now)
 

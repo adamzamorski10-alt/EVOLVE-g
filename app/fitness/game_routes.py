@@ -125,6 +125,10 @@ def _game_summary(game: BasketballGameDB, rows: list[BasketballBoxScoreDB]) -> d
 
 def _game_detail(game: BasketballGameDB, rows: list[BasketballBoxScoreDB]) -> dict[str, Any]:
     result = _game_summary(game, rows)
+    source_totals = json.loads(game.source_totals_json or "[]")
+    source_totals_by_side = {
+        item["team_side"]: item for item in source_totals
+    }
     teams = []
     for side in ("own", "opponent"):
         team_rows = sorted(
@@ -138,6 +142,7 @@ def _game_detail(game: BasketballGameDB, rows: list[BasketballBoxScoreDB]) -> di
             "team_name": team_rows[0].team_name,
             "players": [_serialize_player(row) for row in team_rows],
             "totals": _totals(team_rows),
+            "source_totals": source_totals_by_side.get(side),
         })
     result["box_score"] = {"teams": teams, "user_stats": result["user_stats"]}
     return result
@@ -256,6 +261,14 @@ def import_dalk_box_score(
             status_code=422,
             detail={"message": "Import zawiera błędy. Popraw tabelę przed zapisem.", "errors": parsed["errors"]},
         )
+    if parsed["requires_confirmation"] and not payload.confirm_totals_discrepancies:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Potwierdź rozbieżności względem Totals przed zapisem.",
+                "discrepancies": parsed["discrepancies"],
+            },
+        )
 
     selected = next(
         (
@@ -272,7 +285,10 @@ def import_dalk_box_score(
     opponent_team = next((team for team in parsed["teams"] if team is not own_team), None)
     opponent = payload.opponent or (opponent_team.get("name") if opponent_team else None)
 
-    fingerprint_data = payload.model_dump(mode="json", exclude={"client_id"})
+    fingerprint_data = payload.model_dump(
+        mode="json",
+        exclude={"client_id", "confirm_totals_discrepancies"},
+    )
     fingerprint = hashlib.sha256(
         json.dumps(fingerprint_data, sort_keys=True, ensure_ascii=False).encode("utf-8")
     ).hexdigest()
@@ -309,6 +325,15 @@ def import_dalk_box_score(
         if opponent_team else None
     )
     now = datetime.now()
+    source_totals = [
+        {
+            "team_side": "own" if team is own_team else "opponent",
+            "team_name": team.get("name"),
+            "stats": team.get("totals"),
+        }
+        for team in parsed["teams"]
+        if team.get("totals") is not None
+    ]
     if existing_game:
         game = existing_game
         game.status = "played"
@@ -319,6 +344,7 @@ def import_dalk_box_score(
         game.team_name = game.team_name or payload.team_name or own_team.get("name")
         game.client_id = payload.client_id
         game.updated_at = now
+        game.source_totals_json = json.dumps(source_totals, ensure_ascii=False)
     else:
         game = BasketballGameDB(
             user_id=user.id,
@@ -336,6 +362,7 @@ def import_dalk_box_score(
             source="dalk",
             client_id=payload.client_id,
             source_fingerprint=fingerprint,
+            source_totals_json=json.dumps(source_totals, ensure_ascii=False),
         )
         session.add(game)
 

@@ -4789,8 +4789,11 @@
                     </div>
                     <label class="block text-xs text-gray-400">Tabela DALK
                       <textarea id="basketballDalkSource" rows="8" maxlength="200000"
-                        placeholder="Wklej tabelę DALK z nagłówkami No, Player, Mins, Pts…"
+                        placeholder="Wklej tabelę DALK z tabulatorami, CSV lub Markdown"
                         class="mt-1 w-full font-mono text-xs"></textarea>
+                      <span class="block mt-1 text-[10px] leading-relaxed text-gray-500">
+                        22 kolumny: No, Player, Mins, Pts, 2PM, 2PA, 2P%, 3PM, 3PA, 3P%, FTM, FTA, FT%, DEF, OFF, REB, AST, BLK, STL, TO, PF, Eff
+                      </span>
                     </label>
                     <div class="flex items-center gap-3 flex-wrap">
                       <button id="basketballDalkPreviewButton" type="button" onclick="previewBasketballDalk()"
@@ -39815,12 +39818,19 @@
         fouls: totals.fouls || 0,
         efficiency: totals.efficiency
       };
+      var sourceTotalsHtml = team.source_totals && team.source_totals.stats
+        ? '<details class="rounded-lg p-2" style="border:1px solid var(--border);">' +
+          '<summary class="text-xs text-gray-400 cursor-pointer">Oryginalne Totals z DALK (niezmienione)</summary>' +
+          _basketballPreviewStatsTable({ players: [], totals: team.source_totals.stats }) +
+          '</details>'
+        : '';
       return '<div class="space-y-2"><h4 class="text-xs font-bold text-cyan-300">' +
         _basketballEscape(team.team_name || (team.side === 'own' ? game.team_name : game.opponent)) +
         (team.side === 'own' ? ' · Twoja drużyna' : ' · Przeciwnik') + '</h4>' +
         _basketballRenderStatsTable((team.players || []).concat([totalRow]), true) +
         '<p class="text-xs text-gray-400">Suma drużyny: ' + _basketballEscape(totals.points || 0) + ' pkt · ' +
         _basketballEscape(totals.rebounds || 0) + ' zb. · ' + _basketballEscape(totals.assists || 0) + ' as.</p>' +
+        sourceTotalsHtml +
         '</div>';
     }).join('');
     var resultForm = game.status === 'scheduled'
@@ -39965,35 +39975,59 @@
     var header = '<thead><tr>' + headings.map(function (heading) {
       return '<th class="p-2 text-left whitespace-nowrap">' + _basketballEscape(heading) + '</th>';
     }).join('') + '</tr></thead>';
-    var rows = team.players.map(function (player) {
+    function renderRows(players, total) {
+      var rows = players.map(function (player) {
+        return '<tr class="border-t border-white/5">' + cells(player).map(function (value) {
+          return '<td class="p-2 whitespace-nowrap">' + _basketballEscape(value) + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+      if (total) {
+        rows += '<tr class="border-t border-cyan-500/30 font-bold text-white">' +
+          cells(total).map(function (value) {
+            return '<td class="p-2 whitespace-nowrap">' + _basketballEscape(value) + '</td>';
+          }).join('') + '</tr>';
+      }
+      return '<div class="overflow-x-auto"><table class="w-full text-[11px] text-gray-300">' +
+        header + '<tbody>' + rows + '</tbody></table></div>';
+    }
+    var playerRows = team.players.map(function (player) {
       return '<tr class="border-t border-white/5">' + cells(player).map(function (value) {
         return '<td class="p-2 whitespace-nowrap">' + _basketballEscape(value) + '</td>';
       }).join('') + '</tr>';
     }).join('');
     var totals = team.totals;
-    if (totals) {
-      var totalPlayer = {
-        jersey_number: null,
-        player_name: 'Totals',
-        stats: {
-          minutes_seconds: totals.minutes_seconds, points: totals.points,
-          two_pm: totals.two_pm, two_pa: totals.two_pa, two_pct: totals.two_pct,
-          three_pm: totals.three_pm, three_pa: totals.three_pa, three_pct: totals.three_pct,
-          ftm: totals.ftm, fta: totals.fta, ft_pct: totals.ft_pct,
-          off_rebounds: totals.off_rebounds, def_rebounds: totals.def_rebounds,
-          rebounds: totals.rebounds, assists: totals.assists, blocks: totals.blocks,
-          steals: totals.steals, turnovers: totals.turnovers, fouls: totals.fouls,
-          efficiency: totals.efficiency
-        }
-      };
-      rows += '<tr class="border-t border-cyan-500/30 font-bold text-white">' +
-        cells(totalPlayer).map(function (value) {
-          return '<td class="p-2 whitespace-nowrap">' + _basketballEscape(value) + '</td>';
-        }).join('') + '</tr>';
-    }
-    return '<div class="overflow-x-auto"><table class="w-full text-[11px] text-gray-300">' +
-      header + '<tbody>' + rows + '</tbody></table></div>';
+    var playersTable = '<div class="overflow-x-auto"><table class="w-full text-[11px] text-gray-300">' +
+      header + '<tbody>' + playerRows + '</tbody></table></div>';
+    if (!totals) return playersTable;
+    var totalPlayer = {
+      jersey_number: null,
+      player_name: 'Totals źródłowe',
+      stats: {
+        minutes_seconds: totals.minutes_seconds, points: totals.points,
+        two_pm: totals.two_pm, two_pa: totals.two_pa, two_pct: totals.two_pct,
+        three_pm: totals.three_pm, three_pa: totals.three_pa, three_pct: totals.three_pct,
+        ftm: totals.ftm, fta: totals.fta, ft_pct: totals.ft_pct,
+        off_rebounds: totals.off_rebounds, def_rebounds: totals.def_rebounds,
+        rebounds: totals.rebounds, assists: totals.assists, blocks: totals.blocks,
+        steals: totals.steals, turnovers: totals.turnovers, fouls: totals.fouls,
+        efficiency: totals.efficiency
+      }
+    };
+    return playersTable + '<div class="mt-3 space-y-1"><h5 class="text-[11px] font-bold text-gray-300">Totals z tabeli źródłowej</h5>' +
+      renderRows([], totalPlayer) + '</div>';
   }
+
+  window.updateBasketballDalkConfirmState = function () {
+    var parsed = _basketballDalkPreview;
+    var playerSelect = document.getElementById('basketballDalkOwnPlayer');
+    var discrepancyCheck = document.getElementById('basketballDalkConfirmDiscrepancies');
+    var confirmButton = document.getElementById('basketballDalkConfirmButton');
+    if (!confirmButton) return;
+    var acknowledged = !parsed || !parsed.requires_confirmation ||
+      Boolean(discrepancyCheck && discrepancyCheck.checked);
+    confirmButton.disabled = !parsed || !parsed.valid || !playerSelect ||
+      !playerSelect.value || !acknowledged;
+  };
 
   function _basketballRenderDalkPreview(parsed) {
     var container = document.getElementById('basketballDalkPreview');
@@ -40004,6 +40038,19 @@
     var warnings = (parsed.warnings || []).map(function (warning) {
       return '<li>' + _basketballEscape(warning) + '</li>';
     }).join('');
+    var discrepancies = (parsed.discrepancies || []).map(function (discrepancy) {
+      return '<li>' + _basketballEscape(discrepancy.message) + '</li>';
+    }).join('');
+    var discrepancyNotice = parsed.requires_confirmation
+      ? '<div class="rounded-xl p-3 text-xs text-amber-100" style="background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.25);" role="alert">' +
+        '<strong>Rozbieżności względem Totals — sprawdź przed importem:</strong>' +
+        '<ul class="list-disc ml-5 mt-1">' + discrepancies + '</ul>' +
+        '<label class="flex items-start gap-2 mt-3 cursor-pointer">' +
+        '<input id="basketballDalkConfirmDiscrepancies" type="checkbox" class="mt-0.5" ' +
+        'onchange="window.updateBasketballDalkConfirmState()">' +
+        '<span>Potwierdzam rozbieżności i zachowuję wartości z tabeli źródłowej bez automatycznych zmian.</span>' +
+        '</label></div>'
+      : '';
     var teams = (parsed.teams || []).map(function (team) {
       return '<section class="space-y-2"><h4 class="text-xs font-bold text-cyan-300">' +
         _basketballEscape(team.name || ('Drużyna ' + (team.team_index + 1))) +
@@ -40026,14 +40073,17 @@
       '<strong>Dopasowanie profilu:</strong> ' + _basketballEscape(match.reason || 'Wybierz zawodnika ręcznie.') +
       ' <span class="text-gray-500">(' + _basketballEscape(match.confidence || 'none') + ')</span></div>' +
       '<label class="block text-xs text-gray-300">Wybierz swój wiersz — wymagane przed zapisem' +
-      '<select id="basketballDalkOwnPlayer" class="mt-1 w-full" ' + (parsed.valid ? '' : 'disabled') + '>' +
+      '<select id="basketballDalkOwnPlayer" class="mt-1 w-full" onchange="window.updateBasketballDalkConfirmState()" ' +
+      (parsed.valid ? '' : 'disabled') + '>' +
       '<option value="">Wybierz zawodnika…</option>' + options + '</select></label>' +
+      discrepancyNotice +
       teams +
       '<button id="basketballDalkConfirmButton" type="button" onclick="confirmBasketballDalkImport()" ' +
       'class="btn-neon px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed" ' +
-      (parsed.valid ? '' : 'disabled') + '>Zatwierdź i zapisz mecz</button>';
+      'disabled>Zatwierdź i zapisz mecz</button>';
     var playerSelect = document.getElementById('basketballDalkOwnPlayer');
     if (playerSelect && selected) playerSelect.value = selected;
+    window.updateBasketballDalkConfirmState();
     container.classList.remove('hidden');
   }
 
@@ -40084,6 +40134,11 @@
       if (status) status.textContent = 'Wybierz swój wiersz i przygotuj poprawny podgląd przed zapisem.';
       return;
     }
+    if (parsed.requires_confirmation &&
+      !document.getElementById('basketballDalkConfirmDiscrepancies')?.checked) {
+      if (status) status.textContent = 'Potwierdź rozbieżności względem Totals przed zapisem.';
+      return;
+    }
     if (!document.getElementById('basketballDalkDate')?.value && !existingId) {
       if (status) status.textContent = 'Podaj datę i godzinę meczu.';
       return;
@@ -40100,6 +40155,7 @@
         source_text: source,
         client_id: _basketballDalkClientId,
         own_player_key: playerKey,
+        confirm_totals_discrepancies: !!document.getElementById('basketballDalkConfirmDiscrepancies')?.checked,
         existing_game_id: existingId || null,
         game_date: existingId ? null : document.getElementById('basketballDalkDate').value,
         opponent: existingId ? null : (document.getElementById('basketballDalkOpponent').value.trim() || null),
