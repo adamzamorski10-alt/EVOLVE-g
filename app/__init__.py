@@ -1040,14 +1040,26 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
     injectProgressShell();
     var requestId = ++progressLoadSequence;
     var token = localStorage.getItem("fitai_token");
-    var status = document.getElementById("progressStatus");
+    var status = document.getElementById("progStatus");
     if (!token) {
       if (status) { status.className = "alert alert-warn"; status.textContent = "Zaloguj się, aby zobaczyć swoje postępy."; }
       return;
     }
-    ["progStrengthKpi","progStrengthTrends","progStrengthRecords","progStrengthAdaptation","progStrengthExercises","progStrengthConsistency","progStrengthHistory"].forEach(function(id) {
+    ["progStrengthKpi","progStrengthTrends","progStrengthRecords","progStrengthAdaptation","progStrengthExercises","progStrengthConsistency","progStrengthHistory","progBasketballSummary","bball-progress-shooting","bball-progress-skills","bball-progress-physical","bball-progress-drills","bball-progress-comparison"].forEach(function(id) {
       var el=document.getElementById(id); if(el) el.innerHTML='<div class="spinner"></div>';
     });
+    var strengthDone = false;
+    var basketballDone = false;
+    var loadBasketball = async function() {
+      try {
+        if (typeof window.loadBasketballProgressPanels === "function") await window.loadBasketballProgressPanels();
+      } catch (e) {
+        // loadBasketballProgressPanels handles its own error UI
+      } finally {
+        basketballDone = true;
+        if (strengthDone && status) { status.className = "alert alert-hidden"; status.textContent = ""; }
+      }
+    };
     try {
       var headers = {Authorization: "Bearer " + token};
       var results = await Promise.all([
@@ -1063,7 +1075,7 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       var failed = data.find(function(item){ return !item.response.ok; });
       if (failed) throw new Error(failed.body.detail || "Nie udało się pobrać danych postępów");
       var progress=data[0].body, trends=data[1].body, records=data[2].body, consistency=data[3].body, history=data[4].body, adaptation=data[5].body;
-      document.getElementById("progressUpdatedAt").textContent = new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
+      document.getElementById("progUpdatedAt").textContent = new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
       document.getElementById("progStrengthKpi").innerHTML =
         '<div class="prog-kpi-row">' +
         progressMetricCard("SESJE", progress.period_sessions, "ukończone") +
@@ -1106,12 +1118,19 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       document.getElementById("progStrengthHistory").innerHTML = '<div class="prog-card prog-card-wide"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Historia sesji</div></div><div class="prog-card-body" style="padding:0;">' + (history.sessions || []).map(function(item) {
         return '<button class="prog-item" style="padding:12px;border-bottom:1px solid var(--border);" onclick="loadEvolveSessionDetail(\\'' + item.session_id + '\\')"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><div style="min-width:0;"><div style="font-weight:700;">' + escapeHtml(item.session_date) + '</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">' + item.completed_sets + '/' + item.planned_sets + ' serii · ' + item.exercise_count + ' ćwiczeń' + (item.final_rpe != null ? ' · RPE ' + item.final_rpe : '') + '</div></div><div style="text-align:right;"><div style="font-size:13px;font-weight:700;">' + item.completion_pct + '%</div></div></div></button>';
       }).join("") + '</div></div>' || '<div class="prog-card prog-card-wide"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Historia sesji</div></div><div class="prog-card-body" style="padding:0;"><div style="color:var(--muted);font-size:12px;text-align:center;padding-top:20px;">Brak ukończonych sesji.</div></div></div>';
-      if (status) { status.className = "alert alert-hidden"; status.textContent = ""; }
-      if (typeof window.loadBasketballProgressPanels === "function") window.loadBasketballProgressPanels();
+      strengthDone = true;
+      if (basketballDone && status) { status.className = "alert alert-hidden"; status.textContent = ""; }
     } catch (error) {
       if (requestId !== progressLoadSequence) return;
+      strengthDone = true;
+      if (basketballDone && status) { status.className = "alert alert-hidden"; status.textContent = ""; }
       if (status) { status.className = "alert alert-warn"; status.textContent = "⚠️ " + error.message; }
+      // Clear strength spinners on error
+      ["progStrengthKpi","progStrengthTrends","progStrengthRecords","progStrengthAdaptation","progStrengthExercises","progStrengthConsistency","progStrengthHistory"].forEach(function(id) {
+        var el=document.getElementById(id); if(el && el.querySelector('.spinner')) el.innerHTML='<div class="alert alert-warn">' + escapeHtml(error.message) + '</div>';
+      });
     }
+    loadBasketball();
   };
 
   window.applyEvolveAdaptation = async function () {
