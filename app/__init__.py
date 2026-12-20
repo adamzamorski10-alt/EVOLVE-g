@@ -581,7 +581,7 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       '<div class="tab-panel hidden" id="tab-progress">' +
         '<div class="sec-head"><div><div style="font-family:\\'Syne\\',sans-serif;font-size:26px;font-weight:700;">Postępy 📈</div><div style="font-size:13px;color:var(--muted);margin-top:4px;">Wyniki, trendy, rekordy i regularność oparte wyłącznie na ukończonych treningach.</div></div><div id="progressUpdatedAt" style="font-size:12px;color:var(--muted);">—</div></div>' +
         '<div id="progressStatus" class="alert alert-hidden" style="margin-bottom:16px;"></div>' +
-        '<div class="subtabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">' +
+        '<div class="subtabs progress-subtabs" role="group" aria-label="Podzakładki postępów koszykarskich">' +
           '<button class="btn btn-outline btn-sm bball-progress-tab active" data-bball-tab="summary" onclick="switchBasketballProgressTab(\\'summary\\')">Podsumowanie</button>' +
           '<button class="btn btn-outline btn-sm bball-progress-tab" data-bball-tab="shooting" onclick="switchBasketballProgressTab(\\'shooting\\')">Rzuty</button>' +
           '<button class="btn btn-outline btn-sm bball-progress-tab" data-bball-tab="skills" onclick="switchBasketballProgressTab(\\'skills\\')">Umiejętności</button>' +
@@ -591,7 +591,7 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
         '</div>' +
         '<div id="bball-progress-summary" class="bball-progress-panel">' +
         '<div id="basketballProgressSummary" class="card" style="padding:16px;margin-bottom:16px;"><div style="color:var(--muted);">Ładowanie analizy koszykarskiej…</div></div>' +
-        '<div id="progressSummary" class="grid-2" style="margin-bottom:16px;"></div>' +
+        '<div id="progressSummary" class="grid-2 progress-kpi-grid" style="margin-bottom:16px;"></div>' +
         '<div class="grid-2" style="margin-bottom:16px;"><div class="card" style="padding:20px;"><div class="sec-head" style="margin-bottom:12px;"><div style="font-weight:700;">📈 Trendy</div><div style="font-size:12px;color:var(--muted);">ostatnia sesja vs baza</div></div><div id="progressTrends"></div></div><div class="card" style="padding:20px;"><div class="sec-head" style="margin-bottom:12px;"><div style="font-weight:700;">🏆 Rekordy</div></div><div id="progressRecords"></div></div></div>' +
         '<div class="card" style="padding:20px;margin-bottom:16px;"><div class="sec-head" style="margin-bottom:12px;"><div><div style="font-weight:700;">🔄 Następny krok planu</div><div style="font-size:12px;color:var(--muted);">Propozycja oparta na ukończonych sesjach</div></div><div id="progressAdaptationVersion" style="font-size:12px;color:var(--muted);">—</div></div><div id="progressAdaptation"></div></div>' +
         '<div class="card" style="padding:20px;margin-bottom:16px;"><div class="sec-head" style="margin-bottom:12px;"><div style="font-weight:700;">🏋️ Ćwiczenia</div><div style="font-size:12px;color:var(--muted);">kliknij, aby zobaczyć drill-down</div></div><div id="progressExercises"></div><div id="progressExerciseDetail" style="margin-top:16px;"></div></div>' +
@@ -610,7 +610,7 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
   var progressLoadSequence = 0;
 
   function progressMetricCard(label, value, meta) {
-    return '<div class="card" style="padding:20px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);">' + escapeHtml(label) + '</div><div style="font-size:28px;font-weight:700;margin-top:8px;">' + escapeHtml(value) + '</div><div style="font-size:12px;color:var(--muted);margin-top:4px;">' + escapeHtml(meta || "") + '</div></div>';
+    return '<div class="card progress-metric-card"><div class="progress-metric-label">' + escapeHtml(label) + '</div><div class="progress-metric-value">' + escapeHtml(value) + '</div><div class="progress-metric-meta">' + escapeHtml(meta || "") + '</div></div>';
   }
 
   function progressTrendLabel(value) {
@@ -666,9 +666,9 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
   };
 
   function basketballProgressMetric(label, value, detail) {
-    return '<div class="card" style="padding:16px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);">' +
-      escapeHtml(label) + '</div><div style="font-size:24px;font-weight:800;margin-top:6px;">' + escapeHtml(value) + '</div>' +
-      '<div style="font-size:12px;color:var(--muted);margin-top:4px;">' + escapeHtml(detail || "") + '</div></div>';
+    return '<div class="card progress-metric-card"><div class="progress-metric-label">' +
+      escapeHtml(label) + '</div><div class="progress-metric-value">' + escapeHtml(value) + '</div>' +
+      '<div class="progress-metric-meta">' + escapeHtml(detail || "") + '</div></div>';
   }
 
   function renderBasketballProgressPanels(data) {
@@ -681,7 +681,7 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
     if (!summary.measurement_observations) missing.push("pomiary fizyczne");
     if (!summary.drill_observations) missing.push("wyniki drillów");
     document.getElementById("basketballProgressSummary").innerHTML =
-      '<div class="grid-2">' +
+      '<div class="progress-kpi-grid">' +
       basketballProgressMetric("OSTATNI MECZ", latest ? latest.own_score + ":" + latest.opponent_score : "Brak danych", latest ? latest.opponent + " · " + latest.date : "Nie zapisano meczu") +
       basketballProgressMetric("MECZE W OKRESIE", summary.game_observations || 0, data.range.start + " – " + data.range.end) +
       basketballProgressMetric("RZUTY TRENINGOWE", training.attempts || 0, training.observations ? training.observations + " obserwacji" : "Brak obserwacji") +
@@ -692,7 +692,7 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
 
     var gameShooting = data.shooting.game || {};
     document.getElementById("bball-progress-shooting").innerHTML =
-      '<div class="grid-2">' +
+      '<div class="progress-kpi-grid">' +
       ["two","three","free_throw"].map(function(key) {
         var label = key === "two" ? "Rzuty za 2" : key === "three" ? "Rzuty za 3" : "Rzuty wolne";
         var item = gameShooting[key] || {};
