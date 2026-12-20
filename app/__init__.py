@@ -604,7 +604,12 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
         '<div id="bball-progress-drills" class="bball-progress-panel" style="display:none;"></div>' +
         '<div id="bball-progress-comparison" class="bball-progress-panel" style="display:none;"></div>' +
       '</div>';
-    content.insertAdjacentHTML("afterbegin", section);
+    var header = content.querySelector("header");
+    if (header) {
+      header.insertAdjacentHTML("afterend", section);
+    } else {
+      content.insertAdjacentHTML("afterbegin", section);
+    }
   }
 
   var progressLoadSequence = 0;
