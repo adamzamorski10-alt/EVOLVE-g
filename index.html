@@ -1847,64 +1847,90 @@
       flex-direction: column;
     }
 
-    /* Progress dashboard: the shell is injected at runtime, so its styles are scoped here. */
+    /* Progress dashboard 2.0: professional Basketball Performance Dashboard */
     #tab-progress {
       --muted: #9aaabe;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-cyan: rgba(0, 229, 255, 0.3);
       width: 100%;
-      max-width: 1440px;
-      margin: 0 auto 32px;
+      max-width: none;
+      margin: 0 0 40px;
       color: var(--text);
+      padding: 0 8px;
+      box-sizing: border-box;
     }
 
-    #tab-progress .sec-head {
+    /* Shell layout */
+    #tab-progress .prog-shell {
+      max-width: 1680px;
+      margin: 0 auto;
+      padding: 0;
+    }
+
+    /* Header */
+    #tab-progress .prog-head {
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      min-width: 0;
-    }
-
-    #tab-progress > .sec-head {
       align-items: flex-end;
-      margin-bottom: 18px;
-      padding-bottom: 18px;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
       border-bottom: 1px solid var(--border);
-    }
-
-    #tab-progress > .sec-head > div:first-child {
       min-width: 0;
     }
 
-    #tab-progress > .sec-head > div:first-child > div:first-child {
-      letter-spacing: -0.035em;
+    #tab-progress .prog-head-body {
+      min-width: 0;
+    }
+
+    #tab-progress .prog-head-body > div:first-child {
+      font-family: 'Syne', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
       line-height: 1.15;
+      color: #ffffff;
+      margin-bottom: 6px;
     }
 
-    #tab-progress > .sec-head > div:first-child > div:nth-child(2) {
-      max-width: 68ch;
-      line-height: 1.6;
+    #tab-progress .prog-head-body > div:last-child {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 64ch;
     }
 
-    #tab-progress .progress-subtabs {
+    #tab-progress .prog-head-date {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+      min-width: 120px;
+    }
+
+    /* Subtabs navigation */
+    #tab-progress .prog-subtabs {
       display: flex;
       align-items: center;
       gap: 6px;
       width: fit-content;
       max-width: 100%;
-      padding: 6px;
-      margin: 0 0 20px;
+      padding: 8px;
+      margin: 0 0 28px;
       border: 1px solid var(--border);
       border-radius: 14px;
       background: rgba(255, 255, 255, 0.025);
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
-    #tab-progress .bball-progress-tab,
-    #tab-progress .btn {
+    #tab-progress .prog-subtabs::-webkit-scrollbar { display: none; }
+
+    #tab-progress .prog-tab {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       min-height: 40px;
-      padding: 9px 14px;
+      padding: 9px 16px;
       border: 1px solid transparent;
       border-radius: 10px;
       background: transparent;
@@ -1912,81 +1938,66 @@
       font: 600 13px/1.35 'Plus Jakarta Sans', sans-serif;
       text-align: center;
       cursor: pointer;
-      transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+      transition: all 160ms ease;
+      white-space: nowrap;
     }
 
-    #tab-progress .bball-progress-tab:hover,
-    #tab-progress .btn:hover {
+    #tab-progress .prog-tab:hover {
       border-color: var(--border-cyan);
       background: rgba(0, 229, 255, 0.07);
       color: #d7faff;
     }
 
-    #tab-progress .bball-progress-tab.active {
+    #tab-progress .prog-tab.prog-tab-active {
       border-color: rgba(0, 229, 255, 0.34);
       background: rgba(0, 229, 255, 0.12);
       color: #b9f5ff;
       box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.06);
     }
 
-    #tab-progress .btn:not(.bball-progress-tab) {
-      border-color: var(--border-cyan);
-      background: rgba(0, 229, 255, 0.06);
-      color: #b9f5ff;
+    /* Panels */
+    #tab-progress .prog-panel {
+      display: none;
     }
 
-    #tab-progress .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
+    #tab-progress .prog-panel.prog-panel-active {
+      display: block;
     }
 
-    #tab-progress .card {
-      min-width: 0;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.022));
-      color: var(--text);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
-      transition: border-color 160ms ease, box-shadow 160ms ease;
-    }
-
-    #tab-progress .card:hover {
-      border-color: rgba(0, 229, 255, 0.2);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.18);
-    }
-
-    #tab-progress .grid-2,
-    #tab-progress .progress-kpi-grid {
+    /* KPI row */
+    #tab-progress .prog-kpi-row {
       display: grid;
-      align-items: stretch;
-      gap: 16px;
-    }
-
-    #tab-progress .grid-2 {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    #tab-progress .progress-kpi-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
+      margin-bottom: 20px;
     }
 
-    #tab-progress #progressConsistency {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    #tab-progress .prog-kpi-row-compact {
       gap: 10px;
     }
 
-    #tab-progress .progress-metric-card {
+    #tab-progress .prog-kpi-card {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 9px;
-      min-height: 128px;
-      padding: 17px;
+      gap: 8px;
+      padding: 16px 18px;
+      min-height: 110px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.022));
+      color: var(--text);
     }
 
-    #tab-progress .progress-metric-label {
+    #tab-progress .prog-kpi-card-small {
+      min-height: auto;
+      padding: 14px 16px;
+    }
+
+    #tab-progress .prog-kpi-card:hover {
+      border-color: rgba(0, 229, 255, 0.2);
+    }
+
+    #tab-progress .prog-kpi-label {
       color: var(--muted);
       font-size: 10px;
       font-weight: 700;
@@ -1995,78 +2006,110 @@
       text-transform: uppercase;
     }
 
-    #tab-progress .progress-metric-value {
+    #tab-progress .prog-kpi-value {
       color: #f1f5f9;
-      font-size: clamp(24px, 2vw, 32px);
+      font-size: clamp(22px, 1.8vw, 30px);
       font-weight: 800;
       letter-spacing: -0.04em;
       line-height: 1.15;
       overflow-wrap: anywhere;
     }
 
-    #tab-progress .progress-metric-meta {
+    #tab-progress .prog-kpi-meta {
       color: var(--muted);
       font-size: 12px;
       line-height: 1.5;
       overflow-wrap: anywhere;
     }
 
-    #tab-progress .card > .sec-head {
-      align-items: flex-start;
-      margin-bottom: 14px !important;
-      padding-bottom: 12px;
+    /* Grid layout */
+    #tab-progress .prog-grid {
+      display: grid;
+      align-items: stretch;
+      gap: 16px;
+    }
+
+    #tab-progress .prog-grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #tab-progress .prog-col {
+      min-width: 0;
+    }
+
+    /* Cards */
+    #tab-progress .prog-card {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.022));
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    #tab-progress .prog-card:hover {
+      border-color: rgba(0, 229, 255, 0.2);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.18);
+    }
+
+    #tab-progress .prog-card-wide {
+      grid-column: 1 / -1;
+    }
+
+    #tab-progress .prog-card-tall {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #tab-progress .prog-card-head {
+      padding: 16px 18px 14px;
       border-bottom: 1px solid var(--border);
     }
 
-    #tab-progress .item-card {
-      display: block;
-      width: 100%;
-      min-width: 0;
-      padding: 14px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.025);
-      color: var(--text);
-      font: inherit;
-      text-align: left;
-      transition: border-color 160ms ease, background-color 160ms ease;
-    }
-
-    #tab-progress button.item-card {
-      cursor: pointer;
-    }
-
-    #tab-progress .item-card:hover {
-      border-color: var(--border-cyan);
-      background: rgba(0, 229, 255, 0.045);
-    }
-
-    #tab-progress .item-card-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    #tab-progress .item-card-title {
-      min-width: 0;
-      color: #e8eef6;
-      font-size: 14px;
+    #tab-progress .prog-card-head > div:first-child {
       font-weight: 700;
-      line-height: 1.45;
-      overflow-wrap: anywhere;
+      font-size: 16px;
+      color: #e8eef6;
     }
 
-    #tab-progress .item-card-meta {
-      margin-top: 5px;
-      color: var(--muted);
+    #tab-progress .prog-card-head > div:last-child {
       font-size: 12px;
-      line-height: 1.55;
-      overflow-wrap: anywhere;
+      color: var(--muted);
+      margin-top: 4px;
     }
 
-    #tab-progress .tag {
+    #tab-progress .prog-card-body {
+      padding: 16px 18px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    /* Charts */
+    #tab-progress .prog-chart {
+      width: 100%;
+      min-height: 100px;
+    }
+
+    /* Trend chips */
+    #tab-progress .prog-trend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    #tab-progress .prog-trend-up { color: #10B981; }
+    #tab-progress .prog-trend-down { color: #F43F5E; }
+    #tab-progress .prog-trend-stable { color: #9AAABE; }
+
+    /* Tags */
+    #tab-progress .prog-tag {
       display: inline-flex;
       flex: 0 0 auto;
       align-items: center;
@@ -2081,25 +2124,98 @@
       line-height: 1.25;
     }
 
-    #tab-progress #progressTrends,
-    #tab-progress #progressRecords,
-    #tab-progress #progressExercises,
-    #tab-progress #progressHistory {
-      display: grid;
-      gap: 10px;
+    #tab-progress .prog-tag.ok {
+      border-color: rgba(16, 185, 129, 0.3);
+      background: rgba(16, 185, 129, 0.1);
+      color: #6EE7B7;
     }
 
-    #tab-progress #progressTrends > div:only-child,
-    #tab-progress #progressRecords > div:only-child,
-    #tab-progress #progressExercises > div:only-child,
-    #tab-progress #progressHistory > div:only-child {
-      padding: 14px;
-      border: 1px dashed var(--border);
+    #tab-progress .prog-tag.low {
+      border-color: rgba(244, 63, 94, 0.3);
+      background: rgba(244, 63, 94, 0.1);
+      color: #FCA5A5;
+    }
+
+    #tab-progress .prog-tag.win {
+      border-color: rgba(16, 185, 129, 0.3);
+      background: rgba(16, 185, 129, 0.1);
+      color: #6EE7B7;
+    }
+
+    #tab-progress .prog-tag.loss {
+      border-color: rgba(244, 63, 94, 0.3);
+      background: rgba(244, 63, 94, 0.1);
+      color: #FCA5A5;
+    }
+
+    #tab-progress .prog-tag.draw {
+      border-color: rgba(154, 170, 190, 0.3);
+      background: rgba(154, 170, 190, 0.1);
+      color: #9AAABE;
+    }
+
+    /* Progress items */
+    #tab-progress .prog-item {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid var(--border);
       border-radius: 12px;
-      color: var(--muted);
-      line-height: 1.55;
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--text);
+      text-align: left;
+      transition: border-color 160ms ease, background-color 160ms ease;
     }
 
+    #tab-progress .prog-item:hover {
+      border-color: var(--border-cyan);
+      background: rgba(0, 229, 255, 0.045);
+    }
+
+    #tab-progress .prog-score {
+      font-size: 16px;
+      font-weight: 800;
+      color: #f1f5f9;
+    }
+
+    #tab-progress .prog-score.prog-result-win { color: #10B981; }
+    #tab-progress .prog-score.prog-result-loss { color: #F43F5E; }
+    #tab-progress .prog-score.prog-result-draw { color: #9AAABE; }
+
+    /* Tables */
+    #tab-progress .prog-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    #tab-progress .prog-table th {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-cyan);
+      color: #b9f5ff;
+      font-size: 10px;
+      font-weight: 700;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+
+    #tab-progress .prog-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: #d4dce7;
+      white-space: nowrap;
+    }
+
+    /* Comparison result */
+    #tab-progress #basketballComparisonResult {
+      display: grid;
+      gap: 12px;
+    }
+
+    /* Alerts */
     #tab-progress .alert {
       padding: 12px 14px;
       border: 1px solid rgba(251, 191, 36, 0.28);
@@ -2113,58 +2229,42 @@
       display: none;
     }
 
-    #tab-progress table {
-      min-width: 720px;
-      color: var(--text);
+    /* Spinner */
+    #tab-progress .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border);
+      border-top-color: #00E5FF;
+      border-radius: 50%;
+      animation: progSpin 0.8s linear infinite;
+      margin: 40px auto;
     }
 
-    #tab-progress th {
-      padding: 11px 12px;
-      border-bottom: 1px solid var(--border-cyan);
-      color: #b9f5ff;
-      font-size: 11px;
-      font-weight: 700;
-      text-align: left;
-      white-space: nowrap;
+    @keyframes progSpin {
+      to { transform: rotate(360deg); }
     }
 
-    #tab-progress td {
-      padding: 11px 12px;
-      border-bottom: 1px solid var(--border);
-      color: #d4dce7;
-      white-space: nowrap;
-    }
-
-    #tab-progress #basketballComparisonResult {
-      display: grid;
-      gap: 12px;
-    }
-
-    #tab-progress #basketballComparisonResult > div:not(.grid-2):not(.card) {
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-    }
-
+    /* Responsive */
     @media (max-width: 1180px) {
-      #tab-progress .progress-kpi-grid,
-      #tab-progress #progressSummary {
+      #tab-progress .prog-kpi-row,
+      #tab-progress .prog-kpi-row-compact {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #tab-progress .prog-grid-2 {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
     @media (max-width: 760px) {
-      #tab-progress .grid-2 {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      #tab-progress .progress-subtabs {
+      #tab-progress .prog-subtabs {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         width: 100%;
+        overflow-x: hidden;
       }
-
-      #tab-progress .bball-progress-tab {
+      #tab-progress .prog-tab {
         white-space: normal;
+        text-align: center;
       }
     }
   </style>
@@ -13590,7 +13690,9 @@
       }
       if (tabId === 'postepy') {
         initCharts();
-        if (typeof loadBasketballProgress === 'function') loadBasketballProgress();
+        if (typeof loadEvolveProgress === 'function') loadEvolveProgress();
+        const progEl = document.getElementById('tab-progress');
+        if (progEl) { progEl.classList.remove('hidden'); progEl.style.display = 'block'; progEl.scrollIntoView({behavior:'auto',block:'start'}); }
       }
       if (tabId === 'kuchnia') { kitchenInit(); }
       if (tabId === 'assessment') { if (typeof window.loadEvolveAssessment === 'function') window.loadEvolveAssessment(); }
