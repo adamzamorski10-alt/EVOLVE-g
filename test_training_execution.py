@@ -52,7 +52,7 @@ def _context():
     assert response.status_code == 200, response.text
     token = response.json()["access_token"]
 
-    today = {0: "Pon", 1: "Wt", 2: "Śr", 3: "Czw", 4: "Pt", 5: "Sob", 6: "Niedz"}[date.today().weekday()]
+    today = {0: "Pon", 1: "Wt", 2: "Śr", 3: "Czw", 4: "Pt", 5: "Sob", 6: "Niedz"}[training_routes._today_warsaw().weekday()]
     plan = {
         "days": [{
             "day": today,
@@ -254,7 +254,7 @@ def test_set_is_idempotent_and_completion_creates_result_once():
             select(ExerciseResultDB)
             .where(ExerciseResultDB.user_id == user.id)
             .where(ExerciseResultDB.exercise_name == "Przysiad")
-            .where(ExerciseResultDB.session_date == date.today())
+            .where(ExerciseResultDB.session_date == training_routes._today_warsaw())
         ).all()
         assert len(rows) == 1
         assert rows[0].actual_weight_kg == 105
@@ -364,7 +364,7 @@ def test_uncompleted_sets_do_not_materialize_into_exercise_result():
         results = db.exec(
             select(ExerciseResultDB)
             .where(ExerciseResultDB.user_id == user.id)
-            .where(ExerciseResultDB.session_date == date.today())
+            .where(ExerciseResultDB.session_date == training_routes._today_warsaw())
         ).all()
         assert results == []
 
@@ -463,7 +463,7 @@ def test_progress_excludes_active_and_cancelled_sessions():
     with Session(engine) as db:
         cancelled_row = TrainingSessionDB(
             user_id=db.exec(select(UserDB).where(UserDB.email == ctx["email"])).first().id,
-            session_date=date.today(),
+            session_date=training_routes._today_warsaw(),
             status="cancelled",
             planned_snapshot_json=json.dumps({"exercises": []}),
         )
@@ -636,10 +636,10 @@ def test_start_session_is_blocked_by_recovery_decision():
         log = db.exec(
             select(DailyLogDB)
             .where(DailyLogDB.user_id == user.id)
-            .where(DailyLogDB.log_date == date.today())
+            .where(DailyLogDB.log_date == training_routes._today_warsaw())
         ).first()
         if log is None:
-            log = DailyLogDB(user_id=user.id, log_date=date.today())
+            log = DailyLogDB(user_id=user.id, log_date=training_routes._today_warsaw())
         log.sleep_hours = 4
         log.sleep_quality = 3
         log.energy_level = 3
@@ -659,7 +659,7 @@ def test_start_session_is_blocked_by_recovery_decision():
         active = db.exec(
             select(TrainingSessionDB)
             .where(TrainingSessionDB.user_id == user.id)
-            .where(TrainingSessionDB.session_date == date.today())
+            .where(TrainingSessionDB.session_date == training_routes._today_warsaw())
             .where(TrainingSessionDB.status == "active")
         ).first()
         assert active is None
@@ -672,10 +672,10 @@ def _add_recovery_for_today(ctx):
         log = db.exec(
             select(DailyLogDB)
             .where(DailyLogDB.user_id == user.id)
-            .where(DailyLogDB.log_date == date.today())
+            .where(DailyLogDB.log_date == training_routes._today_warsaw())
         ).first()
         if log is None:
-            log = DailyLogDB(user_id=user.id, log_date=date.today())
+            log = DailyLogDB(user_id=user.id, log_date=training_routes._today_warsaw())
         log.sleep_hours = 4
         log.sleep_quality = 3
         log.energy_level = 3
@@ -876,7 +876,7 @@ def test_recovery_and_decision_are_user_scoped():
         second_user = db.exec(select(UserDB).where(UserDB.email == second["email"])).first()
         db.add(DailyLogDB(
             user_id=first_user.id,
-            log_date=date.today(),
+            log_date=training_routes._today_warsaw(),
             sleep_hours=4,
             sleep_quality=3,
             energy_level=3,
@@ -887,8 +887,8 @@ def test_recovery_and_decision_are_user_scoped():
         from app.decision_service import decision_for_user
         from app.recovery.routes import recovery_for_date
 
-        first_recovery = recovery_for_date(db, first_user.id, date.today())
-        second_recovery = recovery_for_date(db, second_user.id, date.today())
+        first_recovery = recovery_for_date(db, first_user.id, training_routes._today_warsaw())
+        second_recovery = recovery_for_date(db, second_user.id, training_routes._today_warsaw())
         first_decision = decision_for_user(user=first_user, db=db)
         second_decision = decision_for_user(user=second_user, db=db)
 
@@ -954,7 +954,7 @@ def test_legacy_day_item_is_user_scoped():
         attacker_log = db.exec(
             select(DailyLogDB)
             .where(DailyLogDB.user_id == attacker_user.id)
-            .where(DailyLogDB.log_date == date.today())
+            .where(DailyLogDB.log_date == training_routes._today_warsaw())
         ).first()
         assert attacker_log is None or item["item_id"] not in {
             str(value.get("item_id"))
@@ -1048,7 +1048,7 @@ def test_start_session_fails_closed_when_concurrent_lock_claim_errors(monkeypatc
         active = db.exec(
             select(TrainingSessionDB)
             .where(TrainingSessionDB.user_id == user.id)
-            .where(TrainingSessionDB.session_date == date.today())
+            .where(TrainingSessionDB.session_date == training_routes._today_warsaw())
             .where(TrainingSessionDB.status == "active")
         ).all()
         assert active == []
@@ -1085,7 +1085,7 @@ def test_start_session_serializes_concurrent_requests_to_at_most_one_active_sess
         active = db.exec(
             select(TrainingSessionDB)
             .where(TrainingSessionDB.user_id == user.id)
-            .where(TrainingSessionDB.session_date == date.today())
+            .where(TrainingSessionDB.session_date == training_routes._today_warsaw())
             .where(TrainingSessionDB.status == "active")
         ).all()
         assert len(active) <= 1, f"Expected at most one active session, found {len(active)}"
