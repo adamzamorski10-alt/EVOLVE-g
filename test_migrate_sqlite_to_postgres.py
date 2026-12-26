@@ -496,9 +496,17 @@ def test_foreign_keys_are_derived_from_model_metadata():
         "assessments",
         "training_set_results",
         "exercise_results",
+        "exercise_progressions",
         "user_number_sequence",
         "refresh_tokens",
         "sport_attempts",
+        "basketball_measurements",
+        "basketball_games",
+        "basketball_box_scores",
+        "basketball_development_plans",
+        "diagnostic_traces",
+        "diagnostic_trace_events",
+        "diagnostic_trace_input_snapshots",
     }
 
 
