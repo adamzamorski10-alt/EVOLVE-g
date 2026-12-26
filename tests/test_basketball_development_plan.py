@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -17,7 +18,8 @@ from app.models import (
     TrainingSessionDB,
     UserDB,
 )
-from app.sports.drills import get_basketball_drill
+from app.sports.development_plan import _today_warsaw
+from app.sports.drills import get_basketball_drill, list_basketball_drills
 from main import app
 
 
@@ -404,15 +406,18 @@ def test_wizard_context_interval_collisions_five_on_five_and_week_advance_withou
     )
     assert updated_5v5["observation_note"] == "Dobre czytanie pick-and-roll w 2. połowie"
 
-    # 3. Log 1 completed session so adherence >= 50% (no schedule adjustment),
+    # 3. Log 1 completed planned session so adherence >= 50% (no schedule adjustment),
     #    then run weekly review with NO drill changes -> still advances current_week from 1 to 2!
+    planned_drill_id = next(
+        d["drill_id"] for day in plan["weekly_schedule"] for d in day["drills"]
+    )
     with Session(engine) as session:
         session.add(
             TrainingSessionDB(
                 user_id=user_id,
-                session_date=today,
+                session_date=_today_warsaw(),
                 status="completed",
-                planned_snapshot_json='{"session_type": "basketball"}',
+                planned_snapshot_json=f'{{"session_type": "basketball", "drill": {{"id": "{planned_drill_id}"}}}}',
             )
         )
         session.commit()
@@ -488,6 +493,98 @@ def test_basketball_development_plan_integrates_with_trening_execution():
     fetched = client.get("/app/basketball/development-plan", headers=headers)
     assert fetched.status_code == 200
     execution = fetched.json()["development_plan"]["execution"]
-    assert execution["completed_sessions"] >= 1
+    assert execution["completed_sessions"] == 1
+    assert execution["drill_entries"] == 1
     assert execution["adherence_pct"] is not None and execution["adherence_pct"] > 0
+
+
+def test_off_plan_drills_retries_and_user_isolation_do_not_double_count():
+    """Off-plan drills must not count toward planned adherence; retries in one session count once; user-scoped."""
+    user_id, headers = _seed_user(position="SG")
+    other_id, other_headers = _seed_user(position="PG")
+
+    gen = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert gen.status_code == 200
+    plan_data = gen.json()["development_plan"]
+    planned_ids = {d["drill_id"] for day in plan_data["plan"]["weekly_schedule"] for d in day["drills"]}
+    planned_drill_id = next(iter(planned_ids))
+
+    # Find an off-plan drill not in planned_ids
+    off_plan_drill = next(d for d in list_basketball_drills() if d["id"] not in planned_ids)
+
+    # 1. Execute an OFF-PLAN drill via Trening -> must NOT count as completed planned session
+    off_start = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": off_plan_drill["id"]},
+    )
+    assert off_start.status_code == 200
+    off_sess_id = off_start.json()["session"]["id"]
+
+    # Also log a second user's planned session -> must NOT leak into user_id's execution
+    other_start = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=other_headers,
+        json={"drill_id": planned_drill_id},
+    )
+    assert other_start.status_code == 200
+
+    # Complete off-plan session with a valid result
+    with Session(engine) as session:
+        session.add(
+            SportAttemptDB(
+                user_id=user_id,
+                session_id=off_sess_id,
+                attempt_date=_today_warsaw(),
+                category="shot",
+                drill_id=off_plan_drill["id"],
+                drill_name=off_plan_drill["name"],
+                made=10,
+                attempts=15,
+                source="training_basketball",
+                client_id=str(uuid.uuid4()),
+            )
+        )
+        sess_row = session.get(TrainingSessionDB, off_sess_id)
+        sess_row.status = "completed"
+        session.add(sess_row)
+        session.commit()
+
+    after_off = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]["execution"]
+    assert after_off["completed_sessions"] == 0
+    assert after_off["off_plan_entries"] >= 1
+
+    # 2. Execute a PLANNED drill via Trening with 2 retry results in the same session -> counts as 1 session, not 2
+    on_start = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": planned_drill_id},
+    )
+    assert on_start.status_code == 200
+    on_sess_id = on_start.json()["session"]["id"]
+
+    with Session(engine) as session:
+        for _ in range(2):
+            session.add(
+                SportAttemptDB(
+                    user_id=user_id,
+                    session_id=on_sess_id,
+                    attempt_date=_today_warsaw(),
+                    category="shot",
+                    drill_id=planned_drill_id,
+                    drill_name="Planned Drill",
+                    made=14,
+                    attempts=20,
+                    source="training_basketball",
+                    client_id=str(uuid.uuid4()),
+                )
+            )
+        sess_row = session.get(TrainingSessionDB, on_sess_id)
+        sess_row.status = "completed"
+        session.add(sess_row)
+        session.commit()
+
+    after_on = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]["execution"]
+    assert after_on["completed_sessions"] == 1
+    assert after_on["drill_entries"] == 2
 

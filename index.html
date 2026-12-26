@@ -37355,6 +37355,7 @@
               renderBballModal();
               if (typeof _pcRenderTrainingSessionHistory === 'function') await _pcRenderTrainingSessionHistory();
               if (typeof loadTodayData === 'function') await loadTodayData();
+              if (typeof window.loadBasketballDevelopmentPlan === 'function') await window.loadBasketballDevelopmentPlan();
               notify('✓ Sesja koszykarska zakończona', 'success');
             } catch (err) {
               bballError = err.message || 'Nie udało się zakończyć sesji.';

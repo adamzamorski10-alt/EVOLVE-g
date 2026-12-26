@@ -10,8 +10,16 @@ import hashlib
 import json
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
+from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, select
+
+_TZ_WARSAW = ZoneInfo("Europe/Warsaw")
+
+
+def _today_warsaw() -> date:
+    """Return the current date in Europe/Warsaw timezone (matches app/training/routes.py)."""
+    return datetime.now(_TZ_WARSAW).date()
 
 from app.models import (
     BasketballDevelopmentPlanDB,
@@ -948,7 +956,7 @@ def generate_basketball_development_plan(
     today: Optional[date] = None,
 ) -> dict[str, Any]:
     """Build a complete deterministic 4-8 week basketball development plan."""
-    today = today or date.today()
+    today = today or _today_warsaw()
     bball_profile = user.get_dict("basketball_profile_json")
     analytics = build_basketball_analytics(session, user.id)
     recovery = recovery_for_date(session, user.id, today)
@@ -1059,8 +1067,8 @@ def compute_execution_summary(
     *,
     today: Optional[date] = None,
 ) -> dict[str, Any]:
-    """Compute last-7-days planned vs actual execution and drill progress without mutating the plan."""
-    today = today or date.today()
+    """Compute last-7-days planned vs actual execution without counting off-plan work or retries twice."""
+    today = today or _today_warsaw()
     week_start = today - timedelta(days=6)
 
     schedule = plan_payload.get("weekly_schedule") or []
@@ -1068,6 +1076,14 @@ def compute_execution_summary(
         1 for item in schedule
         if item.get("activity_type") in {"individual_basketball", "pre_post_practice_micro"}
     )
+    planned_drill_ids: set[str] = set()
+    planned_drill_names: set[str] = set()
+    for item in schedule:
+        for d in item.get("drills") or []:
+            if d.get("drill_id"):
+                planned_drill_ids.add(str(d["drill_id"]))
+            if d.get("name"):
+                planned_drill_names.add(str(d["name"]).strip().casefold())
 
     completed_sessions = [
         s for s in session.exec(
@@ -1096,8 +1112,55 @@ def compute_execution_summary(
         ).all()
     )
 
-    active_dates = {s.session_date for s in completed_sessions} | {a.attempt_date for a in attempts} | {d.session_date for d in drills}
-    completed_count = max(len(completed_sessions), len(active_dates))
+    attempts_by_session: dict[str, list[SportAttemptDB]] = {}
+    for a in attempts:
+        if a.session_id:
+            attempts_by_session.setdefault(a.session_id, []).append(a)
+
+    # Deduplicate planned completions by (session_date, drill_id) so retries or
+    # multiple drills inside a single Trening session do not inflate completed_sessions.
+    planned_session_keys: set[tuple[date, str]] = set()
+    planned_session_dates: set[date] = set()
+    off_plan_sessions = 0
+    for s in completed_sessions:
+        snap = s.planned_snapshot()
+        snap_drill_id = str(((snap.get("drill") or {}).get("id")) or "")
+        sess_attempts = attempts_by_session.get(s.id, [])
+        sess_drill_ids = {str(a.drill_id) for a in sess_attempts if a.drill_id}
+        if snap_drill_id:
+            sess_drill_ids.add(snap_drill_id)
+        matched = sess_drill_ids & planned_drill_ids
+        if matched:
+            planned_session_dates.add(s.session_date)
+            key_drill = sorted(matched)[0]
+            planned_session_keys.add((s.session_date, key_drill))
+        else:
+            off_plan_sessions += 1
+
+    # Standalone planned attempts (outside TrainingSessionDB) not already covered by a session on that date
+    planned_drill_entries = 0
+    off_plan_entries = off_plan_sessions
+    for a in attempts:
+        is_planned = bool(a.drill_id and str(a.drill_id) in planned_drill_ids)
+        if is_planned:
+            planned_drill_entries += 1
+            if not a.session_id and a.attempt_date not in planned_session_dates:
+                planned_session_keys.add((a.attempt_date, str(a.drill_id)))
+                planned_session_dates.add(a.attempt_date)
+        else:
+            off_plan_entries += 1
+
+    for d in drills:
+        is_planned = bool(d.drill_name and d.drill_name.strip().casefold() in planned_drill_names)
+        if is_planned:
+            planned_drill_entries += 1
+            if d.session_date not in planned_session_dates:
+                planned_session_keys.add((d.session_date, d.drill_name.strip().casefold()))
+                planned_session_dates.add(d.session_date)
+        else:
+            off_plan_entries += 1
+
+    completed_count = len(planned_session_keys)
     adherence_pct = round(min(100.0, (completed_count / planned_individual) * 100.0), 1) if planned_individual else None
 
     return {
@@ -1105,7 +1168,8 @@ def compute_execution_summary(
         "window_end": today.isoformat(),
         "planned_individual_sessions": planned_individual,
         "completed_sessions": completed_count,
-        "drill_entries": len(attempts) + len(drills),
+        "drill_entries": planned_drill_entries,
+        "off_plan_entries": off_plan_entries,
         "adherence_pct": adherence_pct,
     }
 
@@ -1118,7 +1182,7 @@ def build_weekly_adaptation_proposal(
     today: Optional[date] = None,
 ) -> dict[str, Any]:
     """Analyze last 7 days of execution, drills, games, and recovery; propose proportional changes."""
-    today = today or date.today()
+    today = today or _today_warsaw()
     week_start = today - timedelta(days=6)
     plan_payload = _safe_json_loads(plan_row.plan_json, {})
     exec_summary = compute_execution_summary(session, user.id, plan_payload, today=today)
@@ -1284,7 +1348,7 @@ def build_wizard_context(
     today: Optional[date] = None,
 ) -> dict[str, Any]:
     """Assemble existing Profile, Games, Drills, Availability, Team Schedule, and Recovery for the pre-generation wizard."""
-    today = today or date.today()
+    today = today or _today_warsaw()
     bball_profile = user.get_dict("basketball_profile_json")
     analytics = build_basketball_analytics(session, user.id)
     recovery = recovery_for_date(session, user.id, today)
