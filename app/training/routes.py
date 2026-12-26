@@ -1326,23 +1326,41 @@ def log_basketball_session_result(
     if planned_drill.get("id") and planned_drill["id"] != drill["id"]:
         raise HTTPException(status_code=422, detail="Drill nie pasuje do rozpoczętej sesji")
 
+    schema = drill.get("result_schema") or {}
+    schema_fields = schema.get("fields") or []
+    allowed_fields = {f["name"] for f in schema_fields}
+    metric_names = ("made", "attempts", "errors", "time_seconds", "distance_meters", "duration_seconds", "value", "unit")
+    for fname in metric_names:
+        fval = getattr(payload, fname)
+        if fval is not None and fname not in allowed_fields:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Metryka '{fname}' nie pasuje do typu wyniku '{drill['result_type']}' dla tego drilla",
+            )
+
+    for fdef in schema_fields:
+        fname = fdef["name"]
+        fval = getattr(payload, fname)
+        if fdef.get("required") and (fval is None or (isinstance(fval, str) and not fval.strip())):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Pole '{fdef['label']}' jest wymagane dla tego drilla",
+            )
+
     if payload.made is not None and payload.attempts is not None and payload.made > payload.attempts:
         raise HTTPException(status_code=422, detail="Liczba trafień nie może przekraczać liczby prób")
 
     has_metric = any(
-        val is not None
-        for val in (
-            payload.made,
-            payload.attempts,
-            payload.errors,
-            payload.time_seconds,
-            payload.distance_meters,
-            payload.duration_seconds,
-            payload.value,
-        )
+        getattr(payload, fname) is not None
+        for fname in allowed_fields
+        if fname != "unit"
     )
     if not has_metric and not payload.notes.strip():
         raise HTTPException(status_code=422, detail="Podaj przynajmniej jedną metrykę wykonania lub notatkę")
+
+    resolved_unit = (payload.unit or "").strip() or None
+    if resolved_unit is None and drill["result_type"] == "vertical_jump":
+        resolved_unit = "cm"
 
     existing = session.exec(
         select(SportAttemptDB)
@@ -1370,7 +1388,7 @@ def log_basketball_session_result(
         duration_seconds=payload.duration_seconds,
         rpe=payload.rpe,
         value=payload.value,
-        unit=(payload.unit or "").strip() or None,
+        unit=resolved_unit,
         drill_name=drill["name"],
         notes=payload.notes.strip(),
         client_id=payload.client_id,

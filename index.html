@@ -37165,26 +37165,23 @@
           modal.setAttribute('aria-modal', 'true');
           modal.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(4,7,14,.84);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
 
-          var fieldsHtml = '';
-          if (resultType === 'shooting') {
-            fieldsHtml =
-              '<label style="font-size:12px;color:#cbd5e1;">Trafienia<input id="bballMadeInput" type="number" min="0" max="5000" placeholder="np. 18" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
-              '<label style="font-size:12px;color:#cbd5e1;">Próby<input id="bballAttemptsInput" type="number" min="0" max="5000" placeholder="np. 25" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
-          } else if (resultType === 'ball_handling') {
-            fieldsHtml =
-              '<label style="font-size:12px;color:#cbd5e1;">Czas [s]<input id="bballTimeInput" type="number" min="0" step="0.1" placeholder="np. 24.5" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
-              '<label style="font-size:12px;color:#cbd5e1;">Błędy kontroli<input id="bballErrorsInput" type="number" min="0" max="1000" placeholder="np. 1" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
-          } else if (resultType === 'timed') {
-            fieldsHtml =
-              '<label style="font-size:12px;color:#cbd5e1;">Czas [s]<input id="bballTimeInput" type="number" min="0" step="0.1" placeholder="np. 14.2" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
-              '<label style="font-size:12px;color:#cbd5e1;">Dystans [m] (opcj.)<input id="bballDistanceInput" type="number" min="0" step="0.5" placeholder="np. 28" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
-              '<label style="font-size:12px;color:#cbd5e1;">Błędy (opcj.)<input id="bballErrorsInput" type="number" min="0" max="1000" placeholder="0" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
-          } else {
-            fieldsHtml =
-              '<label style="font-size:12px;color:#cbd5e1;">Czas trwania [s]<input id="bballDurationInput" type="number" min="0" placeholder="np. 600" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
-              '<label style="font-size:12px;color:#cbd5e1;">Wynik (opcj.)<input id="bballValueInput" type="number" min="0" step="0.1" placeholder="np. 62" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
-              '<label style="font-size:12px;color:#cbd5e1;">Jednostka (opcj.)<input id="bballUnitInput" type="text" maxlength="30" placeholder="np. cm / powt." style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
-          }
+          var schema = drill.result_schema || {};
+          var schemaFields = Array.isArray(schema.fields) && schema.fields.length
+            ? schema.fields
+            : [{ name: 'duration_seconds', label: 'Czas trwania', type: 'int', unit: 's', required: false, min: 0, step: '1', placeholder: 'np. 600' }];
+
+          var fieldsHtml = schemaFields.map(function (f) {
+            var unitSuffix = f.unit ? ' [' + f.unit + ']' : '';
+            var optSuffix = f.required ? ' *' : ' (opcj.)';
+            var inputType = f.type === 'str' ? 'text' : 'number';
+            var minAttr = f.min != null && inputType === 'number' ? ' min="' + esc(f.min) + '"' : '';
+            var stepAttr = f.step && inputType === 'number' ? ' step="' + esc(f.step) + '"' : '';
+            var reqAttr = f.required ? ' required' : '';
+            var phAttr = f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '';
+            return '<label style="font-size:12px;color:#cbd5e1;">' + esc(f.label + unitSuffix + optSuffix) +
+              '<input data-bball-field="' + esc(f.name) + '" data-bball-type="' + esc(f.type || 'float') + '" type="' + inputType + '"' +
+              minAttr + stepAttr + reqAttr + phAttr + ' style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
+          }).join('');
 
           var stepsHtml = Array.isArray(drill.execution) && drill.execution.length
             ? '<ol style="margin:8px 0 0;padding-left:18px;font-size:12px;color:#cbd5e1;line-height:1.6;">' +
@@ -37244,30 +37241,28 @@
               bballError = '';
               var saveBtn = document.getElementById('bballSaveResultBtn');
               if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Zapisywanie…'; }
-              var intOrNull = function (id) {
-                var el = document.getElementById(id);
-                return el && el.value !== '' ? Math.round(Number(el.value)) : null;
-              };
-              var floatOrNull = function (id) {
-                var el = document.getElementById(id);
-                return el && el.value !== '' ? Number(el.value) : null;
-              };
-              var unitEl = document.getElementById('bballUnitInput');
+              var rpeEl = document.getElementById('bballRpeInput');
               var notesEl = document.getElementById('bballNotesInput');
               var body = {
                 drill_id: drill.id,
                 client_id: bballClientId,
-                made: intOrNull('bballMadeInput'),
-                attempts: intOrNull('bballAttemptsInput'),
-                errors: intOrNull('bballErrorsInput'),
-                time_seconds: floatOrNull('bballTimeInput'),
-                distance_meters: floatOrNull('bballDistanceInput'),
-                duration_seconds: intOrNull('bballDurationInput'),
-                value: floatOrNull('bballValueInput'),
-                unit: unitEl && unitEl.value.trim() ? unitEl.value.trim() : null,
-                rpe: intOrNull('bballRpeInput'),
+                rpe: rpeEl && rpeEl.value !== '' ? Math.round(Number(rpeEl.value)) : null,
                 notes: notesEl ? notesEl.value.trim() : ''
               };
+              form.querySelectorAll('[data-bball-field]').forEach(function (input) {
+                var fname = input.getAttribute('data-bball-field');
+                var ftype = input.getAttribute('data-bball-type') || 'float';
+                var raw = input.value;
+                if (raw === '') {
+                  body[fname] = null;
+                } else if (ftype === 'str') {
+                  body[fname] = raw.trim() || null;
+                } else if (ftype === 'int') {
+                  body[fname] = Math.round(Number(raw));
+                } else {
+                  body[fname] = Number(raw);
+                }
+              });
               try {
                 await api('/app/training/sessions/' + encodeURIComponent(bballSession.id) + '/basketball-results', {
                   method: 'POST',

@@ -16,38 +16,127 @@ LEVEL_ADVANCED = "advanced"
 RESULT_SCHEMAS: dict[str, dict] = {
     "shooting": {
         "result_type": "shooting",
-        "label": "Skuteczność (trafienia / próby)",
+        "label": "Skuteczność rzutu (trafienia / próby)",
         "fields": [
-            {"name": "made", "label": "Trafienia", "type": "int", "unit": "szt."},
-            {"name": "attempts", "label": "Próby", "type": "int", "unit": "szt."},
+            {"name": "made", "label": "Trafienia", "type": "int", "unit": "szt.", "required": True, "min": 0, "step": "1", "placeholder": "np. 18"},
+            {"name": "attempts", "label": "Próby", "type": "int", "unit": "szt.", "required": True, "min": 0, "step": "1", "placeholder": "np. 25"},
+        ],
+    },
+    "passing": {
+        "result_type": "passing",
+        "label": "Celność podań i decyzji (celne / próby)",
+        "fields": [
+            {"name": "made", "label": "Celne podania / decyzje", "type": "int", "unit": "szt.", "required": True, "min": 0, "step": "1", "placeholder": "np. 14"},
+            {"name": "attempts", "label": "Próby", "type": "int", "unit": "szt.", "required": True, "min": 0, "step": "1", "placeholder": "np. 16"},
         ],
     },
     "ball_handling": {
         "result_type": "ball_handling",
-        "label": "Prowadzenie piłki (czas i błędy)",
+        "label": "Prowadzenie piłki (czas i błędy kontroli)",
         "fields": [
-            {"name": "time_seconds", "label": "Czas", "type": "float", "unit": "s"},
-            {"name": "errors", "label": "Błędy kontroli", "type": "int", "unit": "szt."},
+            {"name": "time_seconds", "label": "Czas", "type": "float", "unit": "s", "required": True, "min": 0, "step": "0.1", "placeholder": "np. 24.5"},
+            {"name": "errors", "label": "Błędy kontroli", "type": "int", "unit": "szt.", "required": False, "min": 0, "step": "1", "placeholder": "opcjonalnie"},
         ],
     },
     "timed": {
         "result_type": "timed",
         "label": "Ćwiczenie czasowe",
         "fields": [
-            {"name": "time_seconds", "label": "Czas", "type": "float", "unit": "s"},
-            {"name": "distance_meters", "label": "Dystans (opcjonalnie)", "type": "float", "unit": "m"},
-            {"name": "errors", "label": "Błędy (opcjonalnie)", "type": "int", "unit": "szt."},
+            {"name": "time_seconds", "label": "Czas", "type": "float", "unit": "s", "required": True, "min": 0, "step": "0.1", "placeholder": "np. 14.2"},
+            {"name": "distance_meters", "label": "Dystans", "type": "float", "unit": "m", "required": False, "min": 0, "step": "0.5", "placeholder": "opcjonalnie"},
+            {"name": "errors", "label": "Błędy", "type": "int", "unit": "szt.", "required": False, "min": 0, "step": "1", "placeholder": "opcjonalnie"},
+        ],
+    },
+    "repetitions": {
+        "result_type": "repetitions",
+        "label": "Poprawne powtórzenia / próby",
+        "fields": [
+            {"name": "made", "label": "Poprawne powtórzenia", "type": "int", "unit": "szt.", "required": True, "min": 0, "step": "1", "placeholder": "np. 10"},
+            {"name": "attempts", "label": "Próby", "type": "int", "unit": "szt.", "required": True, "min": 0, "step": "1", "placeholder": "np. 12"},
+        ],
+    },
+    "vertical_jump": {
+        "result_type": "vertical_jump",
+        "label": "Wysokość wyskoku",
+        "fields": [
+            {"name": "value", "label": "Wysokość wyskoku", "type": "float", "unit": "cm", "required": True, "min": 0, "step": "0.5", "placeholder": "np. 62.5"},
         ],
     },
     "general": {
         "result_type": "general",
         "label": "Wynik ogólny",
         "fields": [
-            {"name": "duration_seconds", "label": "Czas trwania", "type": "int", "unit": "s"},
-            {"name": "value", "label": "Wynik (opcjonalnie)", "type": "float", "unit": ""},
-            {"name": "unit", "label": "Jednostka (opcjonalnie)", "type": "str", "unit": ""},
+            {"name": "duration_seconds", "label": "Czas trwania", "type": "int", "unit": "s", "required": False, "min": 0, "step": "1", "placeholder": "np. 600"},
+            {"name": "value", "label": "Wynik", "type": "float", "unit": "", "required": False, "min": 0, "step": "0.1", "placeholder": "opcjonalnie"},
+            {"name": "unit", "label": "Jednostka", "type": "str", "unit": "", "required": False, "placeholder": "np. pkt / powt."},
         ],
     },
+}
+
+_DRILL_RESULT_TYPE: dict[str, str] = {
+    # 15 primary drills
+    "bball_three_point_five_spots": "shooting",
+    "bball_free_throw_routine": "shooting",
+    "bball_midrange_pullup": "shooting",
+    "bball_catch_shoot_corner": "shooting",
+    "bball_floater_contact": "shooting",
+    "bball_stationary_crossover": "ball_handling",
+    "bball_hesitation_cone": "ball_handling",
+    "bball_mikan_finish": "shooting",
+    "bball_eurostep_finish": "shooting",
+    "bball_outlet_pass_decision": "passing",
+    "bball_closeout_slide": "timed",
+    "bball_jump_stop_pivot": "repetitions",
+    "bball_lane_agility": "timed",
+    "bball_vertical_reach": "vertical_jump",
+    "bball_live_finishing_read": "shooting",
+    # Extended catalog drills (16-61)
+    "bball_three_spot_form": "shooting",
+    "bball_shootoff_backboard": "shooting",
+    "bball_three_corner_continuous": "shooting",
+    "bball_three_shoot_move": "shooting",
+    "bball_three_make_ten": "general",
+    "bball_three_spot_stepback": "shooting",
+    "bball_free_two_sets": "shooting",
+    "bball_free_makes_before_miss": "general",
+    "bball_midrange_chair": "shooting",
+    "bball_midrange_elbow": "shooting",
+    "bball_midrange_turn": "shooting",
+    "bball_catch_shoot_left_right": "shooting",
+    "bball_catch_shoot_closeout": "shooting",
+    "bball_ball_handler_oneball": "timed",
+    "bball_betweenlegs_alternating": "repetitions",
+    "bball_betweenlegs_walk": "timed",
+    "bball_behindback_stationary": "repetitions",
+    "bball_behindback_fullcourt": "ball_handling",
+    "bball_combo_one_hand": "ball_handling",
+    "bball_attack_closeout": "shooting",
+    "bball_firststep_cones": "timed",
+    "bball_live_oneonone": "shooting",
+    "bball_layup_right": "shooting",
+    "bball_layup_left": "shooting",
+    "bball_reverse_layup": "shooting",
+    "bball_reverse_contact": "shooting",
+    "bball_two_hand_finish": "shooting",
+    "bball_contact_layup": "shooting",
+    "bball_chest_pass_wall": "passing",
+    "bball_bounce_read": "passing",
+    "bball_skip_pass": "passing",
+    "bball_decision_three": "passing",
+    "bball_jump_stop_outlet": "repetitions",
+    "bball_pivot_frontback": "repetitions",
+    "bball_defense_stance": "timed",
+    "bball_defense_slide_reaction": "general",
+    "bball_defense_closeout_drive": "repetitions",
+    "bball_defense_shell": "general",
+    "bball_agility_t_drill": "timed",
+    "bball_rebound_agility": "repetitions",
+    "bball_jump_range": "vertical_jump",
+    "bball_box_jump_soft": "vertical_jump",
+    "bball_shuttle_reaction": "timed",
+    "bball_situational_outlet": "passing",
+    "bball_situational_drivekick": "shooting",
+    "bball_situational_sidepick": "shooting",
 }
 
 _CATEGORY_RESULT_TYPE: dict[str, str] = {
@@ -55,16 +144,19 @@ _CATEGORY_RESULT_TYPE: dict[str, str] = {
     "Rzuty wolne": "shooting",
     "Półdystans": "shooting",
     "Catch and shoot": "shooting",
-    "Wykończenie": "shooting",
+    "Rzuty po koźle": "shooting",
+    "Wykończenia spod kosza": "shooting",
+    "Wykończenia kontaktowe": "shooting",
+    "Layupy prawą i lewą ręką": "shooting",
     "Mechanika i powtarzalność rzutu": "shooting",
-    "Podania i podejmowanie decyzji": "shooting",
     "Sytuacje meczowe": "shooting",
+    "Podania i podejmowanie decyzji": "passing",
     "Ball handling": "ball_handling",
-    "Zmiany kierunku": "ball_handling",
+    "Zmiany kierunku i tempa": "ball_handling",
+    "Footwork": "repetitions",
     "Szybkość i zwinność": "timed",
-    "Praca nóg": "timed",
     "Obrona": "timed",
-    "Atletyka": "general",
+    "Wyskok i przygotowanie atletyczne": "vertical_jump",
 }
 
 
@@ -137,7 +229,12 @@ def _catalog_copy(drill: dict) -> dict:
         )
     result.setdefault("target_pct", None)
     result.setdefault("common_mistakes", [])
-    result_type = result.get("result_type") or _CATEGORY_RESULT_TYPE.get(result.get("category", ""), "general")
+    drill_id = str(result.get("id") or "")
+    result_type = (
+        result.get("result_type")
+        or _DRILL_RESULT_TYPE.get(drill_id)
+        or _CATEGORY_RESULT_TYPE.get(result.get("category", ""), "general")
+    )
     result["result_type"] = result_type
     result["result_schema"] = RESULT_SCHEMAS.get(result_type, RESULT_SCHEMAS["general"])
     return result

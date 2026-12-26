@@ -44,13 +44,36 @@ def _seed_user(name: str = "Alex Example") -> tuple[str, dict[str, str]]:
 
 def test_canonical_drills_have_explicit_result_types_and_schemas():
     drills = list_basketball_drills()
-    assert len(drills) >= 15
-    types = {drill["result_type"] for drill in drills}
-    assert {"shooting", "ball_handling", "timed", "general"}.issubset(types)
+    assert len(drills) == 61
+    expected_primary_15 = {
+        "bball_three_point_five_spots": "shooting",
+        "bball_free_throw_routine": "shooting",
+        "bball_midrange_pullup": "shooting",
+        "bball_catch_shoot_corner": "shooting",
+        "bball_floater_contact": "shooting",
+        "bball_stationary_crossover": "ball_handling",
+        "bball_hesitation_cone": "ball_handling",
+        "bball_mikan_finish": "shooting",
+        "bball_eurostep_finish": "shooting",
+        "bball_outlet_pass_decision": "passing",
+        "bball_closeout_slide": "timed",
+        "bball_jump_stop_pivot": "repetitions",
+        "bball_lane_agility": "timed",
+        "bball_vertical_reach": "vertical_jump",
+        "bball_live_finishing_read": "shooting",
+    }
+    by_id = {drill["id"]: drill for drill in drills}
+    for drill_id, expected_type in expected_primary_15.items():
+        assert by_id[drill_id]["result_type"] == expected_type
+        assert by_id[drill_id]["result_schema"]["result_type"] == expected_type
+
     for drill in drills:
         assert drill["id"]
-        assert drill["result_schema"]["result_type"] == drill["result_type"]
-        assert isinstance(drill["result_schema"]["fields"], list)
+        schema = drill["result_schema"]
+        assert schema["result_type"] == drill["result_type"]
+        assert isinstance(schema["fields"], list) and len(schema["fields"]) >= 1
+        for field in schema["fields"]:
+            assert {"name", "label", "type", "unit", "required"}.issubset(field.keys())
 
 
 def test_basketball_session_lifecycle_typed_results_idempotency_and_history():
@@ -236,3 +259,67 @@ def test_basketball_execution_ui_wiring_in_index_html():
     assert "/basketball-results" in html_text
     assert "evolveBasketballExecutionModal" in html_text
     assert "dData.session_type === 'basketball'" in html_text
+    assert "data-bball-field=" in html_text
+    assert "schemaFields.map" in html_text
+
+
+def test_basketball_schema_validation_rejects_mismatched_and_missing_required_metrics():
+    _, headers = _seed_user("Validator")
+
+    # 1. Passing drill (bball_outlet_pass_decision)
+    start_pass = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_outlet_pass_decision"},
+    )
+    assert start_pass.status_code == 200
+    pass_sid = start_pass.json()["session"]["id"]
+
+    # Reject time_seconds on passing drill
+    bad_metric = client.post(
+        f"/app/training/sessions/{pass_sid}/basketball-results",
+        headers=headers,
+        json={"drill_id": "bball_outlet_pass_decision", "client_id": "p-bad", "time_seconds": 12.0},
+    )
+    assert bad_metric.status_code == 422
+
+    # Valid passing log + complete
+    ok_pass = client.post(
+        f"/app/training/sessions/{pass_sid}/basketball-results",
+        headers=headers,
+        json={"drill_id": "bball_outlet_pass_decision", "client_id": "p-ok", "made": 14, "attempts": 16},
+    )
+    assert ok_pass.status_code == 200
+    assert ok_pass.json()["result"]["result_type"] == "passing"
+    assert client.post(
+        f"/app/training/sessions/{pass_sid}/complete", headers=headers, json={"final_rpe": 6, "notes": ""}
+    ).status_code == 200
+
+    # 2. Vertical jump drill (bball_vertical_reach)
+    start_vj = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_vertical_reach"},
+    )
+    assert start_vj.status_code == 200
+    vj_sid = start_vj.json()["session"]["id"]
+
+    # Reject shooting fields on vertical_jump drill
+    bad_vj = client.post(
+        f"/app/training/sessions/{vj_sid}/basketball-results",
+        headers=headers,
+        json={"drill_id": "bball_vertical_reach", "client_id": "vj-bad", "made": 5, "attempts": 10},
+    )
+    assert bad_vj.status_code == 422
+
+    # Valid vertical_jump log -> unit defaults to "cm"
+    ok_vj = client.post(
+        f"/app/training/sessions/{vj_sid}/basketball-results",
+        headers=headers,
+        json={"drill_id": "bball_vertical_reach", "client_id": "vj-ok", "value": 63.5},
+    )
+    assert ok_vj.status_code == 200
+    assert ok_vj.json()["result"]["result_type"] == "vertical_jump"
+    assert ok_vj.json()["result"]["value"] == 63.5
+    assert ok_vj.json()["result"]["unit"] == "cm"
+    assert ok_vj.json()["result"]["errors"] is None
