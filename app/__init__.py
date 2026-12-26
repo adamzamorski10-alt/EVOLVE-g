@@ -752,11 +752,15 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
     var el = document.getElementById("progBasketballSummary");
     if (!el) return;
 
+    var playerPointGames = games.filter(function(g){ return g.points != null; });
+    var avgPlayerPoints = playerPointGames.length > 0
+      ? (playerPointGames.reduce(function(s, g){ return s + g.points; }, 0) / playerPointGames.length).toFixed(1)
+      : "—";
     var kpiHtml = '<div class="prog-kpi-row">' +
       '<div class="prog-kpi-card">' +
       '<div class="prog-kpi-label">Ostatni mecz</div>' +
-      '<div class="prog-kpi-value">' + (latest ? latest.own_score + ":" + latest.opponent_score : "—") + '</div>' +
-      '<div class="prog-kpi-meta">' + (latest ? latest.opponent + " · " + latest.date : "Brak danych") + '</div>' +
+      '<div class="prog-kpi-value">' + (latest && (latest.own_score != null || latest.opponent_score != null) ? (latest.own_score == null ? "—" : latest.own_score) + ":" + (latest.opponent_score == null ? "—" : latest.opponent_score) : "—") + '</div>' +
+      '<div class="prog-kpi-meta">' + (latest ? escapeHtml(latest.opponent) + " · " + latest.date : "Brak danych") + '</div>' +
       '</div>' +
       '<div class="prog-kpi-card">' +
       '<div class="prog-kpi-label">Mecze w okresie</div>' +
@@ -765,13 +769,13 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       '</div>' +
       '<div class="prog-kpi-card">' +
       '<div class="prog-kpi-label">Śr. punkty/mecz</div>' +
-      '<div class="prog-kpi-value">' + (games.length > 0 ? (games.reduce(function(s,g){return s + (g.own_score||0),0}) / games.length).toFixed(1) : "—") + '</div>' +
-      '<div class="prog-kpi-meta">Box Score</div>' +
+      '<div class="prog-kpi-value">' + avgPlayerPoints + '</div>' +
+      '<div class="prog-kpi-meta">' + (playerPointGames.length > 0 ? ("Box Score · " + playerPointGames.length + " meczów") : "Brak danych zawodnika") + '</div>' +
       '</div>' +
       '<div class="prog-kpi-card">' +
       '<div class="prog-kpi-label">Treningi koszykarskie</div>' +
-      '<div class="prog-kpi-value">' + (training.attempts || 0) + '</div>' +
-      '<div class="prog-kpi-meta">' + (training.observations || 0) + " obserwacji" + '</div>' +
+      '<div class="prog-kpi-value">' + (summary.drill_observations || 0) + '</div>' +
+      '<div class="prog-kpi-meta">' + (training.observations ? ("drille · shot tracker: " + (training.attempts || 0) + " prób") : "wyniki drillów") + '</div>' +
       '</div>' +
       '</div>' +
       '<div style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5;">' +
@@ -784,21 +788,21 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
     kpiHtml += '<div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Przegląd wydajności</div><div style="font-size:12px;color:var(--muted);">Ostatnie wyniki i forma</div></div>';
     kpiHtml += '<div class="prog-card-body" id="progSummaryOverview"></div></div>';
 
-    var pointsData = games.map(function(g, i){ return {value: g.own_score || 0, label: g.date} });
+    var pointsData = playerPointGames.slice().reverse().map(function(g){ return {value: g.points, label: g.date}; });
     kpiHtml += '<div class="prog-card prog-card-tall">';
-    kpiHtml += '<div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Trendy punktów</div><div style="font-size:12px;color:var(--muted);">Punkty w kolejnych meczach</div></div>';
+    kpiHtml += '<div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Trendy punktów</div><div style="font-size:12px;color:var(--muted);">Punkty zawodnika w kolejnych meczach (Box Score)</div></div>';
     kpiHtml += '<div class="prog-card-body">';
     kpiHtml += pointsData.length >= 2 ? progSparkline(pointsData, null, 100, "#00E5FF") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak wystarczających danych do wyznaczenia trendu.</div>';
     kpiHtml += '</div></div>';
 
     var shootData = ["two","three","free_throw"].map(function(key){
       var item = gameShooting[key] || {};
-      return {value: item.pct == null ? 0 : item.pct, label: key === "two" ? "2 pkt" : key === "three" ? "3 pkt" : "Rzuty wolne"};
-    });
+      return {value: item.pct, label: key === "two" ? "2 pkt" : key === "three" ? "3 pkt" : "Rzuty wolne"};
+    }).filter(function(d){ return d.value != null; });
     kpiHtml += '<div class="prog-card prog-card-tall">';
     kpiHtml += '<div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Skuteczność rzutowa</div><div style="font-size:12px;color:var(--muted);">2 punkty, 3 punkty, rzuty wolne</div></div>';
     kpiHtml += '<div class="prog-card-body">';
-    kpiHtml += shootData.some(function(d){return d.value > 0;}) ? progBarChart(shootData, null, 160, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:50px;">Brak danych rzutowych z meczów.</div>';
+    kpiHtml += shootData.length > 0 ? progBarChart(shootData, null, 160, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:50px;">Brak danych rzutowych z meczów.</div>';
     kpiHtml += '</div></div>';
     kpiHtml += '</div>';
 
@@ -865,11 +869,11 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       shootHtml += '<div class="prog-grid prog-grid-2" style="margin-bottom:20px;">';
       shootHtml += '<div class="prog-col prog-col-left">';
       shootHtml += '<div class="prog-card prog-card-tall"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Skuteczność w meczach</div><div style="font-size:12px;color:var(--muted);">2P, 3P, FT — trafienia i próby</div></div><div class="prog-card-body">';
-      shootHtml += shootData.some(function(d){return d.value > 0;}) ? progBarChart(shootData, null, 200, "#00E5FF") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:60px;">Brak danych rzutowych z meczów.</div>';
+      shootHtml += shootData.length > 0 ? progBarChart(shootData, null, 200, "#00E5FF") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:60px;">Brak danych rzutowych z meczów.</div>';
       shootHtml += '</div></div>';
-      var zoneData = (training.zones || []).map(function(z){ return {value: z.pct == null ? 0 : z.pct, label: z.zone || "nieokreślona"} });
+      var zoneData = (training.zones || []).filter(function(z){ return z.pct != null; }).map(function(z){ return {value: z.pct, label: z.zone || "nieokreślona"}; });
       shootHtml += '<div class="prog-card prog-card-tall"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Skuteczność treningowa</div><div style="font-size:12px;color:var(--muted);">Strefy rzutowe z shot trackera</div></div><div class="prog-card-body">';
-      shootHtml += zoneData.some(function(d){return d.value > 0;}) ? progBarChart(zoneData, null, 200, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:60px;">Brak danych treningowych rzutów.</div>';
+      shootHtml += zoneData.length > 0 ? progBarChart(zoneData, null, 200, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:60px;">Brak danych treningowych rzutów.</div>';
       shootHtml += '</div></div>';
       shootHtml += '</div>';
       shootHtml += '<div class="prog-col prog-col-right">';
@@ -911,26 +915,26 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       } else { physHtml += '<div style="font-size:12px;color:var(--muted);margin-top:20px;text-align:center;">Brak pomiarów. EVOLVE nie dodaje fikcyjnych testów ani wyników.</div>'; }
       physHtml += '</div></div>';
 
-      var sjhData = physical.history.map(function(r){ return {value: r.standing_jump_height == null ? 0 : r.standing_jump_height, label: r.date} });
-      var ajhData = physical.history.map(function(r){ return {value: r.approach_jump_height == null ? 0 : r.approach_jump_height, label: r.date} });
-      var sjrData = physical.history.map(function(r){ return {value: r.standing_jump_reach == null ? 0 : r.standing_jump_reach, label: r.date} });
-      var ajrData = physical.history.map(function(r){ return {value: r.approach_jump_reach == null ? 0 : r.approach_jump_reach, label: r.date} });
+      var sjhData = physical.history.filter(function(r){ return r.standing_jump_height != null; }).map(function(r){ return {value: r.standing_jump_height, label: r.date}; });
+      var ajhData = physical.history.filter(function(r){ return r.approach_jump_height != null; }).map(function(r){ return {value: r.approach_jump_height, label: r.date}; });
+      var sjrData = physical.history.filter(function(r){ return r.standing_jump_reach != null; }).map(function(r){ return {value: r.standing_jump_reach, label: r.date}; });
+      var ajrData = physical.history.filter(function(r){ return r.approach_jump_reach != null; }).map(function(r){ return {value: r.approach_jump_reach, label: r.date}; });
 
       physHtml += '<div class="prog-grid prog-grid-2" style="margin-top:16px;">';
       physHtml += '<div class="prog-col prog-col-left">';
       physHtml += '<div class="prog-card prog-card-tall"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Wyskok z miejsca</div><div style="font-size:12px;color:var(--muted);">Historia zmian w cm</div></div><div class="prog-card-body">';
-      physHtml += sjhData.some(function(d){return d.value > 0;}) ? progSparkline(sjhData, null, 100, "#00E5FF") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
+      physHtml += sjhData.length > 0 ? progSparkline(sjhData, null, 100, "#00E5FF") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
       physHtml += '</div></div>';
       physHtml += '<div class="prog-card prog-card-tall"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Wyskok z rozbiegu</div><div style="font-size:12px;color:var(--muted);">Historia zmian w cm</div></div><div class="prog-card-body">';
-      physHtml += ajhData.some(function(d){return d.value > 0;}) ? progSparkline(ajhData, null, 100, "#00E5FF") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
+      physHtml += ajhData.length > 0 ? progSparkline(ajhData, null, 100, "#00E5FF") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
       physHtml += '</div></div>';
       physHtml += '</div>';
       physHtml += '<div class="prog-col prog-col-right">';
       physHtml += '<div class="prog-card prog-card-tall"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Reach: z miejsca</div><div style="font-size:12px;color:var(--muted);">Zasięg wyskokowy z miejsca</div></div><div class="prog-card-body">';
-      physHtml += sjrData.some(function(d){return d.value > 0;}) ? progSparkline(sjrData, null, 100, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
+      physHtml += sjrData.length > 0 ? progSparkline(sjrData, null, 100, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
       physHtml += '</div></div>';
       physHtml += '<div class="prog-card prog-card-tall"><div class="prog-card-head"><div style="font-weight:700;font-size:16px;">Reach: z rozbiegu</div><div style="font-size:12px;color:var(--muted);">Zasięg wyskokowy z rozbiegu</div></div><div class="prog-card-body">';
-      physHtml += ajrData.some(function(d){return d.value > 0;}) ? progSparkline(ajrData, null, 100, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
+      physHtml += ajrData.length > 0 ? progSparkline(ajrData, null, 100, "#7C3AED") : '<div style="color:var(--muted);font-size:12px;text-align:center;padding-top:30px;">Brak danych.</div>';
       physHtml += '</div></div>';
       physHtml += '</div></div>';
       physicalPanelEl.innerHTML = physHtml;
@@ -943,8 +947,26 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       if (drills.length) {
         drillsHtml += drills.map(function(drill) {
           var latest = drill.history[drill.history.length - 1] || {};
-          var result = latest.accuracy_pct != null ? latest.accuracy_pct + "%" : (latest.time_seconds != null ? latest.time_seconds + " s" : "Brak standaryzowanego wyniku");
-          return '<div class="prog-item" style="padding:12px;border-bottom:1px solid var(--border);"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><div style="min-width:0;"><div style="font-weight:700;">' + escapeHtml(drill.name) + '</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">' + escapeHtml(drill.category) + ' · ' + drill.observations + ' wykonanie/a</div></div><div style="text-align:right;"><div style="font-size:13px;font-weight:700;">' + escapeHtml(result) + '</div><span class="prog-tag prog-tag-' + (drill.sufficient ? "ok" : "low") + '" style="margin-top:4px;display:inline-block;">' + (drill.sufficient ? "wystarczająca próba" : "mała próba") + '</span></div></div></div>';
+          var result;
+          if (typeof window._formatBasketballAttemptSummary === "function") {
+            result = window._formatBasketballAttemptSummary({
+              result_type: latest.result_type || drill.result_type,
+              made: latest.success_count,
+              attempts: latest.total_attempts,
+              errors: latest.errors,
+              time_seconds: latest.time_seconds,
+              distance_meters: latest.distance_meters,
+              duration_seconds: latest.duration_seconds,
+              value: latest.value,
+              unit: latest.unit,
+              rpe: latest.rpe,
+              metrics: latest.metrics || {}
+            });
+          } else {
+            result = latest.accuracy_pct != null ? latest.accuracy_pct + "%" : (latest.time_seconds != null ? latest.time_seconds + " s" : (latest.value != null ? latest.value + (latest.unit ? " " + latest.unit : "") : "Brak standaryzowanego wyniku"));
+          }
+          var sourceLabel = (drill.sources && drill.sources.length) ? (" · źródła: " + drill.sources.join(", ")) : "";
+          return '<div class="prog-item" style="padding:12px;border-bottom:1px solid var(--border);"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><div style="min-width:0;"><div style="font-weight:700;">' + escapeHtml(drill.name) + '</div><div style="font-size:11px;color:var(--muted);margin-top:2px;">' + escapeHtml(drill.category) + ' · ' + drill.observations + ' wykonanie/a' + escapeHtml(sourceLabel) + '</div></div><div style="text-align:right;"><div style="font-size:13px;font-weight:700;">' + escapeHtml(result) + '</div><span class="prog-tag prog-tag-' + (drill.sufficient ? "ok" : "low") + '" style="margin-top:4px;display:inline-block;">' + (drill.sufficient ? "wystarczająca próba" : "mała próba") + '</span></div></div></div>';
         }).join("");
       } else { drillsHtml += '<div style="font-size:12px;color:var(--muted);margin-top:20px;text-align:center;">Brak wykonanych drillów. Nie pokazujemy pustych wykresów ani wymyślonych trendów.</div>'; }
       drillsHtml += '</div></div>';

@@ -371,3 +371,186 @@ def test_basketball_analytics_rejects_invalid_ranges():
         params={"period_start": "2026-04-01", "period_end": "2026-03-01"},
     )
     assert response.status_code == 422
+
+
+def test_basketball_analytics_includes_stage2_results_without_errors_and_metrics_json():
+    user_id, headers = _seed_user()
+    today_iso = date.today().isoformat()
+
+    # 1. Passing with decisions (no errors field!)
+    s_pass = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_bounce_read"},
+    )
+    assert s_pass.status_code == 200, s_pass.text
+    sid_pass = s_pass.json()["session"]["id"]
+    r_pass = client.post(
+        f"/app/training/sessions/{sid_pass}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_bounce_read",
+            "client_id": "stage3-pass-1",
+            "metrics": {"made": 12, "attempts": 15, "correct_decisions": 10, "decision_attempts": 12},
+            "rpe": 6,
+        },
+    )
+    assert r_pass.status_code == 200, r_pass.text
+    assert r_pass.json()["result"]["errors"] is None
+    assert client.post(
+        f"/app/training/sessions/{sid_pass}/complete",
+        headers=headers,
+        json={"final_rpe": 6, "notes": ""},
+    ).status_code == 200
+
+    # 2. Ball handling without errors field
+    s_bh = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_stationary_crossover"},
+    )
+    assert s_bh.status_code == 200, s_bh.text
+    sid_bh = s_bh.json()["session"]["id"]
+    r_bh = client.post(
+        f"/app/training/sessions/{sid_bh}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_stationary_crossover",
+            "client_id": "stage3-bh-1",
+            "metrics": {"time_seconds": 23.4},
+            "rpe": 7,
+        },
+    )
+    assert r_bh.status_code == 200, r_bh.text
+    assert r_bh.json()["result"]["errors"] is None
+    assert client.post(
+        f"/app/training/sessions/{sid_bh}/complete",
+        headers=headers,
+        json={"final_rpe": 7, "notes": ""},
+    ).status_code == 200
+
+    # 3. Vertical jump with landing stability (no errors)
+    s_vj = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_jump_range"},
+    )
+    assert s_vj.status_code == 200, s_vj.text
+    sid_vj = s_vj.json()["session"]["id"]
+    r_vj = client.post(
+        f"/app/training/sessions/{sid_vj}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_jump_range",
+            "client_id": "stage3-vj-1",
+            "metrics": {"value": 61.5, "landing_stability": 4},
+        },
+    )
+    assert r_vj.status_code == 200, r_vj.text
+    assert client.post(
+        f"/app/training/sessions/{sid_vj}/complete",
+        headers=headers,
+        json={"final_rpe": 6, "notes": ""},
+    ).status_code == 200
+
+    # 4. Target attempts (10 makes) - must NOT compute fake accuracy_pct
+    s_ta = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_three_make_ten"},
+    )
+    assert s_ta.status_code == 200, s_ta.text
+    sid_ta = s_ta.json()["session"]["id"]
+    r_ta = client.post(
+        f"/app/training/sessions/{sid_ta}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_three_make_ten",
+            "client_id": "stage3-ta-1",
+            "metrics": {"attempts": 17},
+        },
+    )
+    assert r_ta.status_code == 200, r_ta.text
+    assert client.post(
+        f"/app/training/sessions/{sid_ta}/complete",
+        headers=headers,
+        json={"final_rpe": 7, "notes": ""},
+    ).status_code == 200
+
+    # 5. Legacy DrillResultDB record coexists without double-counting
+    with Session(engine) as session:
+        session.add(DrillResultDB(
+            user_id=user_id,
+            drill_name="Crossover w miejscu",
+            drill_category="Ball handling",
+            drill_sport="Koszykówka",
+            session_date=date.today(),
+            success_count=0,
+            total_attempts=0,
+            time_seconds=25.0,
+            rpe=6,
+        ))
+        session.commit()
+
+    response = client.get(
+        "/app/basketball/analytics",
+        headers=headers,
+        params={"period_start": today_iso, "period_end": today_iso},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+
+    assert body["summary"]["drill_observations"] == 5
+    by_id = {item["drill_id"]: item for item in body["drills"]["drills"]}
+    assert "bball_bounce_read" in by_id
+    assert by_id["bball_bounce_read"]["sources"] == ["training_basketball"]
+    pass_entry = by_id["bball_bounce_read"]["history"][0]
+    assert pass_entry["result_type"] == "passing_with_decisions"
+    assert pass_entry["accuracy_pct"] == 80.0
+    assert pass_entry["metrics"]["correct_decisions"] == 10
+    assert pass_entry["errors"] is None
+
+    # Legacy + Stage 2 crossover stay distinct entries in history (no double counting of same row)
+    xo = by_id["bball_stationary_crossover"]
+    assert xo["observations"] == 2
+    assert xo["sources"] == ["drill", "training_basketball"]
+
+    # Target attempts must keep accuracy_pct None
+    ta_entry = by_id["bball_three_make_ten"]["history"][0]
+    assert ta_entry["result_type"] == "target_attempts"
+    assert ta_entry["accuracy_pct"] is None
+    assert ta_entry["total_attempts"] == 17
+
+    # Vertical jump preserves value, unit, and landing_stability
+    vj_entry = by_id["bball_jump_range"]["history"][0]
+    assert vj_entry["value"] == 61.5
+    assert vj_entry["unit"] == "cm"
+    assert vj_entry["metrics"]["landing_stability"] == 4
+
+    # Skills reflect real records and keep rating=None
+    skills = {item["name"]: item for item in body["skills"]}
+    assert skills["Podania i decyzje"]["observations"] == 1
+    assert skills["Podania i decyzje"]["sources"] == ["training_basketball"]
+    assert skills["Ball handling"]["observations"] == 1
+    assert skills["Ball handling"]["sources"] == ["training_basketball"]
+    assert skills["Wyskok i atletyka"]["observations"] == 1
+    assert skills["Wyskok i atletyka"]["sources"] == ["training_basketball"]
+    assert all(item["rating"] is None for item in body["skills"])
+
+
+def test_active_progress_ui_uses_player_points_and_preserves_null():
+    from pathlib import Path
+
+    init_src = Path("app/__init__.py").read_text(encoding="utf-8")
+    assert "g.own_score||0" not in init_src
+    assert "g.own_score || 0" not in init_src
+    assert "item.pct == null ? 0" not in init_src
+    assert "z.pct == null ? 0" not in init_src
+    assert "r.standing_jump_height == null ? 0" not in init_src
+    assert "r.approach_jump_height == null ? 0" not in init_src
+    assert "r.standing_jump_reach == null ? 0" not in init_src
+    assert "r.approach_jump_reach == null ? 0" not in init_src
+    assert "playerPointGames" in init_src
+    assert "return {value: g.points, label: g.date};" in init_src
+    assert "window._formatBasketballAttemptSummary" in init_src
+
