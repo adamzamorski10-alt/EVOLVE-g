@@ -13,6 +13,60 @@ LEVEL_BEGINNER = "beginner"
 LEVEL_INTERMEDIATE = "intermediate"
 LEVEL_ADVANCED = "advanced"
 
+RESULT_SCHEMAS: dict[str, dict] = {
+    "shooting": {
+        "result_type": "shooting",
+        "label": "Skuteczność (trafienia / próby)",
+        "fields": [
+            {"name": "made", "label": "Trafienia", "type": "int", "unit": "szt."},
+            {"name": "attempts", "label": "Próby", "type": "int", "unit": "szt."},
+        ],
+    },
+    "ball_handling": {
+        "result_type": "ball_handling",
+        "label": "Prowadzenie piłki (czas i błędy)",
+        "fields": [
+            {"name": "time_seconds", "label": "Czas", "type": "float", "unit": "s"},
+            {"name": "errors", "label": "Błędy kontroli", "type": "int", "unit": "szt."},
+        ],
+    },
+    "timed": {
+        "result_type": "timed",
+        "label": "Ćwiczenie czasowe",
+        "fields": [
+            {"name": "time_seconds", "label": "Czas", "type": "float", "unit": "s"},
+            {"name": "distance_meters", "label": "Dystans (opcjonalnie)", "type": "float", "unit": "m"},
+            {"name": "errors", "label": "Błędy (opcjonalnie)", "type": "int", "unit": "szt."},
+        ],
+    },
+    "general": {
+        "result_type": "general",
+        "label": "Wynik ogólny",
+        "fields": [
+            {"name": "duration_seconds", "label": "Czas trwania", "type": "int", "unit": "s"},
+            {"name": "value", "label": "Wynik (opcjonalnie)", "type": "float", "unit": ""},
+            {"name": "unit", "label": "Jednostka (opcjonalnie)", "type": "str", "unit": ""},
+        ],
+    },
+}
+
+_CATEGORY_RESULT_TYPE: dict[str, str] = {
+    "Rzuty za 3 punkty": "shooting",
+    "Rzuty wolne": "shooting",
+    "Półdystans": "shooting",
+    "Catch and shoot": "shooting",
+    "Wykończenie": "shooting",
+    "Mechanika i powtarzalność rzutu": "shooting",
+    "Podania i podejmowanie decyzji": "shooting",
+    "Sytuacje meczowe": "shooting",
+    "Ball handling": "ball_handling",
+    "Zmiany kierunku": "ball_handling",
+    "Szybkość i zwinność": "timed",
+    "Praca nóg": "timed",
+    "Obrona": "timed",
+    "Atletyka": "general",
+}
+
 
 def _drill(
     *,
@@ -83,6 +137,9 @@ def _catalog_copy(drill: dict) -> dict:
         )
     result.setdefault("target_pct", None)
     result.setdefault("common_mistakes", [])
+    result_type = result.get("result_type") or _CATEGORY_RESULT_TYPE.get(result.get("category", ""), "general")
+    result["result_type"] = result_type
+    result["result_schema"] = RESULT_SCHEMAS.get(result_type, RESULT_SCHEMAS["general"])
     return result
 
 

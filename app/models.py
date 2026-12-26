@@ -639,6 +639,9 @@ class SportAttemptDB(SQLModel, table=True):
 
     id: Optional[str] = Field(default_factory=lambda: str(_uuid_mod.uuid4()), primary_key=True)
     user_id: str = Field(foreign_key="users.id", index=True)
+    session_id: Optional[str] = Field(default=None, foreign_key="training_sessions.id", index=True)
+    drill_id: Optional[str] = Field(default=None, index=True)
+    result_type: Optional[str] = Field(default=None, max_length=30)
     attempt_date: date = Field(default_factory=date.today, index=True)
     source: str = Field(default="manual", index=True)
     test_run_id: Optional[str] = Field(default=None, index=True)
@@ -647,6 +650,10 @@ class SportAttemptDB(SQLModel, table=True):
     made: Optional[int] = None
     attempts: Optional[int] = None
     errors: Optional[int] = None
+    time_seconds: Optional[float] = None
+    distance_meters: Optional[float] = None
+    duration_seconds: Optional[int] = None
+    rpe: Optional[int] = Field(default=None, ge=1, le=10)
     value: Optional[float] = None
     unit: Optional[str] = None
     drill_name: Optional[str] = None
@@ -658,6 +665,9 @@ class SportAttemptDB(SQLModel, table=True):
         return {
             "id": self.id,
             "user_id": self.user_id,
+            "session_id": self.session_id,
+            "drill_id": self.drill_id,
+            "result_type": self.result_type,
             "date": self.attempt_date.isoformat(),
             "source": self.source,
             "test_run_id": self.test_run_id,
@@ -666,6 +676,10 @@ class SportAttemptDB(SQLModel, table=True):
             "made": self.made,
             "attempts": self.attempts,
             "errors": self.errors,
+            "time_seconds": self.time_seconds,
+            "distance_meters": self.distance_meters,
+            "duration_seconds": self.duration_seconds,
+            "rpe": self.rpe,
             "value": self.value,
             "unit": self.unit,
             "drill_name": self.drill_name,

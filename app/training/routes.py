@@ -16,10 +16,11 @@ def _today_warsaw() -> date:
     """Return the current date in Europe/Warsaw timezone."""
     return datetime.now(_TZ_WARSAW).date()
 
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session, select, update
 
@@ -27,10 +28,11 @@ from app.auth.dependencies import get_current_user
 from app.database import get_session
 from app.decision_engine import training_start_allowed
 from app.decision_service import decision_for_user
-from app.models import AdaptivePlanRevisionDB, AssessmentDB, DailyLogDB, ExerciseProgressionDB, ExerciseResultDB, TrainingSessionDB, TrainingSetResultDB, UserDB
+from app.models import AdaptivePlanRevisionDB, AssessmentDB, DailyLogDB, ExerciseProgressionDB, ExerciseResultDB, SportAttemptDB, TrainingSessionDB, TrainingSetResultDB, UserDB
 from app.plan.routes import _assessment_inputs, _fingerprint, _profile_inputs
 from app.recovery.routes import evaluate_recovery, recovery_for_date
 from app.schemas import TrainingCompleteRequest, TrainingSetResultRequest
+from app.sports.drills import get_basketball_drill
 from app.training.adaptation import ADAPTATION_ALGORITHM, adapt_exercise
 from app.training.evaluation import evaluate_exercise
 
@@ -169,16 +171,23 @@ def _normalize_plan_item(item: dict[str, Any], index: int) -> dict[str, Any]:
     return normalized
 
 
-def _serialize_session(session: TrainingSessionDB, sets: list[TrainingSetResultDB]) -> dict:
-    return {
+def _serialize_session(
+    session: TrainingSessionDB,
+    sets: list[TrainingSetResultDB],
+    drill_results: Optional[list[SportAttemptDB]] = None,
+) -> dict:
+    planned = session.planned_snapshot()
+    session_type = planned.get("session_type") or "strength"
+    payload = {
         "id": session.id,
+        "session_type": session_type,
         "session_date": session.session_date.isoformat(),
         "status": session.status,
         "started_at": session.started_at.isoformat(),
         "completed_at": session.completed_at.isoformat() if session.completed_at else None,
         "final_rpe": session.final_rpe,
         "notes": session.notes,
-        "planned": session.planned_snapshot(),
+        "planned": planned,
         "sets": [
             {
                 "id": item.id,
@@ -198,6 +207,39 @@ def _serialize_session(session: TrainingSessionDB, sets: list[TrainingSetResultD
             for item in sets
         ],
     }
+    if drill_results is not None:
+        payload["drill_results"] = [item.to_dict() for item in drill_results]
+    return payload
+
+
+def _session_drill_results(session: Session, user_id: str, session_id: str) -> list[SportAttemptDB]:
+    return list(
+        session.exec(
+            select(SportAttemptDB)
+            .where(SportAttemptDB.session_id == session_id)
+            .where(SportAttemptDB.user_id == user_id)
+            .order_by(SportAttemptDB.created_at.asc())
+        ).all()
+    )
+
+
+class BasketballSessionStartRequest(BaseModel):
+    drill_id: str = Field(min_length=1, max_length=120)
+
+
+class BasketballDrillResultRequest(BaseModel):
+    drill_id: str = Field(min_length=1, max_length=120)
+    client_id: str = Field(min_length=1, max_length=120)
+    made: Optional[int] = Field(default=None, ge=0, le=5000)
+    attempts: Optional[int] = Field(default=None, ge=0, le=5000)
+    errors: Optional[int] = Field(default=None, ge=0, le=1000)
+    time_seconds: Optional[float] = Field(default=None, ge=0, le=36000)
+    distance_meters: Optional[float] = Field(default=None, ge=0, le=50000)
+    duration_seconds: Optional[int] = Field(default=None, ge=0, le=36000)
+    value: Optional[float] = Field(default=None, ge=0, le=100000)
+    unit: Optional[str] = Field(default=None, max_length=30)
+    rpe: Optional[int] = Field(default=None, ge=1, le=10)
+    notes: str = Field(default="", max_length=1000)
 
 
 def _load_base_plan(user: UserDB) -> dict:
@@ -476,6 +518,29 @@ def get_training_history(
     )
     result = []
     for row in rows:
+        planned = row.planned_snapshot()
+        session_type = planned.get("session_type") or "strength"
+        if session_type == "basketball":
+            attempts = _session_drill_results(session, user.id, row.id)
+            drill_info = planned.get("drill") or {}
+            drill_names = sorted({item.drill_name for item in attempts if item.drill_name})
+            if not drill_names and drill_info.get("name"):
+                drill_names = [str(drill_info["name"])]
+            result.append({
+                "session_id": row.id,
+                "session_type": "basketball",
+                "session_date": row.session_date.isoformat(),
+                "completed_at": row.completed_at.isoformat() if row.completed_at else None,
+                "final_rpe": row.final_rpe,
+                "planned_sets": max(1, len(attempts)),
+                "completed_sets": len(attempts),
+                "completion_pct": 100.0 if attempts else 0,
+                "exercise_count": len(drill_names),
+                "exercises": drill_names,
+                "notes": row.notes,
+                "drill_results": [item.to_dict() for item in attempts],
+            })
+            continue
         sets = list(
             session.exec(
                 select(TrainingSetResultDB)
@@ -484,11 +549,11 @@ def get_training_history(
                 .where(TrainingSetResultDB.completed == True)
             ).all()
         )
-        planned = row.planned_snapshot()
         planned_sets = sum(max(0, int(item.get("sets") or 0)) for item in planned.get("exercises", []) if isinstance(item, dict))
         exercise_names = sorted({item.exercise_name for item in sets})
         result.append({
             "session_id": row.id,
+            "session_type": "strength",
             "session_date": row.session_date.isoformat(),
             "completed_at": row.completed_at.isoformat() if row.completed_at else None,
             "final_rpe": row.final_rpe,
@@ -583,6 +648,9 @@ def get_training_history_detail(
     ).first()
     if not row or row.status != "completed":
         raise HTTPException(status_code=404, detail="Ukończona sesja treningowa nie istnieje")
+    if (row.planned_snapshot().get("session_type") or "strength") == "basketball":
+        attempts = _session_drill_results(session, user.id, row.id)
+        return _serialize_session(row, [], drill_results=attempts)
     sets = list(session.exec(
         select(TrainingSetResultDB)
         .where(TrainingSetResultDB.session_id == row.id)
@@ -1164,6 +1232,170 @@ def start_training_session(
     return {"status": "started", "session": _serialize_session(new_session, [])}
 
 
+@router.post("/sessions/basketball/start")
+def start_basketball_session(
+    payload: BasketballSessionStartRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    drill = get_basketball_drill(payload.drill_id.strip())
+    if not drill:
+        raise HTTPException(status_code=404, detail="Nie znaleziono drilla w kanonicznym katalogu")
+
+    target_date = _today_warsaw()
+    try:
+        claimed_user = session.exec(
+            update(UserDB)
+            .where(UserDB.id == user.id)
+            .values(updated_at=UserDB.updated_at)
+        ).rowcount
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Rozpoczęcie sesji jest chwilowo zablokowane — spróbuj ponownie",
+        ) from exc
+    if claimed_user != 1:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Nie udało się zarezerwować rozpoczęcia sesji")
+
+    active = session.exec(
+        select(TrainingSessionDB)
+        .where(TrainingSessionDB.user_id == user.id)
+        .where(TrainingSessionDB.session_date == target_date)
+        .where(TrainingSessionDB.status == "active")
+    ).first()
+    if active:
+        active_planned = active.planned_snapshot()
+        if (active_planned.get("session_type") or "strength") != "basketball":
+            raise HTTPException(
+                status_code=409,
+                detail="Masz już aktywną sesję siłową na dziś — zakończ ją przed rozpoczęciem drilla koszykarskiego.",
+            )
+        active_drill = active_planned.get("drill") or {}
+        if active_drill.get("id") == drill["id"]:
+            attempts = _session_drill_results(session, user.id, active.id)
+            return {"status": "resumed", "session": _serialize_session(active, [], drill_results=attempts)}
+        raise HTTPException(
+            status_code=409,
+            detail=f"Masz już aktywną sesję koszykarską ({active_drill.get('name') or 'drill'}) — zakończ ją przed rozpoczęciem kolejnego drilla.",
+        )
+
+    snapshot = {
+        "session_type": "basketball",
+        "session_date": target_date.isoformat(),
+        "day_label": _DAY_LABELS[target_date.weekday()],
+        "drill": drill,
+        "exercises": [],
+    }
+    new_session = TrainingSessionDB(
+        user_id=user.id,
+        session_date=target_date,
+        status="active",
+        planned_snapshot_json=json.dumps(snapshot, ensure_ascii=False),
+    )
+    session.add(new_session)
+    try:
+        session.commit()
+        session.refresh(new_session)
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się rozpocząć sesji koszykarskiej") from exc
+
+    return {"status": "started", "session": _serialize_session(new_session, [], drill_results=[])}
+
+
+@router.post("/sessions/{session_id}/basketball-results")
+def log_basketball_session_result(
+    session_id: str,
+    payload: BasketballDrillResultRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = _owned_session(session, user, session_id)
+    if row.status != "active":
+        raise HTTPException(status_code=409, detail="Zakończona sesja nie może być edytowana")
+    planned = row.planned_snapshot()
+    if (planned.get("session_type") or "strength") != "basketball":
+        raise HTTPException(status_code=409, detail="Ta sesja nie jest sesją koszykarską")
+
+    drill = get_basketball_drill(payload.drill_id.strip())
+    if not drill:
+        raise HTTPException(status_code=404, detail="Nie znaleziono drilla w kanonicznym katalogu")
+    planned_drill = planned.get("drill") or {}
+    if planned_drill.get("id") and planned_drill["id"] != drill["id"]:
+        raise HTTPException(status_code=422, detail="Drill nie pasuje do rozpoczętej sesji")
+
+    if payload.made is not None and payload.attempts is not None and payload.made > payload.attempts:
+        raise HTTPException(status_code=422, detail="Liczba trafień nie może przekraczać liczby prób")
+
+    has_metric = any(
+        val is not None
+        for val in (
+            payload.made,
+            payload.attempts,
+            payload.errors,
+            payload.time_seconds,
+            payload.distance_meters,
+            payload.duration_seconds,
+            payload.value,
+        )
+    )
+    if not has_metric and not payload.notes.strip():
+        raise HTTPException(status_code=422, detail="Podaj przynajmniej jedną metrykę wykonania lub notatkę")
+
+    existing = session.exec(
+        select(SportAttemptDB)
+        .where(SportAttemptDB.user_id == user.id)
+        .where(SportAttemptDB.client_id == payload.client_id)
+    ).first()
+    if existing:
+        if existing.session_id != row.id:
+            raise HTTPException(status_code=409, detail="Ten client_id został już użyty w innej sesji")
+        return {"status": "ok", "idempotent": True, "result": existing.to_dict()}
+
+    attempt = SportAttemptDB(
+        user_id=user.id,
+        session_id=row.id,
+        drill_id=drill["id"],
+        result_type=drill["result_type"],
+        attempt_date=row.session_date,
+        source="training_basketball",
+        category=drill["category"],
+        made=payload.made,
+        attempts=payload.attempts,
+        errors=payload.errors,
+        time_seconds=payload.time_seconds,
+        distance_meters=payload.distance_meters,
+        duration_seconds=payload.duration_seconds,
+        rpe=payload.rpe,
+        value=payload.value,
+        unit=(payload.unit or "").strip() or None,
+        drill_name=drill["name"],
+        notes=payload.notes.strip(),
+        client_id=payload.client_id,
+    )
+    session.add(attempt)
+    try:
+        session.commit()
+        session.refresh(attempt)
+    except IntegrityError:
+        session.rollback()
+        existing = session.exec(
+            select(SportAttemptDB)
+            .where(SportAttemptDB.user_id == user.id)
+            .where(SportAttemptDB.client_id == payload.client_id)
+        ).first()
+        if existing and existing.session_id == row.id:
+            return {"status": "ok", "idempotent": True, "result": existing.to_dict()}
+        raise HTTPException(status_code=409, detail="Konflikt zapisu wyniku drilla")
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zapisać wyniku drilla") from exc
+
+    return {"status": "ok", "idempotent": False, "result": attempt.to_dict()}
+
+
 @router.get("/sessions/{session_id}")
 def get_training_session(
     session_id: str,
@@ -1171,6 +1403,9 @@ def get_training_session(
     session: Session = Depends(get_session),
 ):
     row = _owned_session(session, user, session_id)
+    if (row.planned_snapshot().get("session_type") or "strength") == "basketball":
+        attempts = _session_drill_results(session, user.id, row.id)
+        return {"session": _serialize_session(row, [], drill_results=attempts)}
     sets = list(
         session.exec(
             select(TrainingSetResultDB)
@@ -3821,7 +4056,11 @@ def complete_training_session(
     session: Session = Depends(get_session),
 ):
     row = _owned_session(session, user, session_id)
+    is_basketball = (row.planned_snapshot().get("session_type") or "strength") == "basketball"
     if row.status == "completed":
+        if is_basketball:
+            attempts = _session_drill_results(session, user.id, row.id)
+            return {"status": "already_completed", "session": _serialize_session(row, [], drill_results=attempts)}
         sets = list(
             session.exec(
                 select(TrainingSetResultDB)
@@ -3867,6 +4106,15 @@ def complete_training_session(
         raise HTTPException(status_code=409, detail="Sesja nie jest już aktywna")
 
     row = _owned_session(session, user, session_id)
+    if is_basketball:
+        attempts = _session_drill_results(session, user.id, row.id)
+        if not attempts:
+            session.rollback()
+            raise HTTPException(status_code=422, detail="Nie można zakończyć pustej sesji koszykarskiej")
+        session.commit()
+        session.refresh(row)
+        return {"status": "completed", "session": _serialize_session(row, [], drill_results=attempts)}
+
     sets = list(
         session.exec(
             select(TrainingSetResultDB)

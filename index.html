@@ -27979,6 +27979,7 @@
                     </div>
                     <div class="flex gap-2 mt-4">
                       <button type="button" data-basketball-drill-index="${index}" data-basketball-action="info" class="btn-ghost px-3 py-2 rounded-xl text-xs font-bold flex-1">Szczegóły</button>
+                      <button type="button" data-basketball-drill-index="${index}" data-basketball-action="start" class="btn-neon px-3 py-2 rounded-xl text-xs font-bold flex-1">▶ Trenuj</button>
                     </div>
                   </article>
                 `).join('')}
@@ -27987,11 +27988,16 @@
             container._basketballDrills = drills;
             container.removeEventListener('click', window._basketballDrillsClickHandler);
             window._basketballDrillsClickHandler = function (event) {
-              const button = event.target.closest('[data-basketball-action="info"]');
+              const button = event.target.closest('[data-basketball-action]');
               if (!button) return;
               const index = Number(button.dataset.basketballDrillIndex);
               const drill = container._basketballDrills?.[index];
-              if (drill && typeof window.showDrillInfo === 'function') window.showDrillInfo(drill);
+              if (!drill) return;
+              if (button.dataset.basketballAction === 'start' && typeof window.evolveStartBasketballDrill === 'function') {
+                window.evolveStartBasketballDrill(drill.id);
+              } else if (button.dataset.basketballAction === 'info' && typeof window.showDrillInfo === 'function') {
+                window.showDrillInfo(drill);
+              }
             };
             container.addEventListener('click', window._basketballDrillsClickHandler);
           } catch (error) {
@@ -28417,6 +28423,17 @@
       progContainer.innerHTML = progressionTip
         ? `<div style="line-height:1.7;">${escapeHtml(progressionTip)}</div>`
         : '<div style="color:var(--muted);">Brak wskazówki progresji</div>';
+      if (drill.id && String(drill.id).startsWith('bball_') && typeof window.evolveStartBasketballDrill === 'function') {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-neon px-4 py-2.5 rounded-xl text-xs font-bold mt-4 w-full';
+        startBtn.textContent = '▶ Rozpocznij w Treningu';
+        startBtn.onclick = function () {
+          window.closeDrillInfoModal();
+          window.evolveStartBasketballDrill(drill.id);
+        };
+        progContainer.appendChild(startBtn);
+      }
 
       modal.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
@@ -32166,14 +32183,17 @@
           const header = document.createElement('div');
           header.className = 'flex items-center justify-between flex-wrap gap-2 mb-2';
 
+          const isBball = sess.session_type === 'basketball';
           const titleBox = document.createElement('div');
           titleBox.className = 'flex items-center gap-2';
           const icon = document.createElement('span');
-          icon.textContent = '🏋️';
+          icon.textContent = isBball ? '🏀' : '🏋️';
           const title = document.createElement('h4');
           title.className = 'font-bold text-white text-sm';
           title.style.fontFamily = "'Syne',sans-serif";
-          title.textContent = sess.session_date || 'Trening';
+          title.textContent = isBball
+            ? ((sess.exercises && sess.exercises[0]) ? sess.exercises[0] + ' · ' : '') + (sess.session_date || 'Trening koszykarski')
+            : (sess.session_date || 'Trening');
           titleBox.appendChild(icon);
           titleBox.appendChild(title);
 
@@ -32182,12 +32202,14 @@
           const rpeBadge = document.createElement('span');
           rpeBadge.className = 'px-2 py-0.5 rounded-lg font-bold';
           rpeBadge.style.cssText = 'background:rgba(124,58,237,0.15);color:#a78bfa;border:1px solid rgba(124,58,237,0.3);';
-          rpeBadge.textContent = 'RPE ' + (sess.final_rpe || 7);
+          rpeBadge.textContent = sess.final_rpe ? ('RPE ' + sess.final_rpe) : (isBball ? 'Koszykówka' : 'RPE 7');
 
           const complBadge = document.createElement('span');
           complBadge.className = 'px-2 py-0.5 rounded-lg font-bold';
           complBadge.style.cssText = 'background:rgba(34,197,94,0.1);color:#4ade80;border:1px solid rgba(34,197,94,0.25);';
-          complBadge.textContent = (sess.completed_sets || 0) + '/' + (sess.planned_sets || sess.completed_sets || 0) + ' serii (' + (sess.completion_pct || 100) + '%)';
+          complBadge.textContent = isBball
+            ? ((sess.completed_sets || 0) + ' zapisów')
+            : ((sess.completed_sets || 0) + '/' + (sess.planned_sets || sess.completed_sets || 0) + ' serii (' + (sess.completion_pct || 100) + '%)');
 
           const toggleBtn = document.createElement('button');
           toggleBtn.type = 'button';
@@ -32233,6 +32255,37 @@
               });
               if (!dRes.ok) throw new Error('Błąd szczegółów');
               const dData = await dRes.json();
+              if (dData.session_type === 'basketball') {
+                const drillResults = dData.drill_results || [];
+                if (!drillResults.length) {
+                  setsWrap.innerHTML = '<span class="text-xs text-gray-500 italic">Brak zapisanych wyników dla tej sesji koszykarskiej.</span>';
+                  return;
+                }
+                setsWrap.innerHTML = '';
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs';
+                const _escB = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                drillResults.forEach(item => {
+                  const box = document.createElement('div');
+                  box.className = 'p-2.5 rounded-lg';
+                  box.style.cssText = 'background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);';
+                  const parts = [];
+                  if (item.made != null || item.attempts != null) parts.push((item.made ?? '—') + '/' + (item.attempts ?? '—') + ' trafień');
+                  if (item.time_seconds != null) parts.push(item.time_seconds + ' s');
+                  if (item.distance_meters != null) parts.push(item.distance_meters + ' m');
+                  if (item.errors != null) parts.push(item.errors + ' błędów');
+                  if (item.duration_seconds != null) parts.push(item.duration_seconds + ' s czasu trwania');
+                  if (item.value != null) parts.push(item.value + (item.unit ? ' ' + item.unit : ''));
+                  box.innerHTML = '<span class="font-bold text-gray-200 block">' + _escB(item.drill_name || 'Drill') + '</span>'
+                    + '<span class="text-cyan-400 font-bold block mt-0.5">' + _escB(parts.join(' · ') || 'Zapisano wynik') + '</span>'
+                    + (item.rpe ? '<span class="text-gray-500 block text-[10px]">RPE ' + Number(item.rpe) + '</span>' : '')
+                    + (item.notes ? '<span class="text-gray-400 block text-[11px] mt-1">' + _escB(item.notes) + '</span>' : '');
+                  grid.appendChild(box);
+                });
+                setsWrap.appendChild(grid);
+                setsWrap.dataset.loaded = 'true';
+                return;
+              }
               const sets = dData.sets || [];
               if (!sets.length) {
                 setsWrap.innerHTML = '<span class="text-xs text-gray-500 italic">Brak zapisanych pojedynczych serii dla tej sesji.</span>';
@@ -37084,6 +37137,180 @@
     };
 
 
+
+    window.evolveStartBasketballDrill = async function (drillId) {
+      if (!drillId) return;
+      try {
+        if (typeof showTab === 'function') showTab('training');
+        var started = await api('/app/training/sessions/basketball/start', {
+          method: 'POST',
+          body: JSON.stringify({ drill_id: drillId })
+        });
+        var bballSession = started.session;
+        var bballModalId = 'evolveBasketballExecutionModal';
+        var bballClientId = 'bball_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        var bballError = '';
+
+        function renderBballModal() {
+          var existing = document.getElementById(bballModalId);
+          if (existing) existing.remove();
+          var planned = bballSession.planned || {};
+          var drill = planned.drill || {};
+          var results = bballSession.drill_results || [];
+          var resultType = drill.result_type || 'general';
+
+          var modal = document.createElement('div');
+          modal.id = bballModalId;
+          modal.setAttribute('role', 'dialog');
+          modal.setAttribute('aria-modal', 'true');
+          modal.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(4,7,14,.84);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+          var fieldsHtml = '';
+          if (resultType === 'shooting') {
+            fieldsHtml =
+              '<label style="font-size:12px;color:#cbd5e1;">Trafienia<input id="bballMadeInput" type="number" min="0" max="5000" placeholder="np. 18" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+              '<label style="font-size:12px;color:#cbd5e1;">Próby<input id="bballAttemptsInput" type="number" min="0" max="5000" placeholder="np. 25" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
+          } else if (resultType === 'ball_handling') {
+            fieldsHtml =
+              '<label style="font-size:12px;color:#cbd5e1;">Czas [s]<input id="bballTimeInput" type="number" min="0" step="0.1" placeholder="np. 24.5" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+              '<label style="font-size:12px;color:#cbd5e1;">Błędy kontroli<input id="bballErrorsInput" type="number" min="0" max="1000" placeholder="np. 1" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
+          } else if (resultType === 'timed') {
+            fieldsHtml =
+              '<label style="font-size:12px;color:#cbd5e1;">Czas [s]<input id="bballTimeInput" type="number" min="0" step="0.1" placeholder="np. 14.2" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+              '<label style="font-size:12px;color:#cbd5e1;">Dystans [m] (opcj.)<input id="bballDistanceInput" type="number" min="0" step="0.5" placeholder="np. 28" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+              '<label style="font-size:12px;color:#cbd5e1;">Błędy (opcj.)<input id="bballErrorsInput" type="number" min="0" max="1000" placeholder="0" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
+          } else {
+            fieldsHtml =
+              '<label style="font-size:12px;color:#cbd5e1;">Czas trwania [s]<input id="bballDurationInput" type="number" min="0" placeholder="np. 600" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+              '<label style="font-size:12px;color:#cbd5e1;">Wynik (opcj.)<input id="bballValueInput" type="number" min="0" step="0.1" placeholder="np. 62" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+              '<label style="font-size:12px;color:#cbd5e1;">Jednostka (opcj.)<input id="bballUnitInput" type="text" maxlength="30" placeholder="np. cm / powt." style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
+          }
+
+          var stepsHtml = Array.isArray(drill.execution) && drill.execution.length
+            ? '<ol style="margin:8px 0 0;padding-left:18px;font-size:12px;color:#cbd5e1;line-height:1.6;">' +
+              drill.execution.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>'
+            : '';
+
+          var loggedHtml = results.length
+            ? '<div style="margin-top:14px;"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#94a3b8;margin-bottom:6px;">Zapisane wyniki w tej sesji (' + results.length + ')</div>' +
+              results.map(function (r) {
+                var bits = [];
+                if (r.made != null || r.attempts != null) bits.push((r.made ?? '—') + '/' + (r.attempts ?? '—') + ' trafień');
+                if (r.time_seconds != null) bits.push(r.time_seconds + ' s');
+                if (r.distance_meters != null) bits.push(r.distance_meters + ' m');
+                if (r.errors != null) bits.push(r.errors + ' błędów');
+                if (r.duration_seconds != null) bits.push(r.duration_seconds + ' s trwania');
+                if (r.value != null) bits.push(r.value + (r.unit ? ' ' + r.unit : ''));
+                if (r.rpe != null) bits.push('RPE ' + r.rpe);
+                return '<div style="padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.22);font-size:12px;color:#e2e8f0;margin-bottom:6px;">✓ ' + esc(bits.join(' · ') || 'Zapisano') + (r.notes ? ' — <span style="color:#94a3b8;">' + esc(r.notes) + '</span>' : '') + '</div>';
+              }).join('') + '</div>'
+            : '<p style="font-size:12px;color:#64748b;margin-top:12px;">Brak zapisanych wyników. Zapisz przynajmniej jeden wynik, aby zakończyć sesję.</p>';
+
+          var isCompleted = bballSession.status === 'completed';
+
+          modal.innerHTML =
+            '<div style="width:min(720px,100%);max-height:90vh;overflow:auto;border-radius:20px;background:#0a101b;border:1px solid rgba(255,255,255,.1);box-shadow:0 24px 80px rgba(0,0,0,.6);padding:20px;">' +
+            '<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:1px solid rgba(255,255,255,.07);padding-bottom:12px;">' +
+            '<div><div style="font-size:11px;font-weight:800;color:#00e5ff;text-transform:uppercase;letter-spacing:.08em;">Trening koszykarski · ' + esc(drill.category || '') + '</div>' +
+            '<h3 style="margin:4px 0 0;color:#fff;font-size:18px;font-weight:800;">' + esc(drill.name || 'Drill koszykarski') + '</h3>' +
+            '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">' + esc(drill.sets || '') + (drill.repetitions ? ' · ' + esc(drill.repetitions) : '') + (drill.duration ? ' · ' + esc(drill.duration) : '') + '</div></div>' +
+            '<button type="button" id="bballCloseBtn" style="padding:6px 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cbd5e1;cursor:pointer;font-size:12px;">Zamknij</button></div>' +
+            '<div style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
+            '<div style="font-size:12px;color:#f8fafc;"><strong>Cel:</strong> ' + esc(drill.goal || '—') + '</div>' +
+            '<div style="font-size:11px;color:#94a3b8;margin-top:4px;"><strong>Sprzęt:</strong> ' + esc((drill.equipment || []).join(', ') || 'brak') + ' · <strong>Pomiar:</strong> ' + esc(drill.measurement || '—') + '</div>' +
+            stepsHtml + '</div>' +
+            (bballError ? '<p id="evolveBballExecError" role="alert" style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#fca5a5;font-size:12px;">' + esc(bballError) + '</p>' : '') +
+            (isCompleted
+              ? '<div style="margin-top:14px;padding:14px;border-radius:14px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:#bbf7d0;font-size:13px;"><b>✓ Sesja koszykarska zakończona i zapisana w historii.</b></div>'
+              : '<form id="bballResultForm" style="margin-top:14px;padding:14px;border-radius:14px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.07);">' +
+                '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#00e5ff;margin-bottom:8px;">Zapisz wynik (' + esc((drill.result_schema && drill.result_schema.label) || resultType) + ')</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">' +
+                fieldsHtml +
+                '<label style="font-size:12px;color:#cbd5e1;">RPE (1–10)<input id="bballRpeInput" type="number" min="1" max="10" placeholder="np. 7" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+                '</div>' +
+                '<label style="display:block;font-size:12px;color:#cbd5e1;margin-top:10px;">Notatka (opcj.)<input id="bballNotesInput" type="text" maxlength="1000" placeholder="Obserwacje z wykonania" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
+                '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
+                '<button type="submit" id="bballSaveResultBtn" style="padding:10px 16px;border-radius:10px;background:rgba(0,229,255,.14);border:1px solid rgba(0,229,255,.35);color:#00e5ff;font-weight:800;font-size:12px;cursor:pointer;">Zapisz wynik</button>' +
+                '<button type="button" id="bballCompleteBtn" style="padding:10px 16px;border-radius:10px;background:linear-gradient(135deg,rgba(34,197,94,.22),rgba(0,229,255,.18));border:1px solid rgba(34,197,94,.4);color:#86efac;font-weight:800;font-size:12px;cursor:pointer;">✓ Zakończ sesję</button>' +
+                '</div></form>') +
+            loggedHtml + '</div>';
+
+          document.body.appendChild(modal);
+          document.getElementById('bballCloseBtn')?.addEventListener('click', function () { modal.remove(); });
+          var form = document.getElementById('bballResultForm');
+          if (form) {
+            form.addEventListener('submit', async function (ev) {
+              ev.preventDefault();
+              bballError = '';
+              var saveBtn = document.getElementById('bballSaveResultBtn');
+              if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Zapisywanie…'; }
+              var intOrNull = function (id) {
+                var el = document.getElementById(id);
+                return el && el.value !== '' ? Math.round(Number(el.value)) : null;
+              };
+              var floatOrNull = function (id) {
+                var el = document.getElementById(id);
+                return el && el.value !== '' ? Number(el.value) : null;
+              };
+              var unitEl = document.getElementById('bballUnitInput');
+              var notesEl = document.getElementById('bballNotesInput');
+              var body = {
+                drill_id: drill.id,
+                client_id: bballClientId,
+                made: intOrNull('bballMadeInput'),
+                attempts: intOrNull('bballAttemptsInput'),
+                errors: intOrNull('bballErrorsInput'),
+                time_seconds: floatOrNull('bballTimeInput'),
+                distance_meters: floatOrNull('bballDistanceInput'),
+                duration_seconds: intOrNull('bballDurationInput'),
+                value: floatOrNull('bballValueInput'),
+                unit: unitEl && unitEl.value.trim() ? unitEl.value.trim() : null,
+                rpe: intOrNull('bballRpeInput'),
+                notes: notesEl ? notesEl.value.trim() : ''
+              };
+              try {
+                await api('/app/training/sessions/' + encodeURIComponent(bballSession.id) + '/basketball-results', {
+                  method: 'POST',
+                  body: JSON.stringify(body)
+                });
+                var refreshed = await api('/app/training/sessions/' + encodeURIComponent(bballSession.id));
+                bballSession = refreshed.session;
+                bballClientId = 'bball_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+                renderBballModal();
+                notify('✓ Wynik drilla zapisany', 'success');
+              } catch (err) {
+                bballError = err.message || 'Nie udało się zapisać wyniku drilla.';
+                renderBballModal();
+              }
+            });
+          }
+          document.getElementById('bballCompleteBtn')?.addEventListener('click', async function () {
+            bballError = '';
+            try {
+              var rpeEl = document.getElementById('bballRpeInput');
+              var finalRpe = rpeEl && rpeEl.value !== '' ? Math.max(1, Math.min(10, Math.round(Number(rpeEl.value)))) : null;
+              var notesEl = document.getElementById('bballNotesInput');
+              var done = await api('/app/training/sessions/' + encodeURIComponent(bballSession.id) + '/complete', {
+                method: 'POST',
+                body: JSON.stringify({ final_rpe: finalRpe, notes: notesEl ? notesEl.value.trim() : '' })
+              });
+              bballSession = done.session;
+              renderBballModal();
+              if (typeof _pcRenderTrainingSessionHistory === 'function') await _pcRenderTrainingSessionHistory();
+              if (typeof loadTodayData === 'function') await loadTodayData();
+              notify('✓ Sesja koszykarska zakończona', 'success');
+            } catch (err) {
+              bballError = err.message || 'Nie udało się zakończyć sesji.';
+              renderBballModal();
+            }
+          });
+        }
+
+        renderBballModal();
+      } catch (err) {
+        notify(err.message || 'Nie udało się uruchomić drilla w Treningu.', 'error');
+      }
+    };
 
     function injectStartButton() {
       var list = document.getElementById('activeDayExerciseList');
