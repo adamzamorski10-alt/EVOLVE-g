@@ -927,3 +927,58 @@ def test_game_delete_removes_box_scores_atomically_and_is_user_scoped():
         assert session.exec(
             select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)
         ).all() == []
+
+
+def test_game_detail_without_box_score_and_incomplete_metadata():
+    _, headers = _seed_user("Alex Example")
+    _, other_headers = _seed_user("Other Player")
+    created = client.post(
+        "/app/basketball/games",
+        headers=headers,
+        json={
+            "opponent": "Minimal Rywal",
+            "game_date": "2026-12-20T18:30:00",
+            "status": "played",
+            "own_score": 68,
+            "opponent_score": 64,
+            "notes": "Dobra obrona w 4 kwarcie",
+            "opponent_observations": ["zone_defense"],
+        },
+    )
+    assert created.status_code == 200, created.text
+    game_id = created.json()["id"]
+
+    detail = client.get(f"/app/basketball/games/{game_id}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert body["opponent"] == "Minimal Rywal"
+    assert body["team_name"] is None
+    assert body["venue"] is None
+    assert body["competition"] is None
+    assert body["box_score_available"] is False
+    assert body["box_score"] == {"teams": [], "user_stats": None}
+    assert body["notes"] == "Dobra obrona w 4 kwarcie"
+    assert body["opponent_observations"] == ["zone_defense"]
+    assert body["result"] == "win"
+
+    missing = client.get("/app/basketball/games/nonexistent-id", headers=headers)
+    assert missing.status_code == 404
+    denied = client.get(f"/app/basketball/games/{game_id}", headers=other_headers)
+    assert denied.status_code == 404
+
+
+def test_game_detail_modal_and_preview_button_in_index_html():
+    from pathlib import Path
+
+    html_text = Path("index.html").read_text(encoding="utf-8")
+    assert 'id="basketballGameDetail"' in html_text
+    assert 'role="dialog" aria-modal="true"' in html_text
+    assert "data-basketball-detail-panel" in html_text
+    assert "data-preview-game-id" in html_text
+    assert "Podgląd</button>" in html_text
+    assert "data-edit-game-id" in html_text
+    assert "Notatki do meczu" in html_text
+    assert "Nie udało się pobrać szczegółów meczu" in html_text
+    assert "data-retry-game-detail" in html_text
+    assert "window.openBasketballGameEdit" in html_text
+
