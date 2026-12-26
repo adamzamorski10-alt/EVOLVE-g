@@ -123,6 +123,55 @@ def _safe_json_loads(raw: Optional[str], fallback: Any) -> Any:
         return fallback
 
 
+def _parse_time_minutes(value: Any) -> Optional[int]:
+    if not isinstance(value, str) or ":" not in value:
+        return None
+    parts = value.strip().split(":", 1)
+    try:
+        hh, mm = int(parts[0]), int(parts[1])
+    except ValueError:
+        return None
+    if not (0 <= hh <= 23 and 0 <= mm <= 59):
+        return None
+    return hh * 60 + mm
+
+
+def _windows_overlap(win_a: Optional[dict[str, Any]], win_b: Optional[dict[str, Any]]) -> bool:
+    """Return True if two HH:MM time windows overlap (or if either window is missing/incomplete, assume conservative overlap)."""
+    if not isinstance(win_a, dict) or not isinstance(win_b, dict):
+        return True
+    s1 = _parse_time_minutes(win_a.get("start"))
+    e1 = _parse_time_minutes(win_a.get("end"))
+    s2 = _parse_time_minutes(win_b.get("start"))
+    e2 = _parse_time_minutes(win_b.get("end"))
+    if s1 is None or e1 is None or s2 is None or e2 is None:
+        return True
+    return s1 < e2 and s2 < e1
+
+
+_FIVE_ON_FIVE_INTENTIONS: dict[str, str] = {
+    "three_point": "Szukaj rzutów za 3 pkt po szybkim przemieszczeniu bez piłki i utrzymuj gotowość stóp przed podaniem.",
+    "midrange_pullup": "Obserwuj zatrzymania na 1–2 tempa i selekcję rzutu po koźle przeciwko cofającej się obronie.",
+    "free_throw": "Przy każdym faulu stosuj identyczną rutynę oddechu i ustawienia stóp na linii.",
+    "finishing": "Zwróć uwagę na wykorzystanie słabszej ręki i ochronę piłki przy wejściach w kontakt pod koszem.",
+    "ball_handling": "Kontroluj tempo kozła pod presją na całym boisku i unikaj zbędnego zatrzymywania piłki w narożnikach.",
+    "passing_decisions": "W sytuacjach pick-and-roll i po minięciu pierwszej linii szukaj najprostszego podania przed wymuszonym rzutem.",
+    "defense_footwork": "Pilnuj kontroli closeoutów bez faulu i utrzymania pozycji między piłką a koszem.",
+    "athleticism": "Utrzymuj szybki powrót do obrony po stracie lub rzucie oraz agresywne zbieranie w ataku.",
+}
+
+
+def _five_on_five_intentions(priorities: list[dict[str, Any]]) -> list[str]:
+    keys = [p.get("skill_key") for p in priorities if p.get("skill_key") in _FIVE_ON_FIVE_INTENTIONS]
+    intentions = [_FIVE_ON_FIVE_INTENTIONS[k] for k in keys[:3]]
+    if not intentions:
+        intentions = [
+            _FIVE_ON_FIVE_INTENTIONS["passing_decisions"],
+            _FIVE_ON_FIVE_INTENTIONS["defense_footwork"],
+        ]
+    return intentions
+
+
 def _detect_available_conditions(user: UserDB, preferred_locations: Optional[list[str]] = None) -> list[str]:
     """Map user's training_locations & equipment to ['hala', 'boisko', 'dom']."""
     if preferred_locations:
@@ -201,6 +250,7 @@ def _assess_data_credibility(
             "title": "Brak pozycji na boisku",
             "why": "Pozycja (PG/SG/SF/PF/C) pozwala dobrać wagi umiejętności i odpowiednie drille pod Twoją rolę.",
             "where": "Profil → Profil koszykarski",
+            "nav_target": "profil",
         })
 
     if not availability.get("days"):
@@ -209,6 +259,7 @@ def _assess_data_credibility(
             "title": "Brak zadeklarowanej dostępności tygodniowej",
             "why": "Bez dni i godzin dostępności EVOLVE przyjmuje domyślny rozkład, który może nie pasować do Twojego planu dnia.",
             "where": "Plan → Dostępność treningowa",
+            "nav_target": "trening_plan",
         })
 
     if not locations_list:
@@ -217,6 +268,7 @@ def _assess_data_credibility(
             "title": "Brak zdefiniowanych warunków treningowych (hala / boisko / dom)",
             "why": "Znajomość dostępnego miejsca pozwala dobrać drille możliwe do wykonania (np. bez kosza w domu).",
             "where": "Profil → Lokalizacje treningowe",
+            "nav_target": "profil",
         })
 
     summary = analytics.get("summary") or {}
@@ -231,6 +283,7 @@ def _assess_data_credibility(
             "title": "Brak danych meczowych (Box Score)",
             "why": "Mecze są głównym dowodem transferu umiejętności. Bez nich priorytety opierają się wyłącznie na profilu i drillach.",
             "where": "Sport → Mecze",
+            "nav_target": "mecze",
         })
     else:
         total_game_shots = sum(
@@ -247,7 +300,8 @@ def _assess_data_credibility(
             "field": "drills",
             "title": "Mało wyników drillów" if drill_obs > 0 else "Brak historii wykonanych drillów",
             "why": "Wyniki drillów wyznaczają punkt wyjścia do progresji trudności i mierzenia postępów.",
-            "where": "Sport → Drille / Logi",
+            "where": "Sport → Drille / Trening",
+            "nav_target": "drille",
         })
 
     if recovery.get("status") == "insufficient_data":
@@ -256,6 +310,7 @@ def _assess_data_credibility(
             "title": "Brak aktualnych danych regeneracji (check-in)",
             "why": "Bez check-inu snu, zmęczenia i stresu EVOLVE nie może bezpiecznie skalować obciążenia przed meczem lub po ciężkim tygodniu.",
             "where": "Dzisiaj / Check-in dnia",
+            "nav_target": "dzisiaj",
         })
 
     # Contradiction / transfer gap checks (only when sample is sufficient)
@@ -542,15 +597,22 @@ def _build_weekly_schedule(
     recovery: dict[str, Any],
     catalog: list[dict[str, Any]],
     user_age: Optional[int],
+    day_modes: Optional[dict[str, str]] = None,
     difficulty_bias: str = "standard",
     volume_multiplier: float = 1.0,
     today: date,
 ) -> list[dict[str, Any]]:
-    """Build a 7-day weekly schedule respecting team practices, games, availability, conditions, and recovery."""
+    """Build a 7-day weekly schedule respecting team practices, 5v5, games, availability, conditions, and recovery."""
     avail_days_raw = availability.get("days") or []
     avail_days = [d for d in (_normalize_weekday_pl(x) for x in avail_days_raw) if d]
     avail_windows = availability.get("windows") or {}
     session_dur = int(availability.get("session_duration_minutes") or 45)
+    normalized_day_modes: dict[str, str] = {}
+    if isinstance(day_modes, dict):
+        for raw_d, mode in day_modes.items():
+            wd = _normalize_weekday_pl(raw_d)
+            if wd and mode in {"individual", "team_practice", "pre_post_micro", "five_on_five", "rest"}:
+                normalized_day_modes[wd] = mode
 
     # Apply recovery volume constraint & youth safety cap (16 yo)
     constraint = recovery.get("constraint") or "none"
@@ -574,11 +636,18 @@ def _build_weekly_schedule(
         delta = (g_date - today).days
         if 0 <= delta <= 6:
             wd = WEEKDAYS_PL[g_date.weekday()]
+            g_start_min = g.game_date.hour * 60 + g.game_date.minute
+            g_win = (
+                {"start": f"{g.game_date.hour:02d}:{g.game_date.minute:02d}", "end": f"{min(23, g.game_date.hour + 2):02d}:{g.game_date.minute:02d}"}
+                if g_start_min > 0
+                else None
+            )
             game_by_day[wd] = {
                 "game_id": g.id,
                 "opponent": g.opponent,
                 "date": g_date.isoformat(),
                 "venue": g.venue,
+                "time_window": g_win,
             }
             pre_wd = WEEKDAYS_PL[(g_date - timedelta(days=1)).weekday()]
             post_wd = WEEKDAYS_PL[(g_date + timedelta(days=1)).weekday()]
@@ -593,22 +662,24 @@ def _build_weekly_schedule(
     if not avail_days:
         avail_days = [
             d for d in WEEKDAYS_PL
-            if d not in team_day_set and d not in game_by_day and d not in post_game_days
+            if d not in team_day_set and d not in game_by_day and d not in post_game_days and normalized_day_modes.get(d) not in {"five_on_five", "team_practice", "rest"}
         ][:3]
         if not avail_days:
-            avail_days = [d for d in WEEKDAYS_PL if d not in game_by_day][:2]
+            avail_days = [d for d in WEEKDAYS_PL if d not in game_by_day and normalized_day_modes.get(d) not in {"five_on_five", "team_practice", "rest"}][:2]
 
     skill_cycle = [p["skill_key"] for p in priorities] or ["three_point", "ball_handling", "finishing"]
     skill_idx = 0
     used_drill_ids: set[str] = set()
     schedule: list[dict[str, Any]] = []
+    intentions_5v5 = _five_on_five_intentions(priorities)
 
     for day in WEEKDAYS_PL:
-        is_team = day in team_day_set
+        explicit_mode = normalized_day_modes.get(day)
+        is_team = day in team_day_set or explicit_mode == "team_practice"
         game_info = game_by_day.get(day)
         is_pre_game = day in pre_game_days
         is_post_game = day in post_game_days
-        is_avail = day in avail_days
+        is_avail = day in avail_days or explicit_mode in {"individual", "pre_post_micro"}
 
         if game_info:
             schedule.append({
@@ -616,32 +687,48 @@ def _build_weekly_schedule(
                 "activity_type": "game",
                 "title": f"Mecz vs {game_info['opponent']}",
                 "location_type": "mecz",
-                "time_window": None,
+                "time_window": game_info.get("time_window"),
                 "duration_minutes": 90,
                 "team_practice_window": team_windows.get(day),
                 "drills": [],
-                "notes": "Dzień meczowy — brak dodatkowej pracy indywidualnej o wysokim obciążeniu. Skupienie na rozgrzewce, nawodnieniu i analizie po meczu.",
+                "observation_intentions": intentions_5v5[:2],
+                "notes": "Dzień meczowy — brak dodatkowej pracy indywidualnej kolidującej z meczem. Skupienie na rozgrzewce, nawodnieniu i analizie po meczu.",
             })
             continue
 
-        if is_post_game:
+        if explicit_mode == "five_on_five":
+            schedule.append({
+                "day": day,
+                "activity_type": "five_on_five",
+                "title": "Gra 5 na 5 / sparing",
+                "location_type": court_cond,
+                "time_window": avail_windows.get(day),
+                "duration_minutes": 60,
+                "team_practice_window": team_windows.get(day) if is_team else None,
+                "drills": [],
+                "observation_intentions": intentions_5v5,
+                "observation_note": "",
+                "notes": "Gra zespołowa bez narzuconych drillów. Zastosuj poniższe intencje obserwacyjne; notatki i statystyki po grze są opcjonalne.",
+            })
+            continue
+
+        if explicit_mode == "rest" or is_post_game:
             schedule.append({
                 "day": day,
                 "activity_type": "recovery",
-                "title": "Regeneracja po meczu i analiza",
+                "title": "Regeneracja po meczu i analiza" if is_post_game else "Odpoczynek i regeneracja",
                 "location_type": "dom",
                 "time_window": None,
-                "duration_minutes": 20,
+                "duration_minutes": 20 if is_post_game else 0,
                 "team_practice_window": team_windows.get(day) if is_team else None,
                 "drills": [],
-                "notes": "Odpoczynek, mobilność, sen i krótka analiza statystyk z meczu. Bez intensywnych drillów.",
+                "notes": "Odpoczynek, mobilność, sen i krótka analiza statystyk z meczu. Bez intensywnych drillów." if is_post_game else "Dzień odpoczynku i regeneracji.",
             })
             continue
 
-        if is_team and not is_avail:
-            # Team practice day: optional short pre/post micro-work unless recovery is low or pre-game
+        if explicit_mode == "team_practice" or (is_team and not is_avail):
             t_win = team_windows.get(day)
-            if constraint != "reduce_volume_50" and not is_pre_game:
+            if explicit_mode != "team_practice" and constraint != "reduce_volume_50" and not is_pre_game:
                 micro_skill = "free_throw" if "free_throw" in skill_cycle else skill_cycle[skill_idx % len(skill_cycle)]
                 micro_drills = _pick_drills_for_skill(
                     skill_key=micro_skill,
@@ -659,7 +746,7 @@ def _build_weekly_schedule(
                     "duration_minutes": 15,
                     "team_practice_window": t_win,
                     "drills": micro_drills,
-                    "notes": "Nie planujemy osobnej sesji w godzinach treningu drużynowego. Krótka, niskozmęczeniowa praca techniczna przed lub po treningu.",
+                    "notes": "Trening drużynowy pozostaje nienaruszony. Krótka, niskozmęczeniowa praca techniczna przed lub po treningu.",
                 })
             else:
                 schedule.append({
@@ -671,16 +758,28 @@ def _build_weekly_schedule(
                     "duration_minutes": 90,
                     "team_practice_window": t_win,
                     "drills": [],
-                    "notes": "Trening z drużyną — brak dodatkowej pracy indywidualnej ze względu na regenerację lub bliskość meczu.",
+                    "notes": "Trening prowadzony przez trenera — bez narzuconych drillów indywidualnych.",
                 })
             continue
 
         if is_avail:
-            # Individual basketball session (respecting team practice window if same day!)
             t_win = team_windows.get(day) if is_team else None
             a_win = avail_windows.get(day)
-            # If team practice is on the same day and availability window overlaps, shift to pre/post micro
-            if is_team and t_win and a_win and t_win.get("start") == a_win.get("start"):
+            # Real interval overlap check with team practice window
+            if explicit_mode == "pre_post_micro" or (is_team and _windows_overlap(t_win, a_win)):
+                if constraint == "reduce_volume_50" or is_pre_game:
+                    schedule.append({
+                        "day": day,
+                        "activity_type": "team_practice",
+                        "title": "Trening drużynowy",
+                        "location_type": court_cond,
+                        "time_window": t_win,
+                        "duration_minutes": 90,
+                        "team_practice_window": t_win,
+                        "drills": [],
+                        "notes": "Okno kolidowało z treningiem drużynowym, a regeneracja lub bliskość meczu wykluczają dodatkową pracę indywidualną.",
+                    })
+                    continue
                 micro_drills = _pick_drills_for_skill(
                     skill_key=skill_cycle[skill_idx % len(skill_cycle)],
                     condition=court_cond,
@@ -697,7 +796,7 @@ def _build_weekly_schedule(
                     "duration_minutes": 15,
                     "team_practice_window": t_win,
                     "drills": micro_drills,
-                    "notes": "Okno kolidowało z treningiem drużynowym — zamieniono na 15 min pracy technicznej przed/po treningu.",
+                    "notes": "Okno koliduje z treningiem drużynowym — zaplanowano wyłącznie 15 min pracy technicznej przed lub po treningu.",
                 })
                 skill_idx += 1
                 continue
@@ -845,6 +944,7 @@ def generate_basketball_development_plan(
     primary_goal: Optional[str] = None,
     priority_overrides: Optional[list[str]] = None,
     preferred_locations: Optional[list[str]] = None,
+    day_modes: Optional[dict[str, str]] = None,
     today: Optional[date] = None,
 ) -> dict[str, Any]:
     """Build a complete deterministic 4-8 week basketball development plan."""
@@ -918,6 +1018,7 @@ def generate_basketball_development_plan(
         recovery=recovery,
         catalog=catalog,
         user_age=user.age,
+        day_modes=day_modes,
         today=today,
     )
 
@@ -931,6 +1032,7 @@ def generate_basketball_development_plan(
         "primary_goal": resolved_goal,
         "confidence": confidence,
         "conditions": conditions,
+        "day_modes": day_modes or {},
         "priorities": priorities,
         "phases": phases,
         "weekly_schedule": weekly_schedule,
@@ -1153,6 +1255,7 @@ def build_weekly_adaptation_proposal(
         recovery=recovery,
         catalog=list_basketball_drills(),
         user_age=user.age,
+        day_modes=plan_payload.get("day_modes") or {},
         difficulty_bias=difficulty_bias,
         volume_multiplier=volume_multiplier,
         today=today,
@@ -1171,4 +1274,92 @@ def build_weekly_adaptation_proposal(
         "proposed_week": next_week,
         "proposed_plan": proposed_plan,
         "created_at": datetime.now().isoformat(),
+    }
+
+
+def build_wizard_context(
+    session: Session,
+    user: UserDB,
+    *,
+    today: Optional[date] = None,
+) -> dict[str, Any]:
+    """Assemble existing Profile, Games, Drills, Availability, Team Schedule, and Recovery for the pre-generation wizard."""
+    today = today or date.today()
+    bball_profile = user.get_dict("basketball_profile_json")
+    analytics = build_basketball_analytics(session, user.id)
+    recovery = recovery_for_date(session, user.id, today)
+    availability = user.get_dict("training_availability_json")
+    team_days = user.get_list("sport_training_days_json")
+    team_schedule = user.get_dict("sport_training_schedule_json")
+    locations_list = user.get_list("training_locations_json")
+    conditions = _detect_available_conditions(user)
+
+    upcoming_games = list(
+        session.exec(
+            select(BasketballGameDB)
+            .where(BasketballGameDB.user_id == user.id)
+            .where(BasketballGameDB.status == "scheduled")
+            .where(BasketballGameDB.game_date >= datetime.combine(today, datetime.min.time()))
+            .order_by(BasketballGameDB.game_date.asc())
+        ).all()
+    )
+    goals = list(
+        session.exec(
+            select(GoalDB)
+            .where(GoalDB.user_id == user.id)
+            .where(GoalDB.status == "active")
+        ).all()
+    )
+
+    data_gaps, reliability_warnings, confidence = _assess_data_credibility(
+        user=user,
+        bball_profile=bball_profile,
+        analytics=analytics,
+        recovery=recovery,
+        upcoming_games=upcoming_games,
+        availability=availability,
+        team_days=team_days,
+        locations_list=locations_list,
+    )
+    proposed_priorities = _select_priorities(
+        user=user,
+        bball_profile=bball_profile,
+        analytics=analytics,
+        goals=goals,
+    )
+    auto_weeks, horizon_reason = _choose_horizon_weeks(
+        requested_weeks=None,
+        goals=goals,
+        user=user,
+        priorities=proposed_priorities,
+        today=today,
+    )
+
+    summary = analytics.get("summary") or {}
+    return {
+        "configuration_summary": {
+            "position": bball_profile.get("primary_position") or user.basketball_position or None,
+            "experience": user.training_experience or None,
+            "conditions": conditions,
+            "availability_days": availability.get("days") or [],
+            "availability_windows": availability.get("windows") or {},
+            "team_days": team_days,
+            "team_windows": team_schedule.get("windows") or {},
+            "upcoming_games_count": len(upcoming_games),
+            "played_games_count": int(summary.get("game_observations") or 0),
+            "drill_observations": int(summary.get("drill_observations") or 0),
+            "recovery_status": recovery.get("status"),
+            "recovery_score": recovery.get("readiness_score"),
+            "active_goals": [{"id": g.id, "title": g.title} for g in goals],
+            "auto_horizon_weeks": auto_weeks,
+            "horizon_reason": horizon_reason,
+            "confidence": confidence,
+        },
+        "proposed_priorities": proposed_priorities,
+        "available_skills": [
+            {"skill_key": key, "label": meta["label"], "default_goal": meta["default_goal"]}
+            for key, meta in _SKILL_META.items()
+        ],
+        "data_gaps": data_gaps,
+        "reliability_warnings": reliability_warnings,
     }

@@ -14,6 +14,7 @@ from app.models import (
     DailyLogDB,
     GoalDB,
     SportAttemptDB,
+    TrainingSessionDB,
     UserDB,
 )
 from app.sports.drills import get_basketball_drill
@@ -329,3 +330,164 @@ def test_weekly_adaptation_approval_rejection_persistence_and_user_isolation():
     assert fetched.status_code == 200
     assert fetched.json()["development_plan"]["primary_goal"] == "Nowy cel: 40% za 3 w lidze"
     assert fetched.json()["development_plan"]["current_week"] == 2
+
+
+def test_wizard_context_interval_collisions_five_on_five_and_week_advance_without_changes():
+    """Verify wizard context, real time-window overlap detection, 5v5 intentions/notes, and week advancement when review has no changes."""
+    today = date.today()
+    weekdays = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]
+    # Pick days guaranteed not to be today's game/post-game
+    overlap_day = weekdays[(today.weekday() + 1) % 7]
+    free_window_day = weekdays[(today.weekday() + 2) % 7]
+    five_v_five_day = weekdays[(today.weekday() + 3) % 7]
+
+    user_id, headers = _seed_user(
+        position="PG",
+        availability={
+            "days": [overlap_day, free_window_day],
+            "windows": {
+                overlap_day: {"start": "17:30", "end": "19:00"},      # overlaps 18:00-19:30!
+                free_window_day: {"start": "15:00", "end": "16:15"},  # does NOT overlap 18:00-19:30!
+            },
+            "session_duration_minutes": 45,
+        },
+        team_days=[overlap_day, free_window_day],
+        team_schedule={
+            "windows": {
+                overlap_day: {"start": "18:00", "end": "19:30"},
+                free_window_day: {"start": "18:00", "end": "19:30"},
+            }
+        },
+    )
+
+    # 1. Wizard context pre-generation summary
+    wiz = client.get("/app/basketball/development-plan/wizard-context", headers=headers)
+    assert wiz.status_code == 200
+    wiz_data = wiz.json()
+    assert wiz_data["configuration_summary"]["position"] == "PG"
+    assert 4 <= wiz_data["configuration_summary"]["auto_horizon_weeks"] <= 8
+    assert len(wiz_data["proposed_priorities"]) == 3
+    assert len(wiz_data["available_skills"]) >= 6
+    assert any(g.get("nav_target") for g in wiz_data["data_gaps"])
+
+    # 2. Generate with 5v5 day mode & custom priority override
+    gen = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_overrides": ["passing_decisions", "three_point", "defense_footwork"],
+            "day_modes": {five_v_five_day: "five_on_five"},
+        },
+    )
+    assert gen.status_code == 200
+    plan = gen.json()["development_plan"]["plan"]
+    by_day = {d["day"]: d for d in plan["weekly_schedule"]}
+
+    # Overlapping window must NOT schedule full individual session; shifted to pre/post micro
+    assert by_day[overlap_day]["activity_type"] == "pre_post_practice_micro"
+    # Non-overlapping window allows individual session on the same day as team practice
+    assert by_day[free_window_day]["activity_type"] == "individual_basketball"
+    # 5v5 day has no forced drills, has observation intentions, and accepts optional note
+    assert by_day[five_v_five_day]["activity_type"] == "five_on_five"
+    assert by_day[five_v_five_day]["drills"] == []
+    assert len(by_day[five_v_five_day]["observation_intentions"]) >= 1
+
+    note_res = client.patch(
+        "/app/basketball/development-plan",
+        headers=headers,
+        json={"five_on_five_note": {"day": five_v_five_day, "note": "Dobre czytanie pick-and-roll w 2. połowie"}},
+    )
+    assert note_res.status_code == 200
+    updated_5v5 = next(
+        d for d in note_res.json()["development_plan"]["plan"]["weekly_schedule"]
+        if d["day"] == five_v_five_day
+    )
+    assert updated_5v5["observation_note"] == "Dobre czytanie pick-and-roll w 2. połowie"
+
+    # 3. Log 1 completed session so adherence >= 50% (no schedule adjustment),
+    #    then run weekly review with NO drill changes -> still advances current_week from 1 to 2!
+    with Session(engine) as session:
+        session.add(
+            TrainingSessionDB(
+                user_id=user_id,
+                session_date=today,
+                status="completed",
+                planned_snapshot_json='{"session_type": "basketball"}',
+            )
+        )
+        session.commit()
+
+    rev = client.post("/app/basketball/development-plan/review", headers=headers)
+    assert rev.status_code == 200
+    assert rev.json()["review"]["has_changes"] is False
+    assert rev.json()["development_plan"]["current_week"] == 2
+    assert rev.json()["development_plan"]["adaptation_history"][0]["decision"] == "week_advanced"
+
+
+def test_basketball_development_plan_integrates_with_trening_execution():
+    """Executing a planned drill via /app/training/sessions/basketball/* updates development plan adherence."""
+    _, headers = _seed_user(position="SG")
+    gen = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert gen.status_code == 200
+    plan_data = gen.json()["development_plan"]
+    drills = [d for day in plan_data["plan"]["weekly_schedule"] for d in day["drills"]]
+    drill = drills[0]
+
+    # Start basketball session in canonical Trening module
+    start = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": drill["drill_id"]},
+    )
+    assert start.status_code == 200
+    sess_id = start.json()["session"]["id"]
+
+    # Log a typed drill result inside the Trening session (required before completing)
+    canonical = get_basketball_drill(drill["drill_id"])
+    r_type = canonical["result_type"] if canonical else "general"
+    result_payload: dict = {"drill_id": drill["drill_id"], "client_id": str(uuid.uuid4()), "rpe": 6}
+    if r_type in {"shooting", "shooting_with_decisions", "shooting_with_turnovers", "passing", "passing_with_decisions", "repetitions"}:
+        result_payload.update({"made": 12, "attempts": 20})
+    elif r_type == "shooting_sides":
+        result_payload.update({"left_made": 4, "left_attempts": 5, "right_made": 4, "right_attempts": 5})
+    elif r_type == "repetitions_timed":
+        result_payload.update({"made": 8, "attempts": 10, "time_seconds": 18.0})
+    elif r_type in {"ball_handling", "timed"}:
+        result_payload.update({"time_seconds": 22.5, "errors": 1})
+    elif r_type == "distance_handling":
+        result_payload.update({"distance_meters": 45.0, "errors": 1})
+    elif r_type == "target_attempts":
+        result_payload.update({"attempts": 16})
+    elif r_type == "streak":
+        result_payload.update({"best_streak": 10})
+    elif r_type == "decisions":
+        result_payload.update({"correct_decisions": 8, "attempts": 10})
+    elif r_type == "defense_reaction":
+        result_payload.update({"made": 10, "errors": 1})
+    elif r_type in {"vertical_jump", "vertical_jump_stability"}:
+        result_payload.update({"value": 58.0})
+    else:
+        result_payload.update({"duration_seconds": 600})
+
+    logged = client.post(
+        f"/app/training/sessions/{sess_id}/basketball-results",
+        headers=headers,
+        json=result_payload,
+    )
+    assert logged.status_code == 200, logged.text
+
+    # Complete session in Trening
+    comp = client.post(
+        f"/app/training/sessions/{sess_id}/complete",
+        headers=headers,
+        json={"final_rpe": 6, "notes": "Wykonane z planu rozwoju"},
+    )
+    assert comp.status_code == 200, comp.text
+
+    # Development plan execution summary reflects completed Trening session
+    fetched = client.get("/app/basketball/development-plan", headers=headers)
+    assert fetched.status_code == 200
+    execution = fetched.json()["development_plan"]["execution"]
+    assert execution["completed_sessions"] >= 1
+    assert execution["adherence_pct"] is not None and execution["adherence_pct"] > 0
+

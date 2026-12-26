@@ -905,12 +905,14 @@ class BasketballDevPlanGenerateRequest(BaseModel):
     primary_goal: Optional[str] = Field(default=None, max_length=240)
     priority_overrides: Optional[list[str]] = None
     preferred_locations: Optional[list[str]] = None
+    day_modes: Optional[dict[str, str]] = None
 
 
 class BasketballDevPlanUpdateRequest(BaseModel):
     primary_goal: Optional[str] = Field(default=None, min_length=1, max_length=240)
     current_week: Optional[int] = Field(default=None, ge=1, le=8)
     priority_overrides: Optional[list[str]] = None
+    five_on_five_note: Optional[dict[str, str]] = None
 
 
 class BasketballDevPlanAdaptationDecisionRequest(BaseModel):

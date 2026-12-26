@@ -27,6 +27,7 @@ from app.schemas import (
 from app.sports.basketball_analytics import build_basketball_analytics
 from app.sports.development_plan import (
     build_weekly_adaptation_proposal,
+    build_wizard_context,
     compute_execution_summary,
     generate_basketball_development_plan,
 )
@@ -812,6 +813,14 @@ def _serialize_dev_plan(
     }
 
 
+@router.get("/development-plan/wizard-context")
+def get_basketball_dev_plan_wizard_context(
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    return build_wizard_context(session, user)
+
+
 @router.get("/development-plan")
 def get_basketball_development_plan(
     user: UserDB = Depends(get_current_user),
@@ -836,6 +845,7 @@ def generate_and_save_basketball_development_plan(
         primary_goal=payload.primary_goal,
         priority_overrides=payload.priority_overrides,
         preferred_locations=payload.preferred_locations,
+        day_modes=payload.day_modes,
     )
     plan_payload = generated["plan"]
     existing = list(
@@ -911,6 +921,12 @@ def update_basketball_development_plan(
             clamped_week = max(1, min(row.horizon_weeks, int(patch["current_week"])))
             row.current_week = clamped_week
             plan_payload["current_week"] = clamped_week
+        if "five_on_five_note" in patch and isinstance(patch["five_on_five_note"], dict):
+            target_day = str(patch["five_on_five_note"].get("day") or "").strip()
+            obs_note = str(patch["five_on_five_note"].get("note") or "").strip()[:1000]
+            for item in plan_payload.get("weekly_schedule") or []:
+                if item.get("day") == target_day and item.get("activity_type") == "five_on_five":
+                    item["observation_note"] = obs_note
         row.plan_json = json.dumps(plan_payload, ensure_ascii=False)
 
     row.updated_at = datetime.now()
@@ -940,6 +956,22 @@ def review_basketball_development_plan(
         row.pending_adaptation_json = json.dumps(proposal, ensure_ascii=False)
     else:
         row.pending_adaptation_json = None
+        next_week = min(row.horizon_weeks, int(row.current_week or 1) + 1)
+        if next_week != row.current_week:
+            row.current_week = next_week
+            plan_payload = _safe_json_dict(row.plan_json)
+            plan_payload["current_week"] = next_week
+            row.plan_json = json.dumps(plan_payload, ensure_ascii=False)
+        history = _safe_json_list(row.adaptation_history_json)
+        history.insert(0, {
+            "decision": "week_advanced",
+            "decided_at": datetime.now().isoformat(),
+            "summary": proposal.get("summary"),
+            "reasons": proposal.get("reasons") or [],
+            "changes": [],
+            "note": f"Przejście do tygodnia {next_week} bez zmian kierunku.",
+        })
+        row.adaptation_history_json = json.dumps(history[:30], ensure_ascii=False)
     row.updated_at = datetime.now()
     try:
         session.add(row)
