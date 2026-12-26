@@ -188,6 +188,16 @@ def _ensure_legacy_sqlite_columns():
             "drill_sport": "TEXT",
             "target_pct": "INTEGER",
         },
+        "sport_attempts": {
+            "session_id": "TEXT",
+            "drill_id": "TEXT",
+            "result_type": "TEXT",
+            "time_seconds": "REAL",
+            "distance_meters": "REAL",
+            "duration_seconds": "INTEGER",
+            "rpe": "INTEGER",
+            "metrics_json": "TEXT",
+        },
     }
 
     try:

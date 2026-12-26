@@ -865,3 +865,21 @@ Zasady utrzymania:
 ---
 
 **Ostateczny kierunek:** EVOLVE ma znać profil zawodnika, oceniać jego rzeczywiste umiejętności, analizować występy meczowe, rozumieć różnice między treningiem a meczem, dobierać profesjonalne drille, stopniowo rozwijać ich trudność, tworzyć plan na kilka tygodni, adaptować go na podstawie rzeczywistych wyników i pokazywać, czy zawodnik faktycznie robi postępy.
+
+
+## 19. Doprecyzowanie decyzji produktowych — 2026-12-26
+
+Użytkownik zaakceptował i doprecyzował kierunek Sport. Szczegółowy, aktualny zapis decyzji znajduje się w [EVOLVE_SPORT_PRODUCT_DECISIONS_2026-12-26.md](EVOLVE_SPORT_PRODUCT_DECISIONS_2026-12-26.md) i stanowi uzupełnienie tej specyfikacji. W szczególności:
+
+- Docelowa nawigacja pozostaje: Przegląd, Plan rozwoju, Drille, Mecze; Postępy, Profil i Trening pozostają odrębnymi głównymi obszarami z jasno rozdzielonymi odpowiedzialnościami.
+- Trening jest wspólnym miejscem wykonywania sesji siłowych i koszykarskich. Sport planuje i analizuje, ale nie tworzy drugiego loggera ani konkurencyjnego kalendarza.
+- Kreator planu ma automatycznie wykorzystywać znane dane, prowadzić użytkownika do uzupełnienia braków i pytać tylko o informacje potrzebne do wartościowego planu.
+- System sam dobiera wielotygodniowy horyzont (zwykle około 6 tygodni, docelowo 4–8), a szczegółowy tydzień adaptuje na podstawie wyników, meczów, obciążenia i regeneracji.
+- Dostępność rozróżnia indywidualny trening na boisku, trening drużynowy, krótki czas indywidualny przed/po treningu oraz grę 5 na 5. EVOLVE nie narzuca drillów podczas aktywności prowadzonych przez trenera; może proponować intencje obserwacyjne, a statystyki z gry pozostają opcjonalne.
+- 61 istniejących drillów to dobry punkt startowy. Priorytetem są jakość instrukcji, stabilne ID, odpowiednie metryki i niezawodne logowanie; materiały wideo są późniejszym rozszerzeniem.
+- Na liście rozegranych meczów należy zapewnić akcję podglądu szczegółów meczu, obok edycji.
+- Shot Chart pozostaje ostatnim dużym etapem rozwoju Sport i planowania koszykarskiego.
+- EVOLVE ma jawnie odmawiać oceny przy niewystarczających lub sprzecznych danych, podając powód i następny krok.
+- Priorytetem są duże, użyteczne etapy i widoczny postęp; nie należy zapętlać się w mikroaudytach, szerokim sprzątaniu niezwiązanych testów ani refaktorach bez wartości dla użytkownika.
+
+W razie rozbieżności szczegółowy dokument decyzji z 2026-12-26 doprecyzowuje wcześniejszy zamysł; nie oznacza automatycznie, że opisane funkcje są już zaimplementowane.

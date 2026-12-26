@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+import json
 from typing import Any, Iterable
 from unicodedata import normalize
 
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app.models import (
@@ -224,6 +226,27 @@ def _measurements(
     return {"history": direct, "latest": latest, "observations": len(direct)}
 
 
+_ACCURACY_RESULT_TYPES = frozenset({
+    "shooting",
+    "shooting_with_decisions",
+    "shooting_with_turnovers",
+    "passing",
+    "passing_with_decisions",
+    "repetitions",
+    "repetitions_timed",
+})
+
+
+def _parse_metrics_json(raw: str | None) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
 def _drills(
     session: Session,
     user_id: str,
@@ -231,6 +254,7 @@ def _drills(
     end: date | None,
 ) -> dict[str, Any]:
     catalog, by_name = _catalog_resolver()
+    by_id = {item["id"]: item for item in catalog}
     query = (
         select(DrillResultDB)
         .where(DrillResultDB.user_id == user_id)
@@ -249,7 +273,13 @@ def _drills(
     attempt_query = (
         select(SportAttemptDB)
         .where(SportAttemptDB.user_id == user_id)
-        .where(SportAttemptDB.errors.is_not(None))
+        .where(
+            or_(
+                SportAttemptDB.errors.is_not(None),
+                SportAttemptDB.session_id.is_not(None),
+                SportAttemptDB.drill_id.is_not(None),
+            )
+        )
     )
     if start:
         attempt_query = attempt_query.where(SportAttemptDB.attempt_date >= start)
@@ -258,17 +288,23 @@ def _drills(
     attempts = list(session.exec(attempt_query.order_by(SportAttemptDB.attempt_date)).all())
 
     grouped: dict[str, dict[str, Any]] = {}
+    seen_drill_result_ids: set[str] = set()
     for row in basketball:
+        if row.id in seen_drill_result_ids:
+            continue
+        seen_drill_result_ids.add(row.id)
         canonical = _resolve_drill(row, by_name)
         key = canonical["id"] if canonical else f"unmatched:{row.id}"
         item = grouped.setdefault(key, {
-            "drill_id": key if canonical else None,
+            "drill_id": canonical["id"] if canonical else None,
             "name": canonical["name"] if canonical else row.drill_name,
             "category": canonical["category"] if canonical else (row.drill_category or "Inny"),
+            "result_type": canonical.get("result_type") if canonical else None,
             "history": [],
         })
         item["history"].append({
             "date": row.session_date.isoformat(),
+            "result_type": canonical.get("result_type") if canonical else None,
             "success_count": row.success_count if row.total_attempts else None,
             "total_attempts": row.total_attempts or None,
             "accuracy_pct": pct(row.success_count, row.total_attempts) if row.total_attempts else None,
@@ -276,31 +312,58 @@ def _drills(
             "distance_meters": row.distance_meters,
             "duration_seconds": row.duration_seconds,
             "rpe": row.rpe,
+            "metrics": {},
             "source": "drill",
         })
 
+    seen_attempt_ids: set[str] = set()
     for row in attempts:
-        if not row.drill_name:
+        if row.id in seen_attempt_ids:
             continue
-        canonical = _resolve_drill_name(row.drill_name, by_name)
+        seen_attempt_ids.add(row.id)
+        canonical = by_id.get(row.drill_id) if row.drill_id else None
+        if canonical is None and row.drill_name:
+            canonical = _resolve_drill_name(row.drill_name, by_name)
+        if canonical is None and not row.drill_name and not row.drill_id:
+            continue
         key = canonical["id"] if canonical else f"unmatched-attempt:{row.id}"
+        result_type = row.result_type or (canonical.get("result_type") if canonical else None)
         item = grouped.setdefault(key, {
-            "drill_id": key if canonical else None,
-            "name": canonical["name"] if canonical else row.drill_name,
-            "category": canonical["category"] if canonical else "Ball handling",
+            "drill_id": canonical["id"] if canonical else row.drill_id,
+            "name": canonical["name"] if canonical else (row.drill_name or row.drill_id or "Drill koszykarski"),
+            "category": canonical["category"] if canonical else (row.category or "Inny"),
+            "result_type": result_type,
             "history": [],
         })
+        if item.get("result_type") is None and result_type:
+            item["result_type"] = result_type
+        allow_accuracy = (
+            row.attempts is not None
+            and row.attempts > 0
+            and row.made is not None
+            and (result_type is None or result_type in _ACCURACY_RESULT_TYPES)
+        )
+        metrics = _parse_metrics_json(row.metrics_json)
         item["history"].append({
             "date": row.attempt_date.isoformat(),
+            "session_id": row.session_id,
+            "result_type": result_type,
             "success_count": row.made,
             "total_attempts": row.attempts,
-            "accuracy_pct": pct(row.made or 0, row.attempts or 0) if row.attempts else None,
+            "accuracy_pct": pct(row.made, row.attempts) if allow_accuracy else None,
             "errors": row.errors,
             "errors_per_attempt": (
                 round(row.errors / row.attempts, 4)
                 if row.errors is not None and row.attempts
                 else None
             ),
+            "time_seconds": row.time_seconds,
+            "distance_meters": row.distance_meters,
+            "duration_seconds": row.duration_seconds,
+            "value": row.value,
+            "unit": row.unit,
+            "rpe": row.rpe,
+            "metrics": metrics,
             "source": row.source,
         })
 
@@ -308,9 +371,11 @@ def _drills(
     for item in grouped.values():
         history = sorted(item["history"], key=lambda value: value["date"])
         accuracy = [entry["accuracy_pct"] for entry in history if entry["accuracy_pct"] is not None]
+        sources = sorted({entry["source"] for entry in history if entry.get("source")})
         drill_list.append({
             **item,
             "history": history,
+            "sources": sources,
             "observations": len(history),
             "latest_accuracy_pct": accuracy[-1] if accuracy else None,
             "sufficient": len(history) >= 3,
@@ -319,17 +384,44 @@ def _drills(
     return {
         "observations": sum(item["observations"] for item in drill_list),
         "drills": drill_list,
-        "catalog_linkage": "Nazwy wykonanych wyników są dopasowywane do stabilnych ID kanonicznego katalogu.",
+        "catalog_linkage": "Wyniki sesji łączone są po stabilnym drill_id; starsze wpisy po dokładnej nazwie z katalogu.",
     }
 
 
-def _skills(game_shooting: dict[str, Any], training_shooting: dict[str, Any], drill_data: dict[str, Any], sport_rows: list[SportAttemptDB]) -> list[dict[str, Any]]:
+def _skills(
+    game_shooting: dict[str, Any],
+    training_shooting: dict[str, Any],
+    drill_data: dict[str, Any],
+    sport_rows: list[SportAttemptDB],
+    measurement_data: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    ball_handling_rows = [
+        row for row in sport_rows
+        if row.category == "handle"
+        or row.result_type in {"ball_handling", "distance_handling"}
+        or "crossover" in _norm(row.drill_name or "")
+        or "ball handling" in _norm(row.category or "")
+    ]
+    passing_decision_types = {"passing", "passing_with_decisions", "decisions", "shooting_with_decisions"}
+    passing_drills = [
+        item for item in drill_data["drills"]
+        if item.get("result_type") in passing_decision_types
+        or "podani" in _norm(item["category"])
+        or "decyzj" in _norm(item["category"])
+    ]
+    jump_drills = [
+        item for item in drill_data["drills"]
+        if item.get("result_type") in {"vertical_jump", "vertical_jump_stability"}
+    ]
+    measurement_obs = (measurement_data or {}).get("observations", 0)
+
     categories = {
         "Rzut": {"game": game_shooting, "training": training_shooting},
-        "Ball handling": {"attempts": sum(1 for row in sport_rows if row.category == "handle" or _norm(row.drill_name or "").find("crossover") >= 0)},
+        "Ball handling": {"attempts": len(ball_handling_rows)},
         "Wykończenie": {"drills": [item for item in drill_data["drills"] if "wykon" in _norm(item["category"]) or "lay" in _norm(item["name"])]},
-        "Obrona": {"drills": [item for item in drill_data["drills"] if "obron" in _norm(item["category"]) or "obron" in _norm(item["name"])]},
-        "Podania i decyzje": {"data": "Brak kanonicznych obserwacji meczowych lub drillowych dla tej umiejętności."},
+        "Obrona": {"drills": [item for item in drill_data["drills"] if "obron" in _norm(item["category"]) or "obron" in _norm(item["name"]) or item.get("result_type") == "defense_reaction"]},
+        "Podania i decyzje": {"drills": passing_drills},
+        "Wyskok i atletyka": {"drills": jump_drills, "measurements": measurement_obs},
     }
     skills = []
     game_attempts = sum(
@@ -339,28 +431,57 @@ def _skills(game_shooting: dict[str, Any], training_shooting: dict[str, Any], dr
     for name, evidence in categories.items():
         observations = 0
         detail = ""
+        sources: list[str] = []
         if name == "Rzut":
             observations = game_attempts + training_shooting["attempts"]
+            if game_attempts:
+                sources.append("game")
+            if training_shooting["attempts"]:
+                sources.append("training")
             detail = (
                 f"Mecze: {game_attempts} prób; treningowy shot tracker: {training_shooting['attempts']} prób "
                 f"w {training_shooting['observations']} obserwacjach."
             )
         elif name == "Ball handling":
             observations = evidence["attempts"]
-            detail = "Brak wystarczających obserwacji ball handling." if observations == 0 else f"{observations} obserwacji wyniku technicznego."
+            if observations:
+                sources = sorted({row.source for row in ball_handling_rows if row.source})
+            detail = "Brak wystarczających obserwacji ball handling." if observations == 0 else f"{observations} obserwacji wyniku technicznego (źródła: {', '.join(sources)})."
         elif name == "Wykończenie":
             found = evidence["drills"]
             observations = sum(item["observations"] for item in found)
+            sources = sorted({src for item in found for src in item.get("sources", [])})
             detail = f"{observations} obserwacji z wyników drillów wykończenia." if observations else "Brak wyników drillów wykończenia."
         elif name == "Obrona":
             found = evidence["drills"]
             observations = sum(item["observations"] for item in found)
+            sources = sorted({src for item in found for src in item.get("sources", [])})
             detail = f"{observations} obserwacji z wyników drillów obronnych." if observations else "Brak wyników drillów obronnych."
+        elif name == "Podania i decyzje":
+            found = evidence["drills"]
+            observations = sum(item["observations"] for item in found)
+            sources = sorted({src for item in found for src in item.get("sources", [])})
+            detail = (
+                f"{observations} obserwacji z drillów podań i decyzji (źródła: {', '.join(sources)})."
+                if observations else "Brak kanonicznych obserwacji podań lub decyzji."
+            )
         else:
-            detail = str(evidence["data"])
+            found = evidence["drills"]
+            drill_obs = sum(item["observations"] for item in found)
+            meas_obs = evidence["measurements"]
+            observations = drill_obs + meas_obs
+            if meas_obs:
+                sources.append("measurement")
+            sources.extend(src for item in found for src in item.get("sources", []))
+            sources = sorted(set(sources))
+            detail = (
+                f"Pomiary fizyczne: {meas_obs} testów; drille wyskoku: {drill_obs} obserwacji."
+                if observations else "Brak pomiarów fizycznych i drillów wyskoku."
+            )
         skills.append({
             "name": name,
             "observations": observations,
+            "sources": sources,
             "sufficient": observations >= (20 if name == "Rzut" else 3),
             "detail": detail,
             "rating": None,
@@ -488,7 +609,7 @@ def build_basketball_analytics(
     if end:
         sport_query = sport_query.where(SportAttemptDB.attempt_date <= end)
     sport_rows = list(session.exec(sport_query).all())
-    skills = _skills(game_shooting, training_shooting, drill_data, sport_rows)
+    skills = _skills(game_shooting, training_shooting, drill_data, sport_rows, measurement_data)
 
     if comp_start or comp_end:
         previous_games, previous_game_shooting = _game_shooting(session, user_id, comp_start, comp_end)
