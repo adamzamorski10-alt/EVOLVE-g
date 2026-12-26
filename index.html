@@ -32269,15 +32269,11 @@
                   const box = document.createElement('div');
                   box.className = 'p-2.5 rounded-lg';
                   box.style.cssText = 'background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);';
-                  const parts = [];
-                  if (item.made != null || item.attempts != null) parts.push((item.made ?? '—') + '/' + (item.attempts ?? '—') + ' trafień');
-                  if (item.time_seconds != null) parts.push(item.time_seconds + ' s');
-                  if (item.distance_meters != null) parts.push(item.distance_meters + ' m');
-                  if (item.errors != null) parts.push(item.errors + ' błędów');
-                  if (item.duration_seconds != null) parts.push(item.duration_seconds + ' s czasu trwania');
-                  if (item.value != null) parts.push(item.value + (item.unit ? ' ' + item.unit : ''));
+                  const summary = typeof window._formatBasketballAttemptSummary === 'function'
+                    ? window._formatBasketballAttemptSummary(item)
+                    : 'Zapisano wynik';
                   box.innerHTML = '<span class="font-bold text-gray-200 block">' + _escB(item.drill_name || 'Drill') + '</span>'
-                    + '<span class="text-cyan-400 font-bold block mt-0.5">' + _escB(parts.join(' · ') || 'Zapisano wynik') + '</span>'
+                    + '<span class="text-cyan-400 font-bold block mt-0.5">' + _escB(summary) + '</span>'
                     + (item.rpe ? '<span class="text-gray-500 block text-[10px]">RPE ' + Number(item.rpe) + '</span>' : '')
                     + (item.notes ? '<span class="text-gray-400 block text-[11px] mt-1">' + _escB(item.notes) + '</span>' : '');
                   grid.appendChild(box);
@@ -37138,6 +37134,36 @@
 
 
 
+    window._formatBasketballAttemptSummary = function (r) {
+      if (!r) return 'Zapisano wynik';
+      var m = r.metrics || {};
+      var bits = [];
+      if (m.left_made != null || m.right_made != null) {
+        bits.push('L: ' + (m.left_made ?? '—') + '/' + (m.left_attempts ?? '—') + ' · P: ' + (m.right_made ?? '—') + '/' + (m.right_attempts ?? '—'));
+      }
+      if (m.best_streak != null) bits.push('Najdłuższa seria: ' + m.best_streak);
+      if (r.result_type === 'target_attempts' && (m.attempts != null || r.attempts != null)) {
+        bits.push('Próby do 10 trafień: ' + (m.attempts ?? r.attempts));
+      } else if (r.result_type === 'decisions') {
+        if (m.correct_decisions != null || r.attempts != null) bits.push('Decyzje: ' + (m.correct_decisions ?? '—') + '/' + (m.attempts ?? r.attempts ?? '—'));
+        if (r.made != null) bits.push('Wykonania: ' + r.made);
+      } else if (r.made != null || r.attempts != null) {
+        var unitWord = r.result_type === 'passing' ? 'celnych' : (r.result_type === 'repetitions' || r.result_type === 'repetitions_timed' ? 'powt.' : 'trafień');
+        bits.push((r.made ?? '—') + '/' + (r.attempts ?? '—') + ' ' + unitWord);
+      }
+      if (r.result_type !== 'decisions' && m.correct_decisions != null) {
+        bits.push('Decyzje: ' + m.correct_decisions + (m.decision_attempts != null ? '/' + m.decision_attempts : ''));
+      }
+      if (r.time_seconds != null) bits.push(r.time_seconds + ' s');
+      if (r.distance_meters != null) bits.push(r.distance_meters + ' m');
+      if (r.errors != null) bits.push(r.errors + ' błędów');
+      if (r.duration_seconds != null) bits.push(r.duration_seconds + ' s trwania');
+      if (r.value != null) bits.push(r.value + (r.unit ? ' ' + r.unit : ''));
+      if (m.landing_stability != null) bits.push('Stabilność: ' + m.landing_stability + '/5');
+      if (r.rpe != null) bits.push('RPE ' + r.rpe);
+      return bits.join(' · ') || 'Zapisano wynik';
+    };
+
     window.evolveStartBasketballDrill = async function (drillId) {
       if (!drillId) return;
       try {
@@ -37175,12 +37201,13 @@
             var optSuffix = f.required ? ' *' : ' (opcj.)';
             var inputType = f.type === 'str' ? 'text' : 'number';
             var minAttr = f.min != null && inputType === 'number' ? ' min="' + esc(f.min) + '"' : '';
+            var maxAttr = f.max != null && inputType === 'number' ? ' max="' + esc(f.max) + '"' : '';
             var stepAttr = f.step && inputType === 'number' ? ' step="' + esc(f.step) + '"' : '';
             var reqAttr = f.required ? ' required' : '';
             var phAttr = f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '';
             return '<label style="font-size:12px;color:#cbd5e1;">' + esc(f.label + unitSuffix + optSuffix) +
               '<input data-bball-field="' + esc(f.name) + '" data-bball-type="' + esc(f.type || 'float') + '" type="' + inputType + '"' +
-              minAttr + stepAttr + reqAttr + phAttr + ' style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
+              minAttr + maxAttr + stepAttr + reqAttr + phAttr + ' style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
           }).join('');
 
           var stepsHtml = Array.isArray(drill.execution) && drill.execution.length
@@ -37191,15 +37218,8 @@
           var loggedHtml = results.length
             ? '<div style="margin-top:14px;"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#94a3b8;margin-bottom:6px;">Zapisane wyniki w tej sesji (' + results.length + ')</div>' +
               results.map(function (r) {
-                var bits = [];
-                if (r.made != null || r.attempts != null) bits.push((r.made ?? '—') + '/' + (r.attempts ?? '—') + ' trafień');
-                if (r.time_seconds != null) bits.push(r.time_seconds + ' s');
-                if (r.distance_meters != null) bits.push(r.distance_meters + ' m');
-                if (r.errors != null) bits.push(r.errors + ' błędów');
-                if (r.duration_seconds != null) bits.push(r.duration_seconds + ' s trwania');
-                if (r.value != null) bits.push(r.value + (r.unit ? ' ' + r.unit : ''));
-                if (r.rpe != null) bits.push('RPE ' + r.rpe);
-                return '<div style="padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.22);font-size:12px;color:#e2e8f0;margin-bottom:6px;">✓ ' + esc(bits.join(' · ') || 'Zapisano') + (r.notes ? ' — <span style="color:#94a3b8;">' + esc(r.notes) + '</span>' : '') + '</div>';
+                var summary = window._formatBasketballAttemptSummary(r);
+                return '<div style="padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.22);font-size:12px;color:#e2e8f0;margin-bottom:6px;">✓ ' + esc(summary) + (r.notes ? ' — <span style="color:#94a3b8;">' + esc(r.notes) + '</span>' : '') + '</div>';
               }).join('') + '</div>'
             : '<p style="font-size:12px;color:#64748b;margin-top:12px;">Brak zapisanych wyników. Zapisz przynajmniej jeden wynik, aby zakończyć sesję.</p>';
 
@@ -37243,26 +37263,28 @@
               if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Zapisywanie…'; }
               var rpeEl = document.getElementById('bballRpeInput');
               var notesEl = document.getElementById('bballNotesInput');
-              var body = {
-                drill_id: drill.id,
-                client_id: bballClientId,
-                rpe: rpeEl && rpeEl.value !== '' ? Math.round(Number(rpeEl.value)) : null,
-                notes: notesEl ? notesEl.value.trim() : ''
-              };
+              var metricsObj = {};
               form.querySelectorAll('[data-bball-field]').forEach(function (input) {
                 var fname = input.getAttribute('data-bball-field');
                 var ftype = input.getAttribute('data-bball-type') || 'float';
                 var raw = input.value;
                 if (raw === '') {
-                  body[fname] = null;
+                  metricsObj[fname] = null;
                 } else if (ftype === 'str') {
-                  body[fname] = raw.trim() || null;
+                  metricsObj[fname] = raw.trim() || null;
                 } else if (ftype === 'int') {
-                  body[fname] = Math.round(Number(raw));
+                  metricsObj[fname] = Math.round(Number(raw));
                 } else {
-                  body[fname] = Number(raw);
+                  metricsObj[fname] = Number(raw);
                 }
               });
+              var body = {
+                drill_id: drill.id,
+                client_id: bballClientId,
+                metrics: metricsObj,
+                rpe: rpeEl && rpeEl.value !== '' ? Math.round(Number(rpeEl.value)) : null,
+                notes: notesEl ? notesEl.value.trim() : ''
+              };
               try {
                 await api('/app/training/sessions/' + encodeURIComponent(bballSession.id) + '/basketball-results', {
                   method: 'POST',

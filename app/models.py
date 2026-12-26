@@ -656,12 +656,17 @@ class SportAttemptDB(SQLModel, table=True):
     rpe: Optional[int] = Field(default=None, ge=1, le=10)
     value: Optional[float] = None
     unit: Optional[str] = None
+    metrics_json: Optional[str] = Field(default=None, sa_type=Text)
     drill_name: Optional[str] = None
     notes: str = Field(default="", sa_type=Text)
     client_id: str = Field(index=True)
     created_at: datetime = Field(default_factory=datetime.now, index=True)
 
     def to_dict(self) -> dict:
+        try:
+            metrics = json.loads(self.metrics_json) if self.metrics_json else {}
+        except (TypeError, ValueError):
+            metrics = {}
         return {
             "id": self.id,
             "user_id": self.user_id,
@@ -682,6 +687,7 @@ class SportAttemptDB(SQLModel, table=True):
             "rpe": self.rpe,
             "value": self.value,
             "unit": self.unit,
+            "metrics": metrics,
             "drill_name": self.drill_name,
             "notes": self.notes,
             "client_id": self.client_id,

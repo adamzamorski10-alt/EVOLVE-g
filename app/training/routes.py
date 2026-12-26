@@ -238,6 +238,7 @@ class BasketballDrillResultRequest(BaseModel):
     duration_seconds: Optional[int] = Field(default=None, ge=0, le=36000)
     value: Optional[float] = Field(default=None, ge=0, le=100000)
     unit: Optional[str] = Field(default=None, max_length=30)
+    metrics: Optional[dict[str, Any]] = None
     rpe: Optional[int] = Field(default=None, ge=1, le=10)
     notes: str = Field(default="", max_length=1000)
 
@@ -1328,38 +1329,80 @@ def log_basketball_session_result(
 
     schema = drill.get("result_schema") or {}
     schema_fields = schema.get("fields") or []
-    allowed_fields = {f["name"] for f in schema_fields}
-    metric_names = ("made", "attempts", "errors", "time_seconds", "distance_meters", "duration_seconds", "value", "unit")
-    for fname in metric_names:
+    field_map = {f["name"]: f for f in schema_fields}
+    top_level_metric_names = ("made", "attempts", "errors", "time_seconds", "distance_meters", "duration_seconds", "value", "unit")
+
+    merged_metrics: dict[str, Any] = {}
+    for fname in top_level_metric_names:
         fval = getattr(payload, fname)
-        if fval is not None and fname not in allowed_fields:
+        if fval is not None:
+            merged_metrics[fname] = fval
+    if payload.metrics:
+        for k, v in payload.metrics.items():
+            if v is not None:
+                merged_metrics[k] = v
+
+    validated_metrics: dict[str, Any] = {}
+    for fname, raw_val in merged_metrics.items():
+        if fname not in field_map:
             raise HTTPException(
                 status_code=422,
                 detail=f"Metryka '{fname}' nie pasuje do typu wyniku '{drill['result_type']}' dla tego drilla",
             )
+        fdef = field_map[fname]
+        ftype = fdef.get("type", "float")
+        if ftype == "str":
+            if not isinstance(raw_val, str):
+                raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' musi być tekstem")
+            cleaned = raw_val.strip()
+            if not cleaned:
+                continue
+            validated_metrics[fname] = cleaned[:30]
+        elif ftype == "int":
+            if isinstance(raw_val, bool) or not isinstance(raw_val, (int, float)) or float(raw_val) != int(raw_val):
+                raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' musi być liczbą całkowitą")
+            num_val = int(raw_val)
+            if fdef.get("min") is not None and num_val < fdef["min"]:
+                raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' nie może być mniejsze niż {fdef['min']}")
+            if fdef.get("max") is not None and num_val > fdef["max"]:
+                raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' nie może być większe niż {fdef['max']}")
+            validated_metrics[fname] = num_val
+        else:
+            if isinstance(raw_val, bool) or not isinstance(raw_val, (int, float)):
+                raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' musi być liczbą")
+            num_val = float(raw_val)
+            if fdef.get("min") is not None and num_val < fdef["min"]:
+                raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' nie może być mniejsze niż {fdef['min']}")
+            if fdef.get("max") is not None and num_val > fdef["max"]:
+                raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' nie może być większe niż {fdef['max']}")
+            validated_metrics[fname] = num_val
 
     for fdef in schema_fields:
         fname = fdef["name"]
-        fval = getattr(payload, fname)
-        if fdef.get("required") and (fval is None or (isinstance(fval, str) and not fval.strip())):
+        if fdef.get("required") and fname not in validated_metrics:
             raise HTTPException(
                 status_code=422,
                 detail=f"Pole '{fdef['label']}' jest wymagane dla tego drilla",
             )
 
-    if payload.made is not None and payload.attempts is not None and payload.made > payload.attempts:
-        raise HTTPException(status_code=422, detail="Liczba trafień nie może przekraczać liczby prób")
+    def _check_pair(num_key: str, den_key: str, label: str) -> None:
+        if num_key in validated_metrics and den_key in validated_metrics:
+            if validated_metrics[num_key] > validated_metrics[den_key]:
+                raise HTTPException(status_code=422, detail=f"{label} nie może przekraczać liczby prób")
 
-    has_metric = any(
-        getattr(payload, fname) is not None
-        for fname in allowed_fields
-        if fname != "unit"
-    )
+    _check_pair("made", "attempts", "Liczba trafień/wykonań")
+    _check_pair("left_made", "left_attempts", "Liczba trafień z lewej strony")
+    _check_pair("right_made", "right_attempts", "Liczba trafień z prawej strony")
+    _check_pair("correct_decisions", "decision_attempts", "Liczba trafnych decyzji")
+    if drill["result_type"] == "decisions":
+        _check_pair("correct_decisions", "attempts", "Liczba trafnych decyzji")
+
+    has_metric = any(k != "unit" for k in validated_metrics)
     if not has_metric and not payload.notes.strip():
         raise HTTPException(status_code=422, detail="Podaj przynajmniej jedną metrykę wykonania lub notatkę")
 
-    resolved_unit = (payload.unit or "").strip() or None
-    if resolved_unit is None and drill["result_type"] == "vertical_jump":
+    resolved_unit = validated_metrics.get("unit")
+    if resolved_unit is None and drill["result_type"] in ("vertical_jump", "vertical_jump_stability"):
         resolved_unit = "cm"
 
     existing = session.exec(
@@ -1380,15 +1423,16 @@ def log_basketball_session_result(
         attempt_date=row.session_date,
         source="training_basketball",
         category=drill["category"],
-        made=payload.made,
-        attempts=payload.attempts,
-        errors=payload.errors,
-        time_seconds=payload.time_seconds,
-        distance_meters=payload.distance_meters,
-        duration_seconds=payload.duration_seconds,
+        made=validated_metrics.get("made"),
+        attempts=validated_metrics.get("attempts"),
+        errors=validated_metrics.get("errors"),
+        time_seconds=validated_metrics.get("time_seconds"),
+        distance_meters=validated_metrics.get("distance_meters"),
+        duration_seconds=validated_metrics.get("duration_seconds"),
         rpe=payload.rpe,
-        value=payload.value,
+        value=validated_metrics.get("value"),
         unit=resolved_unit,
+        metrics_json=json.dumps(validated_metrics, ensure_ascii=False) if validated_metrics else None,
         drill_name=drill["name"],
         notes=payload.notes.strip(),
         client_id=payload.client_id,

@@ -196,6 +196,7 @@ def _ensure_legacy_sqlite_columns():
             "distance_meters": "REAL",
             "duration_seconds": "INTEGER",
             "rpe": "INTEGER",
+            "metrics_json": "TEXT",
         },
     }
 

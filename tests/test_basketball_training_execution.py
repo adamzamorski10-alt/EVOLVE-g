@@ -56,14 +56,25 @@ def test_canonical_drills_have_explicit_result_types_and_schemas():
         "bball_mikan_finish": "shooting",
         "bball_eurostep_finish": "shooting",
         "bball_outlet_pass_decision": "passing",
-        "bball_closeout_slide": "timed",
+        "bball_closeout_slide": "repetitions_timed",
         "bball_jump_stop_pivot": "repetitions",
         "bball_lane_agility": "timed",
         "bball_vertical_reach": "vertical_jump",
-        "bball_live_finishing_read": "shooting",
+        "bball_live_finishing_read": "shooting_with_decisions",
+    }
+    expected_custom_extended = {
+        "bball_shootoff_backboard": "shooting_sides",
+        "bball_three_make_ten": "target_attempts",
+        "bball_free_makes_before_miss": "streak",
+        "bball_ball_handler_oneball": "distance_handling",
+        "bball_reverse_contact": "shooting_with_turnovers",
+        "bball_bounce_read": "passing_with_decisions",
+        "bball_decision_three": "decisions",
+        "bball_defense_slide_reaction": "defense_reaction",
+        "bball_jump_range": "vertical_jump_stability",
     }
     by_id = {drill["id"]: drill for drill in drills}
-    for drill_id, expected_type in expected_primary_15.items():
+    for drill_id, expected_type in {**expected_primary_15, **expected_custom_extended}.items():
         assert by_id[drill_id]["result_type"] == expected_type
         assert by_id[drill_id]["result_schema"]["result_type"] == expected_type
 
@@ -323,3 +334,100 @@ def test_basketball_schema_validation_rejects_mismatched_and_missing_required_me
     assert ok_vj.json()["result"]["value"] == 63.5
     assert ok_vj.json()["result"]["unit"] == "cm"
     assert ok_vj.json()["result"]["errors"] is None
+
+
+def test_custom_metrics_json_storage_validation_and_legacy_compatibility():
+    user_id, headers = _seed_user("Custom Metrics")
+
+    # 1. Shooting sides (left/right separate)
+    s1 = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_shootoff_backboard"},
+    )
+    assert s1.status_code == 200
+    sid1 = s1.json()["session"]["id"]
+
+    # Contradictory left_made > left_attempts rejected
+    bad_sides = client.post(
+        f"/app/training/sessions/{sid1}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_shootoff_backboard",
+            "client_id": "sides-bad",
+            "metrics": {"left_made": 6, "left_attempts": 5, "right_made": 4, "right_attempts": 5},
+        },
+    )
+    assert bad_sides.status_code == 422
+
+    ok_sides = client.post(
+        f"/app/training/sessions/{sid1}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_shootoff_backboard",
+            "client_id": "sides-ok",
+            "metrics": {"left_made": 4, "left_attempts": 5, "right_made": 3, "right_attempts": 5},
+        },
+    )
+    assert ok_sides.status_code == 200, ok_sides.text
+    assert ok_sides.json()["result"]["metrics"] == {
+        "left_made": 4,
+        "left_attempts": 5,
+        "right_made": 3,
+        "right_attempts": 5,
+    }
+    assert client.post(
+        f"/app/training/sessions/{sid1}/complete", headers=headers, json={"final_rpe": 6, "notes": ""}
+    ).status_code == 200
+
+    # 2. Vertical jump with landing stability (range 1-5)
+    s2 = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_jump_range"},
+    )
+    assert s2.status_code == 200
+    sid2 = s2.json()["session"]["id"]
+
+    bad_stab = client.post(
+        f"/app/training/sessions/{sid2}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_jump_range",
+            "client_id": "vj-stab-bad",
+            "metrics": {"value": 58.0, "landing_stability": 9},
+        },
+    )
+    assert bad_stab.status_code == 422
+
+    ok_stab = client.post(
+        f"/app/training/sessions/{sid2}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_jump_range",
+            "client_id": "vj-stab-ok",
+            "metrics": {"value": 58.0, "landing_stability": 4},
+        },
+    )
+    assert ok_stab.status_code == 200
+    assert ok_stab.json()["result"]["value"] == 58.0
+    assert ok_stab.json()["result"]["unit"] == "cm"
+    assert ok_stab.json()["result"]["metrics"]["landing_stability"] == 4
+
+    # 3. Legacy SportAttemptDB row without metrics_json serializes cleanly
+    with Session(engine) as db:
+        legacy_row = SportAttemptDB(
+            user_id=user_id,
+            category="Rzuty za 3 punkty",
+            made=10,
+            attempts=15,
+            client_id="legacy-no-metrics-json",
+        )
+        db.add(legacy_row)
+        db.commit()
+        db.refresh(legacy_row)
+        assert legacy_row.to_dict()["metrics"] == {}
+
+    # 4. UI formatter wired in index.html
+    html_text = Path("index.html").read_text(encoding="utf-8")
+    assert "_formatBasketballAttemptSummary" in html_text
