@@ -731,3 +731,16 @@ The product vision and agreed navigation are now maintained in [docs/EVOLVE_PROD
 **Scope decisions:** basketball is the only sport in current scope; strength and basketball sessions share scheduling/session lifecycle but use specialized loggers; desktop uses sidebar navigation and mobile uses bottom navigation; EVOLVE proposes the schedule and the user can edit it; check-in remains accessible from Today and must be verified end-to-end; Nutrition and Recovery are separate later modules. AI-assisted plan import, plan scoring and exercise/drill media are deferred enhancements.
 
 **Working rule:** every substantial stage must create visible user value. Avoid repeated micro-audits, speculative refactors and parallel systems. Verify a real user flow and report concrete outcomes before moving on.
+
+
+## 16. Sport Product Direction — 2026-12-26
+
+The approved Sport product decisions and execution order are recorded in [docs/EVOLVE_SPORT_PRODUCT_DECISIONS_2026-12-26.md](docs/EVOLVE_SPORT_PRODUCT_DECISIONS_2026-12-26.md), supplementing [docs/EVOLVE_SPORT_MODULE_SPEC.md](docs/EVOLVE_SPORT_MODULE_SPEC.md).
+
+**Confirmed direction:** Sport owns basketball development and analysis (Overview, Development Plan, Drills, Games); Profile remains canonical for player data; Progress owns analytics; Training is the shared execution and weekly scheduling surface for strength and basketball sessions. Do not create parallel calendars, profiles, or loggers.
+
+**Key product decisions:** the plan configurator reuses known data and requests only meaningful missing inputs; the system selects its own multi-week horizon (typically around six weeks, within the intended 4–8 week range) and adapts each upcoming week using evidence. Availability must distinguish individual court time, team practices, short individual windows around team practice, 5v5 and games. Team practices are coach-led and must not be filled with incompatible prescribed drills. Game statistics/notes can be optional. Preserve the 61-drill catalog as the starting point while prioritizing content quality and reliable typed logging. Add a match-detail preview action. Shot Chart is the final major Sport stage. No fabricated ratings when evidence is insufficient.
+
+**Execution rule:** prioritize complete, visible user value and the end-to-end Sport → Training → History → Progress → Adaptation loop. Avoid repeated micro-audits and unrelated CI cleanup. Complete functional logic first; visual polish follows as a bounded stage. Keep updates to the user concise and token-efficient.
+
+**Next work:** synchronize the local repository safely, establish branch/base SHA/checkpoint, inspect only the current implementation needed for the first deliverable, then execute focused stages with relevant tests and real-flow verification. Existing local changes must be preserved.
