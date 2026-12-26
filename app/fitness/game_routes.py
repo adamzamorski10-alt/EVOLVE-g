@@ -12,16 +12,24 @@ from sqlmodel import Session, select
 from app.auth.dependencies import get_current_user
 from app.database import get_session
 from app.fitness.dalk_box_score import parse_dalk_box_score, suggest_user_player_match
-from app.models import BasketballBoxScoreDB, BasketballGameDB, UserDB
+from app.models import BasketballBoxScoreDB, BasketballDevelopmentPlanDB, BasketballGameDB, UserDB
 from app.schemas import (
     BasketballBoxScorePlayerUpdateRequest,
     BasketballDalkImportRequest,
     BasketballDalkPreviewRequest,
+    BasketballDevPlanAdaptationDecisionRequest,
+    BasketballDevPlanGenerateRequest,
+    BasketballDevPlanUpdateRequest,
     BasketballGameCreateRequest,
     BasketballGameResultRequest,
     BasketballGameUpdateRequest,
 )
 from app.sports.basketball_analytics import build_basketball_analytics
+from app.sports.development_plan import (
+    build_weekly_adaptation_proposal,
+    compute_execution_summary,
+    generate_basketball_development_plan,
+)
 
 
 router = APIRouter(prefix="/app/basketball", tags=["basketball-games"])
@@ -745,3 +753,280 @@ def record_basketball_game_result(
         session.rollback()
         raise HTTPException(status_code=500, detail="Nie udało się zapisać wyniku meczu.") from exc
     return _game_detail(game, _game_rows(session, user.id, game.id))
+
+
+# ─── Basketball Development Plan (Stage 4) ────────────────────────────────────
+
+def _safe_json_dict(raw: Optional[str]) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return {}
+
+
+def _safe_json_list(raw: Optional[str]) -> list[Any]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, list) else []
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return []
+
+
+def _active_dev_plan(session: Session, user_id: str) -> Optional[BasketballDevelopmentPlanDB]:
+    return session.exec(
+        select(BasketballDevelopmentPlanDB)
+        .where(BasketballDevelopmentPlanDB.user_id == user_id)
+        .where(BasketballDevelopmentPlanDB.status == "active")
+        .order_by(BasketballDevelopmentPlanDB.updated_at.desc())
+    ).first()
+
+
+def _serialize_dev_plan(
+    row: BasketballDevelopmentPlanDB,
+    session: Session,
+    user_id: str,
+) -> dict[str, Any]:
+    plan_payload = _safe_json_dict(row.plan_json)
+    pending = _safe_json_dict(row.pending_adaptation_json) if row.pending_adaptation_json else None
+    history = _safe_json_list(row.adaptation_history_json)
+    execution = compute_execution_summary(session, user_id, plan_payload)
+    return {
+        "id": row.id,
+        "status": row.status,
+        "version": row.version,
+        "horizon_weeks": row.horizon_weeks,
+        "current_week": row.current_week,
+        "primary_goal": row.primary_goal,
+        "plan": plan_payload,
+        "execution": execution,
+        "pending_adaptation": pending,
+        "adaptation_history": history,
+        "last_reviewed_at": row.last_reviewed_at.isoformat() if row.last_reviewed_at else None,
+        "created_at": row.created_at.isoformat(),
+        "updated_at": row.updated_at.isoformat(),
+    }
+
+
+@router.get("/development-plan")
+def get_basketball_development_plan(
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = _active_dev_plan(session, user.id)
+    if row is None:
+        return {"has_plan": False, "development_plan": None}
+    return {"has_plan": True, "development_plan": _serialize_dev_plan(row, session, user.id)}
+
+
+@router.post("/development-plan/generate")
+def generate_and_save_basketball_development_plan(
+    payload: BasketballDevPlanGenerateRequest = BasketballDevPlanGenerateRequest(),
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    generated = generate_basketball_development_plan(
+        session,
+        user,
+        horizon_weeks=payload.horizon_weeks,
+        primary_goal=payload.primary_goal,
+        priority_overrides=payload.priority_overrides,
+        preferred_locations=payload.preferred_locations,
+    )
+    plan_payload = generated["plan"]
+    existing = list(
+        session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.user_id == user.id)
+            .where(BasketballDevelopmentPlanDB.status == "active")
+        ).all()
+    )
+    next_version = 1
+    for item in existing:
+        next_version = max(next_version, int(item.version or 1) + 1)
+        item.status = "archived"
+        item.updated_at = datetime.now()
+        session.add(item)
+
+    row = BasketballDevelopmentPlanDB(
+        user_id=user.id,
+        status="active",
+        version=next_version,
+        horizon_weeks=int(plan_payload["horizon_weeks"]),
+        current_week=int(plan_payload.get("current_week", 1)),
+        primary_goal=str(plan_payload.get("primary_goal") or "")[:240],
+        plan_json=json.dumps(plan_payload, ensure_ascii=False),
+        pending_adaptation_json=None,
+        adaptation_history_json="[]",
+        source_fingerprint=generated["source_fingerprint"],
+    )
+    try:
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zapisać planu rozwoju.") from exc
+
+    return {"has_plan": True, "development_plan": _serialize_dev_plan(row, session, user.id)}
+
+
+@router.patch("/development-plan")
+def update_basketball_development_plan(
+    payload: BasketballDevPlanUpdateRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = _active_dev_plan(session, user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Brak aktywnego planu rozwoju.")
+
+    patch = payload.model_dump(exclude_unset=True)
+    if not patch:
+        raise HTTPException(status_code=422, detail="Nie podano zmian do zapisania.")
+
+    if "priority_overrides" in patch and patch["priority_overrides"] is not None:
+        generated = generate_basketball_development_plan(
+            session,
+            user,
+            horizon_weeks=row.horizon_weeks,
+            primary_goal=patch.get("primary_goal") or row.primary_goal,
+            priority_overrides=patch["priority_overrides"],
+        )
+        plan_payload = generated["plan"]
+        plan_payload["current_week"] = patch.get("current_week") or row.current_week
+        row.plan_json = json.dumps(plan_payload, ensure_ascii=False)
+        row.primary_goal = str(plan_payload.get("primary_goal") or row.primary_goal)[:240]
+        row.source_fingerprint = generated["source_fingerprint"]
+    else:
+        plan_payload = _safe_json_dict(row.plan_json)
+        if "primary_goal" in patch and patch["primary_goal"]:
+            row.primary_goal = patch["primary_goal"].strip()[:240]
+            plan_payload["primary_goal"] = row.primary_goal
+        if "current_week" in patch and patch["current_week"] is not None:
+            clamped_week = max(1, min(row.horizon_weeks, int(patch["current_week"])))
+            row.current_week = clamped_week
+            plan_payload["current_week"] = clamped_week
+        row.plan_json = json.dumps(plan_payload, ensure_ascii=False)
+
+    row.updated_at = datetime.now()
+    try:
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zaktualizować planu rozwoju.") from exc
+
+    return {"has_plan": True, "development_plan": _serialize_dev_plan(row, session, user.id)}
+
+
+@router.post("/development-plan/review")
+def review_basketball_development_plan(
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = _active_dev_plan(session, user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Brak aktywnego planu rozwoju do przeglądu.")
+
+    proposal = build_weekly_adaptation_proposal(session, user, row)
+    row.last_reviewed_at = datetime.now()
+    if proposal.get("has_changes"):
+        row.pending_adaptation_json = json.dumps(proposal, ensure_ascii=False)
+    else:
+        row.pending_adaptation_json = None
+    row.updated_at = datetime.now()
+    try:
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zapisać przeglądu tygodniowego.") from exc
+
+    return {
+        "review": proposal,
+        "development_plan": _serialize_dev_plan(row, session, user.id),
+    }
+
+
+@router.post("/development-plan/adaptation/approve")
+def approve_basketball_plan_adaptation(
+    payload: BasketballDevPlanAdaptationDecisionRequest = BasketballDevPlanAdaptationDecisionRequest(),
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = _active_dev_plan(session, user.id)
+    if row is None or not row.pending_adaptation_json:
+        raise HTTPException(status_code=404, detail="Brak oczekującej adaptacji planu do zatwierdzenia.")
+
+    pending = _safe_json_dict(row.pending_adaptation_json)
+    proposed_plan = pending.get("proposed_plan")
+    if not isinstance(proposed_plan, dict):
+        raise HTTPException(status_code=422, detail="Propozycja adaptacji nie zawiera poprawnego planu.")
+
+    history = _safe_json_list(row.adaptation_history_json)
+    history.insert(0, {
+        "decision": "approved",
+        "decided_at": datetime.now().isoformat(),
+        "summary": pending.get("summary"),
+        "reasons": pending.get("reasons") or [],
+        "changes": pending.get("proposed_changes") or [],
+        "note": payload.note,
+    })
+
+    row.plan_json = json.dumps(proposed_plan, ensure_ascii=False)
+    row.current_week = int(proposed_plan.get("current_week") or row.current_week)
+    row.pending_adaptation_json = None
+    row.adaptation_history_json = json.dumps(history[:30], ensure_ascii=False)
+    row.updated_at = datetime.now()
+    try:
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zatwierdzić adaptacji.") from exc
+
+    return {"status": "approved", "development_plan": _serialize_dev_plan(row, session, user.id)}
+
+
+@router.post("/development-plan/adaptation/reject")
+def reject_basketball_plan_adaptation(
+    payload: BasketballDevPlanAdaptationDecisionRequest = BasketballDevPlanAdaptationDecisionRequest(),
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = _active_dev_plan(session, user.id)
+    if row is None or not row.pending_adaptation_json:
+        raise HTTPException(status_code=404, detail="Brak oczekującej adaptacji planu do odrzucenia.")
+
+    pending = _safe_json_dict(row.pending_adaptation_json)
+    history = _safe_json_list(row.adaptation_history_json)
+    history.insert(0, {
+        "decision": "rejected",
+        "decided_at": datetime.now().isoformat(),
+        "summary": pending.get("summary"),
+        "reasons": pending.get("reasons") or [],
+        "changes": pending.get("proposed_changes") or [],
+        "note": payload.note,
+    })
+
+    row.pending_adaptation_json = None
+    row.adaptation_history_json = json.dumps(history[:30], ensure_ascii=False)
+    row.updated_at = datetime.now()
+    try:
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się odrzucić adaptacji.") from exc
+
+    return {"status": "rejected", "development_plan": _serialize_dev_plan(row, session, user.id)}
+

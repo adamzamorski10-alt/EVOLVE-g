@@ -896,3 +896,23 @@ class GoalUpdateRequest(BaseModel):
     baseline_value: Optional[float] = None
     target_value: Optional[float] = None
     metadata: Optional[dict[str, Any]] = None
+
+
+# ─── Basketball Development Plan Schemas ──────────────────────────────────────
+
+class BasketballDevPlanGenerateRequest(BaseModel):
+    horizon_weeks: Optional[int] = Field(default=None, ge=4, le=8)
+    primary_goal: Optional[str] = Field(default=None, max_length=240)
+    priority_overrides: Optional[list[str]] = None
+    preferred_locations: Optional[list[str]] = None
+
+
+class BasketballDevPlanUpdateRequest(BaseModel):
+    primary_goal: Optional[str] = Field(default=None, min_length=1, max_length=240)
+    current_week: Optional[int] = Field(default=None, ge=1, le=8)
+    priority_overrides: Optional[list[str]] = None
+
+
+class BasketballDevPlanAdaptationDecisionRequest(BaseModel):
+    note: Optional[str] = Field(default=None, max_length=500)
+
