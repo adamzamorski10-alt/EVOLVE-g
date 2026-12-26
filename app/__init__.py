@@ -773,9 +773,9 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       '<div class="prog-kpi-meta">' + (playerPointGames.length > 0 ? ("Box Score · " + playerPointGames.length + " meczów") : "Brak danych zawodnika") + '</div>' +
       '</div>' +
       '<div class="prog-kpi-card">' +
-      '<div class="prog-kpi-label">Treningi koszykarskie</div>' +
+      '<div class="prog-kpi-label">Wyniki drillów</div>' +
       '<div class="prog-kpi-value">' + (summary.drill_observations || 0) + '</div>' +
-      '<div class="prog-kpi-meta">' + (training.observations ? ("drille · shot tracker: " + (training.attempts || 0) + " prób") : "wyniki drillów") + '</div>' +
+      '<div class="prog-kpi-meta">' + (training.observations ? ("obserwacje wyników · shot tracker: " + (training.attempts || 0) + " prób") : "obserwacje wyników") + '</div>' +
       '</div>' +
       '</div>' +
       '<div style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5;">' +

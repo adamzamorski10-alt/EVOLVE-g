@@ -553,4 +553,7 @@ def test_active_progress_ui_uses_player_points_and_preserves_null():
     assert "playerPointGames" in init_src
     assert "return {value: g.points, label: g.date};" in init_src
     assert "window._formatBasketballAttemptSummary" in init_src
+    assert '<div class="prog-kpi-label">Wyniki drillów</div>' in init_src
+    assert '<div class="prog-kpi-label">Treningi koszykarskie</div>' not in init_src
+    assert "obserwacje wyników" in init_src
 
