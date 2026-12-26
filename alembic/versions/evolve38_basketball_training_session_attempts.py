@@ -20,9 +20,19 @@ def upgrade() -> None:
     op.add_column("sport_attempts", sa.Column("rpe", sa.Integer(), nullable=True))
     op.create_index("ix_sport_attempts_session_id", "sport_attempts", ["session_id"], unique=False)
     op.create_index("ix_sport_attempts_drill_id", "sport_attempts", ["drill_id"], unique=False)
+    # session_id is newly added above as nullable=True, so all existing rows are NULL.
+    with op.batch_alter_table("sport_attempts") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_sport_attempts_session_id",
+            "training_sessions",
+            ["session_id"],
+            ["id"],
+        )
 
 
 def downgrade() -> None:
+    with op.batch_alter_table("sport_attempts") as batch_op:
+        batch_op.drop_constraint("fk_sport_attempts_session_id", type_="foreignkey")
     op.drop_index("ix_sport_attempts_drill_id", table_name="sport_attempts")
     op.drop_index("ix_sport_attempts_session_id", table_name="sport_attempts")
     op.drop_column("sport_attempts", "rpe")
