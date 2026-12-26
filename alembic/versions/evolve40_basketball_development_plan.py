@@ -31,19 +31,19 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index(
-        "ix_basketball_dev_plans_user_id",
+        "ix_basketball_development_plans_user_id",
         "basketball_development_plans",
         ["user_id"],
         unique=False,
     )
     op.create_index(
-        "ix_basketball_dev_plans_status",
+        "ix_basketball_development_plans_status",
         "basketball_development_plans",
         ["status"],
         unique=False,
     )
     op.create_index(
-        "ix_basketball_dev_plans_created_at",
+        "ix_basketball_development_plans_created_at",
         "basketball_development_plans",
         ["created_at"],
         unique=False,
@@ -58,7 +58,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_basketball_dev_plans_user_status", table_name="basketball_development_plans")
-    op.drop_index("ix_basketball_dev_plans_created_at", table_name="basketball_development_plans")
-    op.drop_index("ix_basketball_dev_plans_status", table_name="basketball_development_plans")
-    op.drop_index("ix_basketball_dev_plans_user_id", table_name="basketball_development_plans")
+    op.drop_index("ix_basketball_development_plans_created_at", table_name="basketball_development_plans")
+    op.drop_index("ix_basketball_development_plans_status", table_name="basketball_development_plans")
+    op.drop_index("ix_basketball_development_plans_user_id", table_name="basketball_development_plans")
     op.drop_table("basketball_development_plans")

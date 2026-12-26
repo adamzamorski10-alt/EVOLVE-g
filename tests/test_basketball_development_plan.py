@@ -103,7 +103,7 @@ def test_missing_data_nulls_and_credibility_warnings_still_generate_plan():
 
 def test_plan_respects_team_practice_availability_games_conditions_and_recovery():
     """Schedule must avoid team windows, respect games (G-1/G+1), home conditions, and low recovery."""
-    today = date.today()
+    today = _today_warsaw()
     game_day = today + timedelta(days=2)
     weekdays = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]
     game_wd = weekdays[game_day.weekday()]
@@ -270,7 +270,7 @@ def test_weekly_adaptation_approval_rejection_persistence_and_user_isolation():
     assert client.post("/app/basketball/development-plan/adaptation/approve", headers=other_headers, json={}).status_code == 404
 
     # Log 2 consecutive drill attempts exceeding target_pct
-    today = date.today()
+    today = _today_warsaw()
     with Session(engine) as session:
         for offset in (3, 1):
             session.add(
@@ -336,7 +336,7 @@ def test_weekly_adaptation_approval_rejection_persistence_and_user_isolation():
 
 def test_wizard_context_interval_collisions_five_on_five_and_week_advance_without_changes():
     """Verify wizard context, real time-window overlap detection, 5v5 intentions/notes, and week advancement when review has no changes."""
-    today = date.today()
+    today = _today_warsaw()
     weekdays = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"]
     # Pick days guaranteed not to be today's game/post-game
     overlap_day = weekdays[(today.weekday() + 1) % 7]
