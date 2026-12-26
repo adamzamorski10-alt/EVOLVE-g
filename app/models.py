@@ -639,7 +639,7 @@ class SportAttemptDB(SQLModel, table=True):
 
     id: Optional[str] = Field(default_factory=lambda: str(_uuid_mod.uuid4()), primary_key=True)
     user_id: str = Field(foreign_key="users.id", index=True)
-    session_id: Optional[str] = Field(default=None, foreign_key="training_sessions.id", index=True)
+    session_id: Optional[str] = Field(default=None, index=True)
     drill_id: Optional[str] = Field(default=None, index=True)
     result_type: Optional[str] = Field(default=None, max_length=30)
     attempt_date: date = Field(default_factory=date.today, index=True)

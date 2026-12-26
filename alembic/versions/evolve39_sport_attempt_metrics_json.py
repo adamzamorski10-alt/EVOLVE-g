@@ -5,7 +5,7 @@ import sqlalchemy as sa
 
 
 revision = "evolve39sportattemptmetricsjson"
-down_revision = "evolve38basketballsessionattempts"
+down_revision = "evolve38bballsessionattempts"
 branch_labels = None
 depends_on = None
 
