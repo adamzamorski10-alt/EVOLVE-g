@@ -246,17 +246,19 @@ def delete_account(
     user_id = user.id
 
     # Usuwamy kaskadowo wszystkie powiązane rekordy użytkownika
+    # Modele z FK do training_sessions (TrainingSetResultDB, ExerciseResultDB, SportAttemptDB)
+    # muszą zostać usunięte przed TrainingSessionDB (wymóg spójności FK na PostgreSQL).
     models_with_user_id = [
         DailyLogDB,
         NutritionEntryDB,
         NutritionAdaptationDB,
         TrainingSetResultDB,
         ExerciseResultDB,
+        SportAttemptDB,
         TrainingSessionDB,
         GoalDB,
         AdaptivePlanRevisionDB,
         DrillResultDB,
-        SportAttemptDB,
         AssessmentDB,
         RefreshTokenDB,
     ]

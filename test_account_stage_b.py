@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 from sqlmodel import Session, select
 
 from app.auth import routes as auth_routes
@@ -15,6 +16,7 @@ from app.models import (
     GoalDB,
     NutritionEntryDB,
     RefreshTokenDB,
+    SportAttemptDB,
     TrainingSessionDB,
     UserDB,
     UserNumberSequenceDB,
@@ -329,6 +331,62 @@ def test_b3_delete_account_requires_password_and_cleans_up_all_data():
     # Logowanie user1 odpada
     res_relogin = client.post("/auth/login", json={"email": user1.email, "password": password})
     assert res_relogin.status_code == 401
+
+
+def test_b3b_delete_account_with_session_linked_sport_attempt_respects_fk():
+    """DELETE /auth/me usuwa SportAttemptDB przed TrainingSessionDB przy wymuszonych FK."""
+    password = "CorrectDeletePassword123!"
+    user = _create_user(f"delete-sport-{uuid.uuid4().hex[:6]}@example.com", password=password)
+    token = create_access_token(user.id, user.email, user.role, token_version=user.token_version)
+
+    with Session(engine) as session:
+        ts = TrainingSessionDB(
+            user_id=user.id,
+            session_date=date(2026, 12, 26),
+            status="completed",
+            planned_snapshot_json="{}",
+        )
+        session.add(ts)
+        session.flush()
+        attempt = SportAttemptDB(
+            user_id=user.id,
+            session_id=ts.id,
+            drill_id="free_throws",
+            result_type="shots",
+            attempt_date=date(2026, 12, 26),
+            source="session",
+            category="shooting",
+            made=8,
+            attempts=10,
+            client_id=f"c-{uuid.uuid4().hex[:8]}",
+        )
+        session.add(attempt)
+        session.commit()
+        ts_id = ts.id
+        attempt_id = attempt.id
+
+    def _enable_sqlite_fk(dbapi_conn, _connection_record):
+        if engine.dialect.name == "sqlite":
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA foreign_keys=ON")
+            cur.close()
+
+    event.listen(engine, "connect", _enable_sqlite_fk)
+    try:
+        res = client.request(
+            "DELETE",
+            "/auth/me",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"password": password},
+        )
+        assert res.status_code == 200, f"Expected 200, got {res.status_code}: {res.text}"
+    finally:
+        event.remove(engine, "connect", _enable_sqlite_fk)
+
+    with Session(engine) as session:
+        assert session.get(UserDB, user.id) is None
+        assert session.get(TrainingSessionDB, ts_id) is None
+        assert session.get(SportAttemptDB, attempt_id) is None
 
 
 # ─── B4: Eksport Danych ───────────────────────────────────────────────────────
