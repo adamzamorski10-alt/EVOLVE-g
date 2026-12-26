@@ -37147,8 +37147,18 @@
       } else if (r.result_type === 'decisions') {
         if (m.correct_decisions != null || r.attempts != null) bits.push('Decyzje: ' + (m.correct_decisions ?? '—') + '/' + (m.attempts ?? r.attempts ?? '—'));
         if (r.made != null) bits.push('Wykonania: ' + r.made);
+      } else if (r.result_type === 'defense_reaction') {
+        if (r.made != null && r.attempts != null) {
+          bits.push(r.made + '/' + r.attempts + ' poprawnych reakcji/obrotów');
+        } else if (r.made != null) {
+          bits.push('Poprawne reakcje/obroty: ' + r.made);
+        } else if (r.attempts != null) {
+          bits.push('—/' + r.attempts + ' poprawnych reakcji/obrotów');
+        }
       } else if (r.made != null || r.attempts != null) {
-        var unitWord = r.result_type === 'passing' ? 'celnych' : (r.result_type === 'repetitions' || r.result_type === 'repetitions_timed' ? 'powt.' : 'trafień');
+        var unitWord = (r.result_type === 'passing' || r.result_type === 'passing_with_decisions')
+          ? 'celnych podań'
+          : (r.result_type === 'repetitions' || r.result_type === 'repetitions_timed' ? 'powt.' : 'trafień');
         bits.push((r.made ?? '—') + '/' + (r.attempts ?? '—') + ' ' + unitWord);
       }
       if (r.result_type !== 'decisions' && m.correct_decisions != null) {

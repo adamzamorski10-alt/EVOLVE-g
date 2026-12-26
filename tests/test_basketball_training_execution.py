@@ -431,3 +431,98 @@ def test_custom_metrics_json_storage_validation_and_legacy_compatibility():
     # 4. UI formatter wired in index.html
     html_text = Path("index.html").read_text(encoding="utf-8")
     assert "_formatBasketballAttemptSummary" in html_text
+
+
+def test_basketball_result_summary_formatter_labels():
+    import json
+    import re
+    import shutil
+    import subprocess
+
+    html_text = Path("index.html").read_text(encoding="utf-8")
+    match = re.search(
+        r"window\._formatBasketballAttemptSummary = function \(r\) \{.*?\n    \};",
+        html_text,
+        re.DOTALL,
+    )
+    assert match is not None, "_formatBasketballAttemptSummary not found in index.html"
+    fn_src = match.group(0)
+
+    node_bin = shutil.which("node")
+    assert node_bin is not None, "node is required to test JS formatter"
+
+    cases = [
+        (
+            {"result_type": "passing", "made": 14, "attempts": 16, "rpe": 6},
+            "14/16 celnych podań · RPE 6",
+        ),
+        (
+            {
+                "result_type": "passing_with_decisions",
+                "made": 12,
+                "attempts": 15,
+                "metrics": {"correct_decisions": 10, "decision_attempts": 12},
+            },
+            "12/15 celnych podań · Decyzje: 10/12",
+        ),
+        (
+            {"result_type": "defense_reaction", "made": 12, "errors": 1},
+            "Poprawne reakcje/obroty: 12 · 1 błędów",
+        ),
+        (
+            {"result_type": "defense_reaction", "made": 9, "attempts": 10, "errors": 0},
+            "9/10 poprawnych reakcji/obrotów · 0 błędów",
+        ),
+        (
+            {"result_type": "shooting", "made": 18, "attempts": 25},
+            "18/25 trafień",
+        ),
+        (
+            {"result_type": "repetitions_timed", "made": 8, "attempts": 10, "time_seconds": 18.4},
+            "8/10 powt. · 18.4 s",
+        ),
+        (
+            {"result_type": "vertical_jump_stability", "value": 60, "unit": "cm", "metrics": {"landing_stability": 4}},
+            "60 cm · Stabilność: 4/5",
+        ),
+        (
+            {"result_type": "target_attempts", "attempts": 16, "metrics": {"attempts": 16}},
+            "Próby do 10 trafień: 16",
+        ),
+        (
+            {"result_type": "streak", "metrics": {"best_streak": 14}},
+            "Najdłuższa seria: 14",
+        ),
+        (
+            {"result_type": "decisions", "made": 8, "attempts": 12, "metrics": {"correct_decisions": 9}},
+            "Decyzje: 9/12 · Wykonania: 8",
+        ),
+        (
+            {
+                "result_type": "shooting_sides",
+                "metrics": {"left_made": 4, "left_attempts": 5, "right_made": 3, "right_attempts": 5},
+            },
+            "L: 4/5 · P: 3/5",
+        ),
+        (None, "Zapisano wynik"),
+    ]
+
+    script = (
+        "const window = {};\n"
+        + fn_src
+        + "\nconst cases = "
+        + json.dumps(cases, ensure_ascii=False)
+        + ";\n"
+        "for (const [input, expected] of cases) {\n"
+        "  const actual = window._formatBasketballAttemptSummary(input);\n"
+        "  if (actual !== expected) {\n"
+        "    console.error(JSON.stringify({ input, expected, actual }));\n"
+        "    process.exit(1);\n"
+        "  }\n"
+        "}\n"
+        "console.log('OK', cases.length);\n"
+    )
+    proc = subprocess.run([node_bin, "-e", script], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, f"JS formatter mismatch: {proc.stdout} {proc.stderr}"
+    assert f"OK {len(cases)}" in proc.stdout
+
