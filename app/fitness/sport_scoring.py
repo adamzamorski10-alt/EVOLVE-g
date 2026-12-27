@@ -6,6 +6,7 @@ from typing import Iterable
 RATING_ANCHORS = (25.0, 50.0, 75.0, 95.0)
 WINDOW_DAYS = 90
 MIN_ATTEMPTS = 20
+MIN_PHYSICAL_MEASUREMENTS = 2
 CALIBRATION = {
     "speed": {"calibrated": False, "anchors": (12.0, 11.0, 10.0, 9.0)},
     "jump": {"calibrated": False, "anchors": (20.0, 35.0, 50.0, 65.0)},
@@ -49,11 +50,20 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
         count = sum((row.attempts or 0) for row in matching)
         if category in {"speed", "jump"}:
             values = [row.value for row in matching if row.value is not None]
-            sufficient = len(values) >= 1
+            is_calibrated = bool(CALIBRATION[category]["calibrated"])
+            sufficient = is_calibrated and len(values) >= MIN_PHYSICAL_MEASUREMENTS
             score = None
             if sufficient:
                 average = sum(values) / len(values)
                 score = _interpolate(average, CALIBRATION[category]["anchors"], inverse=category == "speed")
+            if score is not None:
+                reason = None
+            elif not values:
+                reason = "brak testu"
+            elif not is_calibrated:
+                reason = "brak kalibracji (surowy pomiar zachowany)"
+            else:
+                reason = f"brakuje: {max(0, MIN_PHYSICAL_MEASUREMENTS - len(values))} pomiarów"
         else:
             made = sum((row.made or 0) for row in matching)
             errors = sum((row.errors or 0) for row in matching)
@@ -63,12 +73,13 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
             if category == "handle" and denominator:
                 percentage = (1 - errors / denominator) * 100
             score = _shot_score(category, percentage) if sufficient and percentage is not None else None
+            reason = None if score is not None else ("brak testu" if category in {"defense", "condition"} else f"brakuje: {max(0, MIN_ATTEMPTS - count)} prób")
         ratings[category] = score
         details[category] = {
             "attempts": count,
             "measurements": len(matching),
             "rating": score,
-            "reason": None if score is not None else ("brak testu" if category in {"defense", "condition"} else f"brakuje: {max(0, MIN_ATTEMPTS - count)} prób"),
+            "reason": reason,
         }
 
     measured = [value for value in ratings.values() if value is not None]

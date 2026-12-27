@@ -38936,8 +38936,14 @@
       var totalMade = history.reduce(function (sum, item) { return sum + Number(item.success_count || 0); }, 0);
       setOverviewText('sportOverviewShots', totalAttempts > 0 ? String(totalAttempts) : '—');
       setOverviewText('sportOverviewAccuracy', totalAttempts > 0 ? Math.round(totalMade / totalAttempts * 100) + '%' : '—');
-      setOverviewText('sportOverviewOverall', athlete.assessmentComplete && ratings.overall != null ? String(Math.round(ratings.overall)) : '—');
-      setOverviewText('sportOverviewOverallHint', athlete.assessmentComplete ? 'Po ostatnim teście' : 'Brak testu');
+      var overallScore = athlete.overall != null ? athlete.overall : ratings.overall;
+      setOverviewText('sportOverviewOverall', athlete.assessmentComplete && overallScore != null ? String(Math.round(overallScore)) : '—');
+      setOverviewText(
+        'sportOverviewOverallHint',
+        athlete.assessmentComplete
+          ? (overallScore != null ? 'Po ostatnim teście' : (athlete.overall_reason || 'Brak wystarczających danych'))
+          : 'Brak testu'
+      );
 
       var now = Date.now();
       var recentDays = history.filter(function (item) {
@@ -40138,13 +40144,14 @@
       });
     }
 
-    var sportRatingsSyncStarted = false;
-    function syncSportRatings() {
-      if (sportRatingsSyncStarted) return;
+    var sportRatingsSyncDone = false;
+    var sportRatingsSyncPromise = null;
+    function syncSportRatings(force) {
+      if (sportRatingsSyncPromise) return sportRatingsSyncPromise;
+      if (sportRatingsSyncDone && !force) return Promise.resolve();
       var token = localStorage.getItem('fitai_token');
-      if (!token) return;
-      sportRatingsSyncStarted = true;
-      fetch((window.API_BASE || '') + '/app/sport/ratings', {
+      if (!token) return Promise.resolve();
+      sportRatingsSyncPromise = fetch((window.API_BASE || '') + '/app/sport/ratings', {
         headers: { 'Authorization': 'Bearer ' + token },
         cache: 'no-store',
       }).then(function (response) {
@@ -40154,14 +40161,24 @@
         var st = loadSt();
         st.athlete = st.athlete || {};
         st.athlete.ratings = payload.ratings || {};
-        st.athlete.overall = payload.overall;
-        st.athlete.confidence = payload.confidence;
+        st.athlete.overall = payload.overall != null ? payload.overall : null;
+        st.athlete.overall_reason = payload.overall_reason || null;
+        st.athlete.rating_details = payload.details || {};
+        st.athlete.calibration = payload.calibration || {};
+        st.athlete.confidence = payload.confidence || st.athlete.confidence || null;
         saveSt(st);
+        sportRatingsSyncDone = true;
         renderSportAthletePanel();
         if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
+        return payload;
       }).catch(function (error) {
+        sportRatingsSyncDone = false;
         console.warn('[Sport] Nie udało się pobrać ocen:', error);
+        return null;
+      }).finally(function () {
+        sportRatingsSyncPromise = null;
       });
+      return sportRatingsSyncPromise;
     }
 
     function suggestedPosition(data) {
@@ -40198,18 +40215,25 @@
         ? 'Uzupełnij dane i wykonaj test początkowy, aby odblokować ocenę.'
         : 'Ocena jest aktualizowana na podstawie testów, drillów i logów.';
 
-      var overall = ratings.overall;
+      var overall = athlete.overall != null ? athlete.overall : ratings.overall;
+      var ratingDetails = athlete.rating_details || {};
       var cards = [['overall', 'Ocena ogólna', overall]].concat(ATHLETE_SKILLS.map(function (item) {
         return [item[0], item[1], ratings[item[0]]];
       }));
       grid.innerHTML = cards.map(function (card, index) {
         var value = locked || card[2] == null ? '—' : Math.round(card[2]);
-        var color = locked ? '#64748b' : (Number(card[2]) >= 70 ? '#34d399' : Number(card[2]) >= 50 ? '#fbbf24' : '#f87171');
+        var color = locked || card[2] == null ? '#64748b' : (Number(card[2]) >= 70 ? '#34d399' : Number(card[2]) >= 50 ? '#fbbf24' : '#f87171');
         var isOverall = index === 0;
+        var detailReason = isOverall
+          ? (athlete.overall_reason || 'Na podstawie ostatniego testu i zapisanych sesji')
+          : ((ratingDetails[card[0]] && ratingDetails[card[0]].reason) || '');
         return '<div class="rounded-2xl p-' + (isOverall ? '5' : '3') + ' text-center ' + (isOverall ? 'col-span-2 sm:col-span-2 lg:col-span-2' : '') + '" style="background:' + (isOverall ? 'linear-gradient(145deg,rgba(0,229,255,.12),rgba(124,58,237,.14))' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isOverall ? 'rgba(0,229,255,.32)' : 'rgba(255,255,255,0.07)') + ';">'
           + '<p class="' + (isOverall ? 'text-4xl' : 'text-xl') + ' font-extrabold" style="color:' + color + ';">' + value + '</p>'
           + '<p class="text-[10px] mt-1 uppercase tracking-wider ' + (isOverall ? 'text-cyan-200' : 'text-gray-500') + '">' + escapeAthlete(card[1]) + '</p>'
-          + (isOverall ? '<p class="text-[10px] text-gray-500 mt-2">Na podstawie ostatniego testu i zapisanych sesji</p>' : '') + '</div>';
+          + (isOverall
+            ? '<p class="text-[10px] text-gray-500 mt-2">' + escapeAthlete(overall != null ? 'Na podstawie ostatniego testu i zapisanych sesji' : detailReason) + '</p>'
+            : (!locked && card[2] == null && detailReason ? '<p class="text-[10px] text-gray-500 mt-1">' + escapeAthlete(detailReason) + '</p>' : ''))
+          + '</div>';
       }).join('');
 
       var goalLabel = athlete.goal && typeof athlete.goal === 'object'
@@ -40281,22 +40305,22 @@
         + '</div>'
         + '<div class="rounded-2xl p-4" style="background:rgba(0,229,255,.04);border:1px solid rgba(0,229,255,.12);"><p class="text-xs font-bold uppercase tracking-wider" style="color:var(--cyan);">Dane dodatkowe</p><div class="grid grid-cols-1 gap-3 mt-3"><label class="text-xs text-gray-400">Historyczny wynik testu wyskoku z miejsca (cm)<input id="assessVertical" type="number" min="0" max="150" value="' + (athlete.verticalJump || '') + '" class="w-full mt-1"></label><p class="text-[11px] text-gray-500">Nowe pomiary zasięgu i obliczaną wysokość zapisuj w Profilu koszykarskim.</p></div></div>'
         + '<p id="sportAssessmentFeedback" class="text-xs text-gray-400"></p>'
-        + '<button onclick="saveSportAthleteAssessment()" class="btn-neon w-full py-3 rounded-xl font-bold">Zapisz test i oblicz ocenę</button></div>';
+        + '<button id="sportAssessmentSubmitBtn" onclick="saveSportAthleteAssessment()" class="btn-neon w-full py-3 rounded-xl font-bold">Zapisz test i oblicz ocenę</button></div>';
       document.body.appendChild(modal);
       modal.addEventListener('click', function (event) { if (event.target === modal) modal.remove(); });
     };
 
-    window.saveSportAthleteAssessment = function () {
+    window.saveSportAthleteAssessment = async function () {
       var st = loadSt();
       var athlete = st.athlete || {};
       var profile = typeof getCurrentProfile === 'function' ? getCurrentProfile() : {};
       var value = function (id) { var el = document.getElementById(id); return el && el.value !== '' ? Number(el.value) : null; };
       var metrics = [
-        ['close', 'assessCloseMade', 20, 'layup'],
-        ['free', 'assessFreeMade', 20, 'free'],
-        ['mid', 'assessMidMade', 20, 'mid'],
-        ['drive', 'assessDriveMade', 20, 'layup'],
-        ['layup', 'assessLayupMade', 20, 'layup'],
+        ['close', 'assessCloseMade', 20, 'shot', 'Rzuty spod kosza'],
+        ['free', 'assessFreeMade', 20, 'free', 'Rzuty osobiste'],
+        ['mid', 'assessMidMade', 20, 'mid', 'Mid range'],
+        ['drive', 'assessDriveMade', 20, 'layup', 'Dwutakty'],
+        ['layup', 'assessLayupMade', 20, 'layup', 'Layup pod presją'],
       ];
       var assessment = Object.assign({}, athlete.assessment || {});
       var completed = 0;
@@ -40322,61 +40346,80 @@
         completed++;
       });
       var vertical = value('assessVertical');
+      if (vertical != null && (vertical < 10 || vertical > 200)) invalid = true;
+      var feedbackEl = document.getElementById('sportAssessmentFeedback');
       if (invalid) {
-        var feedback = document.getElementById('sportAssessmentFeedback');
-        if (feedback) feedback.textContent = 'Sprawdź wartości: trafienia nie mogą przekraczać 20, a błędy nie mogą przekraczać 30.';
+        if (feedbackEl) feedbackEl.textContent = 'Sprawdź wartości: trafienia nie mogą przekraczać 20, błędy 30, sprint 1–60 s, a wyskok 10–200 cm.';
         return;
       }
-      if (!completed && !vertical) {
-        var emptyFeedback = document.getElementById('sportAssessmentFeedback');
-        if (emptyFeedback) emptyFeedback.textContent = 'Wpisz przynajmniej jeden wynik testu.';
+      if (!completed && vertical == null) {
+        if (feedbackEl) feedbackEl.textContent = 'Wpisz przynajmniej jeden wynik testu.';
         return;
       }
-      athlete.assessment = assessment;
-      athlete.verticalJump = vertical || athlete.verticalJump || null;
-      if (athlete.verticalJump) ratings.vertical = Math.min(100, Math.round(Number(athlete.verticalJump) / 1.2));
-      athlete.ratings = {};
-      athlete.suggestedPosition = suggestedPosition(profile);
-      athlete.assessmentComplete = true;
-      athlete.assessmentDate = new Date().toISOString().slice(0, 10);
-      athlete.confidence = null;
+      var assessmentDate = new Date().toISOString().slice(0, 10);
       var testRunId = 'test_' + Date.now() + '_' + Math.random().toString(36).slice(2);
       var canonicalAttempts = [];
       metrics.forEach(function (item) {
         var measured = assessment[item[0]];
-        if (measured) canonicalAttempts.push({
-          date: athlete.assessmentDate, source: 'test', test_run_id: testRunId,
+        if (measured && value(item[1]) != null) canonicalAttempts.push({
+          date: assessmentDate, source: 'test', test_run_id: testRunId,
           category: item[3], zone: item[3] === 'free' ? 'ft' : item[3] === 'mid' ? 'mid' : item[3] === 'three' ? 'top3' : 'paint',
-          made: measured.made, attempts: measured.attempts,
+          made: measured.made, attempts: measured.attempts, drill_name: item[4],
           client_id: testRunId + ':' + item[0],
         });
       });
       if (sprint != null) canonicalAttempts.push({
-        date: athlete.assessmentDate, source: 'test', test_run_id: testRunId,
-        category: 'speed', value: sprint, unit: 'seconds', client_id: testRunId + ':speed',
+        date: assessmentDate, source: 'test', test_run_id: testRunId,
+        category: 'speed', value: sprint, unit: 'seconds', drill_name: 'Sprint całe boisko', client_id: testRunId + ':speed',
       });
-      if (athlete.verticalJump) canonicalAttempts.push({
-        date: athlete.assessmentDate, source: 'test', test_run_id: testRunId,
-        category: 'jump', value: Number(athlete.verticalJump), unit: 'cm', client_id: testRunId + ':jump',
+      if (vertical != null) canonicalAttempts.push({
+        date: assessmentDate, source: 'test', test_run_id: testRunId,
+        category: 'jump', value: Number(vertical), unit: 'cm', drill_name: 'Wyskok z miejsca (historyczny)', client_id: testRunId + ':jump',
       });
-      [['inOut', 'handle'], ['cross', 'handle']].forEach(function (item) {
-        if (assessment[item[0]]) canonicalAttempts.push({
-          date: athlete.assessmentDate, source: 'test', test_run_id: testRunId,
-          category: item[1], errors: assessment[item[0]].errors, attempts: assessment[item[0]].attempts,
-          client_id: testRunId + ':' + item[0],
+      [['inOut', 'assessInOutErrors', '30 × in & out + cross'], ['cross', 'assessCrossErrors', '30 × cross + in & out']].forEach(function (item) {
+        if (value(item[1]) != null && assessment[item[0]]) canonicalAttempts.push({
+          date: assessmentDate, source: 'test', test_run_id: testRunId,
+          category: 'handle', errors: assessment[item[0]].errors, attempts: assessment[item[0]].attempts,
+          drill_name: item[2], client_id: testRunId + ':' + item[0],
         });
       });
+
+      var submitBtn = document.getElementById('sportAssessmentSubmitBtn');
       var token = localStorage.getItem('fitai_token');
       if (token && canonicalAttempts.length) {
-        fetch((window.API_BASE || '') + '/app/sport/attempts', {
-          method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ attempts: canonicalAttempts }),
-        }).catch(function (error) { console.warn('[Sport] Nie udało się zapisać prób testu:', error); });
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Zapisywanie testu...'; }
+        if (feedbackEl) feedbackEl.textContent = '';
+        try {
+          var saveResp = await fetch((window.API_BASE || '') + '/app/sport/attempts', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ attempts: canonicalAttempts }),
+          });
+          if (!saveResp.ok) {
+            var errBody = await saveResp.json().catch(function () { return {}; });
+            throw new Error(errBody.detail || ('HTTP ' + saveResp.status));
+          }
+        } catch (error) {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Zapisz test i oblicz ocenę'; }
+          if (feedbackEl) feedbackEl.textContent = 'Nie udało się zapisać testu na serwerze: ' + error.message;
+          return;
+        }
       }
+
+      athlete.assessment = assessment;
+      if (vertical != null) athlete.verticalJump = vertical;
+      athlete.ratings = {};
+      athlete.overall = null;
+      athlete.overall_reason = null;
+      athlete.suggestedPosition = suggestedPosition(profile);
+      athlete.assessmentComplete = true;
+      athlete.assessmentDate = assessmentDate;
+      athlete.confidence = null;
       persistAthleteProfile(athlete);
       document.getElementById('sportAthleteAssessmentModal')?.remove();
+      await syncSportRatings(true);
       renderSportAthletePanel();
+      if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
       if (typeof showToast === 'function') showToast('✅ Profil zawodnika został zaktualizowany!');
     };
 
