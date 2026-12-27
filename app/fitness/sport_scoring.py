@@ -28,14 +28,8 @@ def _interpolate(value: float, anchors: tuple[float, ...], *, inverse: bool = Fa
 
 
 def _shot_score(category: str, percentage: float) -> float:
-    anchors = {
-        "free": (40, 60, 75, 88),
-        "layup": (40, 60, 75, 88),
-        "mid": (25, 38, 48, 58),
-        "three": (20, 30, 38, 45),
-        "shot": (40, 60, 75, 88),
-    }.get(category, (40, 60, 75, 88))
-    return _interpolate(percentage, anchors)
+    """Return transparent performance percentage (0-100) without inflated benchmark interpolation."""
+    return round(max(0.0, min(100.0, percentage)), 1)
 
 
 def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
@@ -48,8 +42,15 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
     for category in ("free", "layup", "mid", "three", "handle", "speed", "jump", "defense", "condition"):
         matching = [row for row in current if row.category == category]
         count = sum((row.attempts or 0) for row in matching)
+        made = None
+        errors = None
+        latest_value = None
+        unit = None
         if category in {"speed", "jump"}:
             values = [row.value for row in matching if row.value is not None]
+            units = [getattr(row, "unit", None) for row in matching if row.value is not None]
+            latest_value = values[-1] if values else None
+            unit = units[-1] if units else None
             is_calibrated = bool(CALIBRATION[category]["calibrated"])
             sufficient = is_calibrated and len(values) >= MIN_PHYSICAL_MEASUREMENTS
             score = None
@@ -65,18 +66,26 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
             else:
                 reason = f"brakuje: {max(0, MIN_PHYSICAL_MEASUREMENTS - len(values))} pomiarów"
         else:
-            made = sum((row.made or 0) for row in matching)
-            errors = sum((row.errors or 0) for row in matching)
+            made_sum = sum((row.made or 0) for row in matching)
+            errors_sum = sum((row.errors or 0) for row in matching)
             denominator = count or sum((row.attempts or 0) for row in matching)
             sufficient = denominator >= MIN_ATTEMPTS
-            percentage = (made / denominator * 100) if denominator else None
-            if category == "handle" and denominator:
-                percentage = (1 - errors / denominator) * 100
+            percentage = (made_sum / denominator * 100) if denominator else None
+            if category == "handle":
+                errors = errors_sum
+                if denominator:
+                    percentage = max(0.0, (1 - errors_sum / denominator) * 100)
+            else:
+                made = made_sum
             score = _shot_score(category, percentage) if sufficient and percentage is not None else None
             reason = None if score is not None else ("brak testu" if category in {"defense", "condition"} else f"brakuje: {max(0, MIN_ATTEMPTS - count)} prób")
         ratings[category] = score
         details[category] = {
             "attempts": count,
+            "made": made,
+            "errors": errors,
+            "latest_value": latest_value,
+            "unit": unit,
             "measurements": len(matching),
             "rating": score,
             "reason": reason,

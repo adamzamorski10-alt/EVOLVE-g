@@ -124,6 +124,75 @@ def test_insufficient_data_and_partial_overall_calculation():
     assert result_three["overall"] == expected
 
 
+def test_deleting_legacy_and_test_logs_does_not_resurrect_and_clears_ratings():
+    headers = _headers("del_legacy")
+    other = _headers("del_other")
+    # Seed legacy assessment in basketball_profile_json (free, mid, layup) + profile fields
+    upd = client.put(
+        "/app/profile",
+        headers=headers,
+        json={
+            "basketball_profile": {
+                "primary_position": "PG",
+                "assessmentDate": date.today().isoformat(),
+                "assessment": {
+                    "free": {"made": 12, "attempts": 20},
+                    "mid": {"made": 10, "attempts": 20},
+                    "layup": {"made": 15, "attempts": 20},
+                },
+            }
+        },
+    )
+    assert upd.status_code == 200
+
+    # First fetch materializes the 3 legacy rows
+    attempts = client.get("/app/sport/attempts", headers=headers).json()["attempts"]
+    assert len(attempts) == 3
+
+    # Other user cannot delete
+    assert client.delete(f"/app/sport/attempt/{attempts[0]['id']}", headers=other).status_code == 404
+
+    # Delete all 3 legacy-materialized entries
+    for att in attempts:
+        del_res = client.delete(f"/app/sport/attempt/{att['id']}", headers=headers)
+        assert del_res.status_code == 200
+
+    # Refresh (GET /app/sport/attempts and GET /app/sport/ratings) must NOT resurrect them
+    assert client.get("/app/sport/attempts", headers=headers).json()["attempts"] == []
+    ratings = client.get("/app/sport/ratings", headers=headers).json()
+    assert ratings["overall"] is None
+    assert all(v is None for v in ratings["ratings"].values())
+    # Profile fields are preserved
+    assert client.get("/app/profile", headers=headers).json()["basketball_profile"]["primary_position"] == "PG"
+
+
+def test_latest_assessment_honest_percentages_and_no_inflated_95():
+    headers = _headers("honest")
+    today_iso = date.today().isoformat()
+    payload = [
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "shot", "zone": "paint", "made": 15, "attempts": 20, "drill_name": "Rzuty spod kosza", "client_id": "t1:close"},
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "free", "zone": "ft", "made": 13, "attempts": 20, "drill_name": "Rzuty osobiste", "client_id": "t1:free"},
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "mid", "zone": "mid", "made": 13, "attempts": 20, "drill_name": "Mid range", "client_id": "t1:mid"},
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "layup", "zone": "paint", "made": 18, "attempts": 20, "drill_name": "Dwutakty", "client_id": "t1:drive"},
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "layup", "zone": "paint", "made": 16, "attempts": 20, "drill_name": "Layup pod presją", "client_id": "t1:layup"},
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "speed", "value": 18.4, "unit": "seconds", "drill_name": "Sprint całe boisko", "client_id": "t1:speed"},
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "handle", "errors": 2, "attempts": 30, "drill_name": "30 × in & out + cross", "client_id": "t1:inOut"},
+        {"date": today_iso, "source": "test", "test_run_id": "t1", "category": "handle", "errors": 3, "attempts": 30, "drill_name": "30 × cross + in & out", "client_id": "t1:cross"},
+    ]
+    assert client.post("/app/sport/attempts", headers=headers, json={"attempts": payload}).status_code == 200
+    body = client.get("/app/sport/ratings", headers=headers).json()
+    assert body["ratings"]["mid"] == 65.0
+    assert body["ratings"]["free"] == 65.0
+    assert body["ratings"]["layup"] == 85.0
+    assert body["ratings"]["handle"] == 91.7
+    assert body["details"]["handle"]["errors"] == 5
+    assert body["details"]["handle"]["attempts"] == 60
+    assert body["ratings"]["speed"] is None
+    assert body["details"]["speed"]["latest_value"] == 18.4
+    assert body["details"]["speed"]["unit"] == "seconds"
+    assert body["overall"] == round((65.0 + 65.0 + 85.0 + 91.7) / 4, 1)
+
+
 def test_frontend_assessment_and_rating_sync_behavior():
     html = Path("index.html").read_text(encoding="utf-8")
     # Ensure undeclared ratings.vertical assignment is gone
@@ -206,11 +275,13 @@ const sandbox = {
     body: { appendChild() {} },
   },
   getCurrentProfile: () => ({ age: 16, height: 182, weight: 72, full_name: 'Jan Test' }),
+  confirm: () => true,
+  ZONE_META: {},
   showToast: () => {},
   syncAthleteProfile: () => {},
-  syncSportHistory: () => {},
   openQuickShotModal: () => {},
   openSportGoalEditor: () => {},
+  renderSportLogs: () => {},
   fetch: async (url, opts) => {
     fetchCalls.push({ url, method: (opts && opts.method) || 'GET', body: opts && opts.body ? JSON.parse(opts.body) : null });
     if (url.includes('/app/sport/attempts')) {
@@ -241,8 +312,9 @@ sandbox.window = sandbox;
 
 vm.createContext(sandbox);
 const scriptPart1 = extractSlice('    function loadSt() {', '    window.openSportGoalEditor = function () {');
+const scriptDelete = extractSlice('    window.deleteSportLog = async function (id, idx) {', '    // ── openAddLogModal');
 const scriptPart2 = extractSlice('    var ATHLETE_SKILLS = [', '  // PERFORMANCE NUTRITION HELPERS').replace(/\n\s*\}\)\(\);\s*\/\/ ═+[\s\S]*$/, '');
-vm.runInContext(scriptPart1 + '\n' + scriptPart2, sandbox);
+vm.runInContext(scriptPart1 + '\n' + scriptDelete + '\n' + scriptPart2, sandbox);
 
 (async () => {
   // Initial load syncs ratings once
@@ -260,7 +332,56 @@ vm.runInContext(scriptPart1 + '\n' + scriptPart2, sandbox);
   if (byClient.speed.unit !== 'seconds') throw new Error('speed unit must be seconds');
   if (byClient.jump.unit !== 'cm') throw new Error('jump unit must be cm');
   if (ratingFetchCount !== 2) throw new Error('Expected forced ratings refresh after assessment, got ' + ratingFetchCount);
-  if (elements.sportOverviewOverall.textContent !== '68') throw new Error('Expected overall 68 on dashboard, got ' + elements.sportOverviewOverall.textContent);
+  if (elements.sportOverviewOverall.textContent !== '68%') throw new Error('Expected overall 68% on dashboard, got ' + elements.sportOverviewOverall.textContent);
+
+  // Shot counter must count 100 shot attempts and exclude 60 ball-handling repetitions
+  const stWithShotsAndHandle = JSON.parse(storage.fitai_sport_v1);
+  stWithShotsAndHandle.drill_history = [
+    { id: '1', drill_name: 'Rzuty spod kosza', drill_category: 'shot', zone: 'paint', success_count: 15, total_attempts: 20, drill_sport: 'koszykówka' },
+    { id: '2', drill_name: 'Rzuty osobiste', drill_category: 'free', zone: 'ft', success_count: 13, total_attempts: 20, drill_sport: 'koszykówka' },
+    { id: '3', drill_name: 'Mid range', drill_category: 'mid', zone: 'mid', success_count: 13, total_attempts: 20, drill_sport: 'koszykówka' },
+    { id: '4', drill_name: 'Dwutakty', drill_category: 'layup', zone: 'paint', success_count: 18, total_attempts: 20, drill_sport: 'koszykówka' },
+    { id: '5', drill_name: 'Layup pod presją', drill_category: 'layup', zone: 'paint', success_count: 16, total_attempts: 20, drill_sport: 'koszykówka' },
+    { id: '6', drill_name: '30 × in & out + cross', drill_category: 'handle', errors: 2, total_attempts: 30, drill_sport: 'koszykówka' },
+    { id: '7', drill_name: '30 × cross + in & out', drill_category: 'handle', errors: 3, total_attempts: 30, drill_sport: 'koszykówka' },
+  ];
+  storage.fitai_sport_v1 = JSON.stringify(stWithShotsAndHandle);
+  sandbox.renderSportOverviewDashboard();
+  if (elements.sportOverviewShots.textContent !== '100') {
+    throw new Error('Expected 100 shots (excluding 60 handle reps), got ' + elements.sportOverviewShots.textContent);
+  }
+
+  // Deleting all logs clears ratings, strengths, and development areas after server refresh
+  const origFetchAll = sandbox.fetch;
+  sandbox.fetch = async (url, opts) => {
+    if (opts && opts.method === 'DELETE') {
+      return { ok: true, status: 200, json: async () => ({ status: 'ok' }) };
+    }
+    if (url.includes('/app/sport/ratings')) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({ overall: null, overall_reason: 'brakuje: minimum 3 zmierzone umiejętności', confidence: 'niska', ratings: {}, details: {}, calibration: { speed: false, jump: false } }),
+      };
+    }
+    if (url.includes('/app/drill-history')) {
+      return { ok: true, status: 200, json: async () => ({ results: [] }) };
+    }
+    if (url.includes('/app/sport/attempts')) {
+      return { ok: true, status: 200, json: async () => ({ attempts: [] }) };
+    }
+    return origFetchAll(url, opts);
+  };
+  await sandbox.deleteSportLog('1', 0);
+  if (!elements.sportOverviewStrengths.innerHTML.includes('Oceny pojawią się')) {
+    throw new Error('Expected empty strengths state after deletion, got ' + elements.sportOverviewStrengths.innerHTML);
+  }
+  if (!elements.sportOverviewImprovements.innerHTML.includes('EVOLVE nie wyciągnie wniosków')) {
+    throw new Error('Expected empty improvements state after deletion, got ' + elements.sportOverviewImprovements.innerHTML);
+  }
+  if (elements.sportOverviewOverall.textContent !== '—') {
+    throw new Error('Expected — overall after deletion, got ' + elements.sportOverviewOverall.textContent);
+  }
+  sandbox.fetch = origFetchAll;
 
   // Reload / subsequent sync works cleanly
   await sandbox.syncSportRatings(true);

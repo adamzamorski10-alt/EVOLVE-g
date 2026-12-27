@@ -75,9 +75,12 @@ _SPORT_VALID_CATEGORIES = {"shot", "handle", "speed", "jump", "defense", "condit
 def _legacy_sport_attempts(user: UserDB, session: Session) -> None:
     """Materialize the old assessment blob once, without deleting the source."""
     profile = user.get_dict("basketball_profile_json")
+    if profile.get("legacy_attempts_materialized"):
+        return
     assessment = profile.get("assessment")
     if not isinstance(assessment, dict):
         return
+    deleted_legacy = set(profile.get("deleted_legacy_client_ids") or [])
     existing = {
         row.client_id
         for row in session.exec(select(SportAttemptDB).where(SportAttemptDB.user_id == user.id)).all()
@@ -95,9 +98,10 @@ def _legacy_sport_attempts(user: UserDB, session: Session) -> None:
         entries.append({"category": "speed", "value": assessment["sprint"]["seconds"], "unit": "seconds"})
     if isinstance(assessment.get("vertical"), dict) and assessment["vertical"].get("cm") is not None:
         entries.append({"category": "jump", "value": assessment["vertical"]["cm"], "unit": "cm"})
+    added = False
     for index, entry in enumerate(entries):
         client_id = f"legacy-assessment:{user.id}:{today}:{index}"
-        if client_id in existing:
+        if client_id in existing or client_id in deleted_legacy:
             continue
         session.add(SportAttemptDB(
             user_id=user.id,
@@ -107,7 +111,15 @@ def _legacy_sport_attempts(user: UserDB, session: Session) -> None:
             client_id=client_id,
             **entry,
         ))
-    if entries:
+        added = True
+    db_user = session.get(UserDB, user.id)
+    if db_user:
+        updated_profile = db_user.get_dict("basketball_profile_json")
+        updated_profile["legacy_attempts_materialized"] = True
+        db_user.set_dict("basketball_profile_json", updated_profile)
+        session.add(db_user)
+        user.basketball_profile_json = db_user.basketball_profile_json
+    if added or db_user:
         session.commit()
 
 
@@ -1664,9 +1676,20 @@ def delete_sport_attempt(
     row = session.get(SportAttemptDB, attempt_id)
     if not row or row.user_id != user.id:
         raise HTTPException(status_code=404, detail="Próba nie istnieje")
+    if row.client_id and row.client_id.startswith("legacy-assessment:"):
+        db_user = session.get(UserDB, user.id)
+        if db_user:
+            profile = db_user.get_dict("basketball_profile_json")
+            deleted = list(profile.get("deleted_legacy_client_ids") or [])
+            if row.client_id not in deleted:
+                deleted.append(row.client_id)
+            profile["deleted_legacy_client_ids"] = deleted
+            profile["legacy_attempts_materialized"] = True
+            db_user.set_dict("basketball_profile_json", profile)
+            session.add(db_user)
     session.delete(row)
     session.commit()
-    return {"status": "ok"}
+    return {"status": "ok", "deleted_id": attempt_id}
 
 
 @router.get("/sport/ratings", tags=["sport"])

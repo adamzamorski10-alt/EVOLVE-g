@@ -38932,17 +38932,27 @@
         status.style.borderColor = profileComplete ? 'rgba(16,185,129,.22)' : 'rgba(245,158,11,.22)';
       }
 
-      var totalAttempts = history.reduce(function (sum, item) { return sum + Number(item.total_attempts || 0); }, 0);
-      var totalMade = history.reduce(function (sum, item) { return sum + Number(item.success_count || 0); }, 0);
+      var shotHistory = history.filter(function (item) {
+        var cat = String(item.drill_category || item.category || '').toLowerCase();
+        var name = String(item.drill_name || '').toLowerCase();
+        if (item.errors != null) return false;
+        if (['handle', 'ball_handling', 'kozłowanie', 'kozl', 'speed', 'jump', 'defense', 'condition', 'athleticism'].indexOf(cat) !== -1) return false;
+        if (name.indexOf('in & out') !== -1 || name.indexOf('cross') !== -1 || name.indexOf('kozł') !== -1 || name.indexOf('sprint') !== -1 || name.indexOf('wyskok') !== -1) return false;
+        if (['shot', 'free', 'mid', 'three', 'layup', 'rzuty', 'shooting'].indexOf(cat) !== -1) return true;
+        if (item.zone) return true;
+        return Number(item.total_attempts || 0) > 0 && item.success_count != null;
+      });
+      var totalAttempts = shotHistory.reduce(function (sum, item) { return sum + Number(item.total_attempts || 0); }, 0);
+      var totalMade = shotHistory.reduce(function (sum, item) { return sum + Number(item.success_count || 0); }, 0);
       setOverviewText('sportOverviewShots', totalAttempts > 0 ? String(totalAttempts) : '—');
       setOverviewText('sportOverviewAccuracy', totalAttempts > 0 ? Math.round(totalMade / totalAttempts * 100) + '%' : '—');
       var overallScore = athlete.overall != null ? athlete.overall : ratings.overall;
-      setOverviewText('sportOverviewOverall', athlete.assessmentComplete && overallScore != null ? String(Math.round(overallScore)) : '—');
+      setOverviewText('sportOverviewOverall', overallScore != null ? String(Math.round(overallScore)) + '%' : '—');
       setOverviewText(
         'sportOverviewOverallHint',
-        athlete.assessmentComplete
-          ? (overallScore != null ? 'Po ostatnim teście' : (athlete.overall_reason || 'Brak wystarczających danych'))
-          : 'Brak testu'
+        overallScore != null
+          ? 'Średnia ze skalibrowanych prób'
+          : (athlete.overall_reason || (athlete.assessmentComplete ? 'Brak wystarczających danych' : 'Brak testu'))
       );
 
       var now = Date.now();
@@ -38955,21 +38965,29 @@
       var strengthsEl = document.getElementById('sportOverviewStrengths');
       var improvementsEl = document.getElementById('sportOverviewImprovements');
       if (strengthsEl && improvementsEl) {
+        var ratingDetails = athlete.rating_details || {};
         var skillRows = ATHLETE_SKILLS.map(function (skill) {
-          return { label: skill[1], value: ratings[skill[0]] };
+          var det = ratingDetails[skill[0]] || {};
+          var context = '';
+          if (skill[0] === 'handle' && det.attempts) {
+            context = ' (' + (det.errors || 0) + ' bł. / ' + det.attempts + ')';
+          } else if (det.made != null && det.attempts) {
+            context = ' (' + det.made + '/' + det.attempts + ')';
+          }
+          return { key: skill[0], label: skill[1], value: ratings[skill[0]], context: context };
         }).filter(function (skill) { return skill.value != null; });
-        var strengths = skillRows.filter(function (skill) { return Number(skill.value) >= 60; })
+        var strengths = skillRows.filter(function (skill) { return Number(skill.value) >= 75; })
           .sort(function (a, b) { return Number(b.value) - Number(a.value); }).slice(0, 3);
-        var improvements = skillRows.filter(function (skill) { return Number(skill.value) < 60; })
+        var improvements = skillRows.filter(function (skill) { return Number(skill.value) < 75; })
           .sort(function (a, b) { return Number(a.value) - Number(b.value); }).slice(0, 3);
         strengthsEl.innerHTML = strengths.length
           ? strengths.map(function (skill) {
-              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label) + '</span><strong class="text-sm text-emerald-300">' + Math.round(skill.value) + '/100</strong></div>';
+              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-emerald-300">' + Math.round(skill.value) + '%</strong></div>';
             }).join('')
           : '<p class="text-xs text-gray-500">Oceny pojawią się po wykonaniu testu lub zapisaniu wystarczającej liczby wyników.</p>';
         improvementsEl.innerHTML = improvements.length
           ? improvements.map(function (skill) {
-              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label) + '</span><strong class="text-sm text-amber-300">' + Math.round(skill.value) + '/100</strong></div>';
+              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-amber-300">' + Math.round(skill.value) + '%</strong></div>';
             }).join('')
           : '<p class="text-xs text-gray-500">EVOLVE nie wyciągnie wniosków z pojedynczego lub zbyt małego zestawu prób.</p>';
       }
@@ -39774,7 +39792,7 @@
     };
 
     // ── deleteSportLog ─────────────────────────────────────────────────────
-    window.deleteSportLog = function (id, idx) {
+    window.deleteSportLog = async function (id, idx) {
       if (!confirm('Usunąć ten wpis z historii?')) return;
       var st = loadSt();
       if (!Array.isArray(st.drill_history)) return;
@@ -39782,24 +39800,47 @@
         return (id && (r.id === id || r.server_id === id)) || (!id && position === idx);
       });
       var serverId = selected && (selected.server_id || selected.id);
+      var token = localStorage.getItem('fitai_token');
+      if (serverId && token && !String(serverId).startsWith('sl_') && !String(serverId).startsWith('al_')) {
+        var isSportAttempt = selected && (
+          selected.source_table === 'sport_attempt'
+          || Boolean(selected.client_id)
+          || String(serverId).startsWith('al_')
+        );
+        var deletePath = isSportAttempt ? '/app/sport/attempt/' : '/app/drill-result/';
+        try {
+          var delResp = await fetch((window.API_BASE || '') + deletePath + encodeURIComponent(serverId), {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token },
+          });
+          if (!delResp.ok && delResp.status !== 404) {
+            throw new Error('HTTP ' + delResp.status);
+          }
+        } catch (error) {
+          console.warn('[Sport] Nie udało się usunąć wyniku z serwera:', error);
+          if (typeof showToast === 'function') showToast('⚠️ Nie udało się usunąć wpisu z serwera');
+          return;
+        }
+      }
       if (id) {
         st.drill_history = st.drill_history.filter(function (r) { return r.id !== id && r.server_id !== id; });
       } else {
         st.drill_history.splice(idx, 1);
       }
-      saveSt(st);
-      var token = localStorage.getItem('fitai_token');
-      if (serverId && token && !String(serverId).startsWith('sl_') && !String(serverId).startsWith('al_')) {
-        var deletePath = selected && (selected.client_id || String(serverId).startsWith('al_'))
-          ? '/app/sport/attempt/' : '/app/drill-result/';
-        fetch((window.API_BASE || '') + deletePath + encodeURIComponent(serverId), {
-          method: 'DELETE',
-          headers: { 'Authorization': 'Bearer ' + token },
-        }).catch(function (error) {
-          console.warn('[Sport] Nie udało się usunąć wyniku z serwera:', error);
-        });
+      st.athlete = st.athlete || {};
+      st.athlete.ratings = {};
+      st.athlete.overall = null;
+      st.athlete.overall_reason = null;
+      st.athlete.rating_details = {};
+      if (st.drill_history.length === 0) {
+        st.athlete.assessmentComplete = false;
       }
+      saveSt(st);
+      await syncSportRatings(true);
+      await syncSportHistory(true);
       renderSportLogs();
+      renderSportAthletePanel();
+      if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
       if (typeof showToast === 'function') showToast('🗑️ Wpis usunięty');
     };
 
@@ -40016,12 +40057,13 @@
       });
     }
 
-    var sportHistorySyncStarted = false;
-    function syncSportHistory() {
-      if (sportHistorySyncStarted) return;
+    var sportHistorySyncDone = false;
+    var sportHistorySyncPromise = null;
+    function syncSportHistory(force) {
+      if (sportHistorySyncPromise) return sportHistorySyncPromise;
+      if (sportHistorySyncDone && !force) return Promise.resolve();
       var token = localStorage.getItem('fitai_token');
-      if (!token) return;
-      sportHistorySyncStarted = true;
+      if (!token) return Promise.resolve();
       var pendingUploads = [];
       try {
         var localState = loadSt();
@@ -40074,7 +40116,7 @@
         saveSt(state);
       });
 
-      uploadPromise.then(function () {
+      sportHistorySyncPromise = uploadPromise.then(function () {
         return fetch((window.API_BASE || '') + '/app/drill-history?limit=200', {
           headers: { 'Authorization': 'Bearer ' + token },
           cache: 'no-store',
@@ -40083,7 +40125,9 @@
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response.json();
       }).then(function (payload) {
-        var remote = Array.isArray(payload.results) ? payload.results : [];
+        var remote = (Array.isArray(payload.results) ? payload.results : []).map(function (item) {
+          return Object.assign({}, item, { source_table: 'drill_result' });
+        });
         return fetch((window.API_BASE || '') + '/app/sport/attempts', {
           headers: { 'Authorization': 'Bearer ' + token },
           cache: 'no-store',
@@ -40096,6 +40140,8 @@
             remote.push({
               id: attempt.id,
               client_id: attempt.client_id,
+              source_table: 'sport_attempt',
+              source: attempt.source,
               drill_name: attempt.drill_name || attempt.category,
               drill_category: attempt.category,
               drill_sport: 'koszykówka',
@@ -40113,29 +40159,37 @@
         });
       }).then(function (remote) {
         var st = loadSt();
-        var local = Array.isArray(st.drill_history) ? st.drill_history : [];
+        var unsyncedLocal = (Array.isArray(st.drill_history) ? st.drill_history : []).filter(function (item) {
+          var idStr = String(item.id || '');
+          return (idStr.startsWith('sl_') || idStr.startsWith('al_')) && item.sync_status !== 'synced';
+        });
+        var merged = [];
         var seen = {};
-        local.forEach(function (item) {
-          seen[item.id || [item.drill_name, item.session_date, item.success_count, item.total_attempts].join('|')] = true;
+        remote.concat(unsyncedLocal).forEach(function (item) {
+          var key = item.id || item.client_id || [item.drill_name, item.session_date, item.success_count, item.total_attempts].join('|');
+          if (!seen[key]) { merged.push(item); seen[key] = true; }
         });
-        remote.forEach(function (item) {
-          var key = item.id || [item.drill_name, item.session_date, item.success_count, item.total_attempts].join('|');
-          if (!seen[key]) { local.push(item); seen[key] = true; }
-        });
-        local.sort(function (a, b) {
+        merged.sort(function (a, b) {
           return String(b.logged_at || b.session_date || '').localeCompare(String(a.logged_at || a.session_date || ''));
         });
-        st.drill_history = local.slice(0, 200);
+        st.drill_history = merged.slice(0, 200);
         saveSt(st);
+        sportHistorySyncDone = true;
         renderSportAthletePanel();
         if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
         if (typeof renderBasketballCourt === 'function') renderBasketballCourt();
         if (typeof renderSportInsights === 'function') renderSportInsights();
         if (typeof renderSportStats === 'function') renderSportStats();
         if (typeof renderSportLogs === 'function') renderSportLogs();
+        return merged;
       }).catch(function (error) {
+        sportHistorySyncDone = false;
         console.warn('[Sport] Nie udało się zsynchronizować historii:', error);
+        return null;
+      }).finally(function () {
+        sportHistorySyncPromise = null;
       });
+      return sportHistorySyncPromise;
     }
 
     function escapeAthlete(value) {
@@ -40221,18 +40275,28 @@
         return [item[0], item[1], ratings[item[0]]];
       }));
       grid.innerHTML = cards.map(function (card, index) {
-        var value = locked || card[2] == null ? '—' : Math.round(card[2]);
-        var color = locked || card[2] == null ? '#64748b' : (Number(card[2]) >= 70 ? '#34d399' : Number(card[2]) >= 50 ? '#fbbf24' : '#f87171');
+        var hasValue = card[2] != null;
+        var value = !hasValue ? '—' : Math.round(card[2]) + '%';
+        var color = !hasValue ? '#64748b' : (Number(card[2]) >= 75 ? '#34d399' : Number(card[2]) >= 55 ? '#fbbf24' : '#f87171');
         var isOverall = index === 0;
+        var det = ratingDetails[card[0]] || {};
+        var rawContext = '';
+        if (!isOverall && det.latest_value != null && det.unit) {
+          rawContext = 'Wynik: ' + det.latest_value + ' ' + (det.unit === 'seconds' ? 's' : det.unit) + ' · ';
+        } else if (!isOverall && card[0] === 'handle' && det.attempts) {
+          rawContext = (det.errors || 0) + ' błędów / ' + det.attempts + ' powt.';
+        } else if (!isOverall && det.made != null && det.attempts) {
+          rawContext = det.made + '/' + det.attempts + ' traf.';
+        }
         var detailReason = isOverall
-          ? (athlete.overall_reason || 'Na podstawie ostatniego testu i zapisanych sesji')
-          : ((ratingDetails[card[0]] && ratingDetails[card[0]].reason) || '');
+          ? (athlete.overall_reason || 'Średnia ze skalibrowanych prób')
+          : (det.reason || '');
         return '<div class="rounded-2xl p-' + (isOverall ? '5' : '3') + ' text-center ' + (isOverall ? 'col-span-2 sm:col-span-2 lg:col-span-2' : '') + '" style="background:' + (isOverall ? 'linear-gradient(145deg,rgba(0,229,255,.12),rgba(124,58,237,.14))' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isOverall ? 'rgba(0,229,255,.32)' : 'rgba(255,255,255,0.07)') + ';">'
           + '<p class="' + (isOverall ? 'text-4xl' : 'text-xl') + ' font-extrabold" style="color:' + color + ';">' + value + '</p>'
           + '<p class="text-[10px] mt-1 uppercase tracking-wider ' + (isOverall ? 'text-cyan-200' : 'text-gray-500') + '">' + escapeAthlete(card[1]) + '</p>'
           + (isOverall
-            ? '<p class="text-[10px] text-gray-500 mt-2">' + escapeAthlete(overall != null ? 'Na podstawie ostatniego testu i zapisanych sesji' : detailReason) + '</p>'
-            : (!locked && card[2] == null && detailReason ? '<p class="text-[10px] text-gray-500 mt-1">' + escapeAthlete(detailReason) + '</p>' : ''))
+            ? '<p class="text-[10px] text-gray-500 mt-2">' + escapeAthlete(overall != null ? 'Średnia ze skalibrowanych prób' : detailReason) + '</p>'
+            : ((rawContext || detailReason) ? '<p class="text-[10px] text-gray-500 mt-1">' + escapeAthlete(rawContext + (hasValue ? '' : detailReason)) + '</p>' : ''))
           + '</div>';
       }).join('');
 
