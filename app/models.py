@@ -794,6 +794,31 @@ class BasketballBoxScoreDB(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.now, index=True)
 
 
+class BasketballDevelopmentPlanDB(SQLModel, table=True):
+    """User-owned 4-8 week basketball development plan with weekly adaptation state."""
+
+    __tablename__ = "basketball_development_plans"
+    __table_args__ = (
+        Index("ix_basketball_dev_plans_user_status", "user_id", "status"),
+    )
+
+    id: Optional[str] = Field(default_factory=lambda: str(_uuid_mod.uuid4()), primary_key=True)
+    user_id: str = Field(foreign_key="users.id", index=True)
+    status: str = Field(default="active", max_length=20, index=True)
+    version: int = Field(default=1)
+    horizon_weeks: int = Field(default=6)
+    current_week: int = Field(default=1)
+    primary_goal: str = Field(default="", max_length=240)
+    plan_json: str = Field(default="{}", sa_type=Text)
+    pending_adaptation_json: Optional[str] = Field(default=None, sa_type=Text)
+    adaptation_history_json: str = Field(default="[]", sa_type=Text)
+    source_fingerprint: Optional[str] = Field(default=None, max_length=64)
+    last_reviewed_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=datetime.now, index=True)
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+
+
 class AssessmentDB(SQLModel, table=True):
     """Versioned baseline assessment owned by one authenticated user."""
 

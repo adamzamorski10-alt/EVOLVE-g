@@ -95,8 +95,16 @@ TABLE_ORDER: list[str] = [
     "assessments",
     "training_set_results",
     "exercise_results",
+    "exercise_progressions",
     "refresh_tokens",
     "sport_attempts",
+    "basketball_measurements",
+    "basketball_games",
+    "basketball_box_scores",
+    "basketball_development_plans",
+    "diagnostic_traces",
+    "diagnostic_trace_events",
+    "diagnostic_trace_input_snapshots",
 ]
 
 REQUIRED_SOURCE_TABLES: set[str] = {
