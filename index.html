@@ -5001,6 +5001,27 @@
                 </div>
               </div>
 
+              <!-- Sport > Cele -->
+              <div class="plan-tab-panel" id="panel-sport-cele">
+                <div class="space-y-5">
+                  <div class="flex items-start justify-between gap-4 flex-wrap">
+                    <div>
+                      <p class="text-[11px] font-bold uppercase tracking-[0.18em]" style="color:var(--violet);">Koszykówka · Cele</p>
+                      <h2 class="text-2xl font-extrabold text-white mt-1" style="font-family:'Syne',sans-serif;">Cele rozwojowe</h2>
+                      <p class="text-xs mt-1" style="color:var(--muted);">Pełne zarządzanie celami koszykarskimi, postępem z ocen oraz powtórzeniami kategorii.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button type="button" onclick="switchPlanTab('sport','informacje')" class="btn-ghost px-4 py-2.5 rounded-xl text-xs font-bold">← Boisko</button>
+                      <button type="button" onclick="openSportGoalEditor()" class="btn-neon px-4 py-2.5 rounded-xl text-xs font-bold">+ Dodaj cel</button>
+                    </div>
+                  </div>
+
+                  <div id="sportGoalsFullContainer" class="space-y-4">
+                    <div class="glass rounded-3xl p-6 text-xs text-gray-400">Ładowanie celów…</div>
+                  </div>
+                </div>
+              </div>
+
               <!-- Sport > Plan rozwoju -->
               <div class="plan-tab-panel" id="panel-sport-rozwoj">
                 <div class="space-y-5" id="basketballDevPlanRoot">
@@ -5705,7 +5726,7 @@
                   <p class="text-[10px] font-bold uppercase tracking-widest" style="color:var(--violet);">Cele własne (zsynchronizowane ze Sportem)</p>
                   <h4 class="text-lg font-bold text-white mt-1">Aktywne cele koszykarskie</h4>
                 </div>
-                <button type="button" onclick="showTab('sport')" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Zarządzaj w Sporcie</button>
+                <button type="button" onclick="showTab('sport'); switchPlanTab('sport', 'cele');" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Zarządzaj w Sporcie</button>
               </div>
               <div id="basketballProfileGoalsCard" class="space-y-2.5 text-xs text-gray-400">
                 <p>Ładowanie celów…</p>
@@ -13710,6 +13731,12 @@
         if (typeof switchPlanCategory === 'function') switchPlanCategory('sport');
         return;
       }
+      if (tabId === 'goals') {
+        state.planCategory = 'sport';
+        showTab('plan');
+        if (typeof switchPlanTab === 'function') switchPlanTab('sport', 'cele');
+        return;
+      }
       if (tabId === 'diet' || tabId === 'dieta') {
         state.planCategory = 'dieta';
         showTab('plan');
@@ -13808,9 +13835,10 @@
       ],
       sport: [
         { id: 'informacje', icon: '🏀', label: 'Boisko' },
+        { id: 'cele', icon: '🎯', label: 'Cele' },
         { id: 'rozwoj', icon: '📈', label: 'Plan rozwoju' },
         { id: 'mecze', icon: '🏆', label: 'Mecze' },
-        { id: 'drille', icon: '🎯', label: 'Drille' },
+        { id: 'drille', icon: '🏀', label: 'Drille' },
         { id: 'statystyki', icon: '📊', label: 'Statystyki' },
         { id: 'logi', icon: '📝', label: 'Logi' },
       ],
@@ -13880,6 +13908,7 @@
       if (cat === 'sport') {
         if (sub === 'drills') sub = 'drille';
         if (sub === 'info' || sub === 'court' || sub === 'boisko') sub = 'informacje';
+        if (sub === 'goals' || sub === 'goal') sub = 'cele';
         if (sub === 'plan' || sub === 'development' || sub === 'dev') sub = 'rozwoj';
         if (sub === 'games' || sub === 'matches') sub = 'mecze';
         if (sub === 'stats') sub = 'statystyki';
@@ -13978,6 +14007,11 @@
               if (typeof renderSportAthletePanel === 'function') renderSportAthletePanel();
               if (typeof renderSportReadiness === 'function') renderSportReadiness();
               if (typeof renderSportGoal === 'function') renderSportGoal();
+            }, 50);
+          }
+          if (sub === 'cele') {
+            setTimeout(() => {
+              if (typeof loadSportGoalsList === 'function') loadSportGoalsList();
             }, 50);
           }
           if (sub === 'drille') {
@@ -39469,6 +39503,58 @@
 
         if (typeof renderBasketballProfileGoals === 'function') renderBasketballProfileGoals({ goals: bballGoals });
 
+        // Render full Sport -> Cele panel
+        var fullContainer = document.getElementById('sportGoalsFullContainer');
+        if (fullContainer) {
+          if (!activeGoals.length && !completedGoals.length) {
+            fullContainer.innerHTML = '<div class="glass rounded-3xl p-8 text-center"><p class="text-sm text-gray-400">Brak zapisanych celów koszykarskich.</p><button type="button" onclick="openSportGoalEditor()" class="btn-neon mt-4 px-5 py-2.5 rounded-xl text-xs font-bold">+ Utwórz pierwszy cel</button></div>';
+          } else {
+            var renderGoalCardFull = function (goal, idx, isCompleted) {
+              var progress = !isCompleted ? progressList[idx] : null;
+              var meta = goal.metadata || {};
+              var pct = progress && progress.progress_pct != null ? Math.max(0, Math.min(100, Math.round(progress.progress_pct))) : null;
+              var originLabel = meta.origin === 'insight' ? 'Z priorytetu' : 'Cel własny';
+              var unit = goal.metric_key === 'sport_raw_pct' ? '%' : (goal.metric_key === 'sport_drill_reps' ? ' powt.' : ' pkt');
+              var metricLabel = goal.metric_key === 'sport_raw_pct' ? 'Skuteczność surowa' : (goal.metric_key === 'sport_drill_reps' ? ('Powtórzenia: ' + (meta.drill_category || meta.drill_name || 'kategoria')) : (goal.metric_key === 'sport_skill_rating' ? 'Ocena umiejętności (1–100)' : 'Cel jakościowy'));
+              var progressBlock = '';
+              if (goal.metric_key && !isCompleted && progress) {
+                var curText = progress.current_value != null ? (progress.current_value + unit) : 'Oczekuje na dane';
+                var tgtText = progress.target_value != null ? (progress.target_value + unit) : '—';
+                progressBlock = '<div class="mt-3">'
+                  + '<div class="h-2 rounded-full overflow-hidden" style="background:rgba(255,255,255,.06);"><div class="h-full rounded-full" style="width:' + (pct || 0) + '%;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div></div>'
+                  + '<div class="flex items-center justify-between text-[11px] text-gray-400 mt-1.5"><span>' + escapeAthlete(metricLabel) + '</span><span>' + (pct != null ? pct + '% · ' : '') + escapeAthlete(curText) + ' / ' + escapeAthlete(tgtText) + '</span></div></div>';
+              }
+              return '<div class="glass rounded-2xl p-4" style="border:1px solid rgba(255,255,255,.08);">'
+                + '<div class="flex items-start justify-between gap-3 flex-wrap">'
+                + '<div class="min-w-0 flex-1">'
+                + '<div class="flex items-center gap-2 flex-wrap mb-1">'
+                + '<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style="background:rgba(124,58,237,.16);color:#c4b5fd;">' + originLabel + '</span>'
+                + (isCompleted ? '<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style="background:rgba(16,185,129,.16);color:#6ee7b7;">Ukończony</span>' : '')
+                + '</div>'
+                + '<h4 class="text-sm font-extrabold text-white">' + escapeAthlete(goal.title) + '</h4>'
+                + '<p class="text-xs text-gray-400 mt-0.5">' + escapeAthlete(goal.target_date ? 'Termin: ' + goal.target_date : 'Bez terminu') + (goal.description ? ' · ' + escapeAthlete(goal.description) : '') + '</p>'
+                + '</div>'
+                + '<div class="flex items-center gap-1.5 shrink-0">'
+                + (!isCompleted ? '<button type="button" onclick="openSportGoalEditor(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold">Edytuj</button>' : '')
+                + (!isCompleted ? '<button type="button" onclick="completeSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-300">Ukończ</button>' : '')
+                + '<button type="button" onclick="deleteSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold text-red-300">Usuń</button>'
+                + '</div></div>'
+                + progressBlock
+                + '</div>';
+            };
+            var fullHtml = '';
+            if (activeGoals.length) {
+              fullHtml += '<div class="space-y-3"><h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Aktywne (' + activeGoals.length + ')</h3>'
+                + activeGoals.map(function (g, i) { return renderGoalCardFull(g, i, false); }).join('') + '</div>';
+            }
+            if (completedGoals.length) {
+              fullHtml += '<div class="space-y-3 pt-2"><h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Ukończone (' + completedGoals.length + ')</h3>'
+                + completedGoals.map(function (g, i) { return renderGoalCardFull(g, i, true); }).join('') + '</div>';
+            }
+            fullContainer.innerHTML = fullHtml;
+          }
+        }
+
         if (!listEl) return;
         if (!activeGoals.length && !completedGoals.length) {
           listEl.innerHTML = '<p class="text-xs text-gray-500">Brak zapisanych celów koszykarskich. Dodaj własny cel lub utwórz go z priorytetu po lewej.</p>';
@@ -40252,6 +40338,69 @@
       if (typeof showToast === 'function') showToast('🗑️ Wszystkie logi sportowe zostały usunięte');
     };
 
+    var _SPORT_CATEGORY_LABELS_PL = {
+      free: 'Rzuty wolne',
+      three: 'Rzuty za 3 punkty',
+      mid: 'Półdystans',
+      layup: 'Layup / wykończenie',
+      shot: 'Rzuty spod kosza',
+      handle: 'Kozłowanie',
+      speed: 'Szybkość',
+      jump: 'Wyskok',
+      defense: 'Obrona',
+      condition: 'Kondycja',
+    };
+
+    var _SPORT_ZONE_LABELS_PL = {
+      ft: 'Linia rzutów wolnych',
+      paint: 'Strefa podkoszowa (paint)',
+      mid: 'Półdystans',
+      corner_l: 'Lewy narożnik',
+      corner_r: 'Prawy narożnik',
+      wing_l: 'Lewe skrzydło',
+      wing_r: 'Prawe skrzydło',
+      top3: 'Szczyt łuku',
+    };
+
+    function formatSportCategoryPl(raw) {
+      var val = String(raw || '').trim();
+      if (!val) return 'Nie podano';
+      return _SPORT_CATEGORY_LABELS_PL[val.toLowerCase()] || val;
+    }
+
+    function formatSportZonePl(raw) {
+      var val = String(raw || '').trim();
+      if (!val) return 'Nie podano';
+      return _SPORT_ZONE_LABELS_PL[val.toLowerCase()] || val;
+    }
+
+    function computeWeightedComparableStats(comparable, currentEntry) {
+      var valid = (comparable || []).filter(function (x) {
+        return x && x.total_attempts > 0 && x.success_count != null;
+      });
+      if (valid.length < 2) return null;
+      var totalMade = valid.reduce(function (s, x) { return s + Number(x.success_count || 0); }, 0);
+      var totalAtt = valid.reduce(function (s, x) { return s + Number(x.total_attempts || 0); }, 0);
+      if (totalAtt <= 0) return null;
+      var weightedPct = Math.round(totalMade / totalAtt * 100);
+
+      var others = valid.filter(function (x) { return String(x.id || '') !== String(currentEntry.id || ''); });
+      var othersMade = others.reduce(function (s, x) { return s + Number(x.success_count || 0); }, 0);
+      var othersAtt = others.reduce(function (s, x) { return s + Number(x.total_attempts || 0); }, 0);
+      var delta = null;
+      if (othersAtt > 0 && currentEntry.accuracy_pct != null) {
+        var othersPct = Math.round(othersMade / othersAtt * 100);
+        delta = Math.round(Number(currentEntry.accuracy_pct) - othersPct);
+      }
+      return {
+        count: valid.length,
+        totalMade: totalMade,
+        totalAttempts: totalAtt,
+        weightedPct: weightedPct,
+        delta: delta,
+      };
+    }
+
     window.openSportLogDetailModal = function (rowId) {
       document.getElementById('sportLogDetailModal')?.remove();
       var st = loadSt();
@@ -40274,9 +40423,8 @@
         ? (entry.unit === 'seconds' ? 'Czas' : 'Pomiar')
         : isHandle
           ? ((entry.errors || 0) + ' bł. / ' + (entry.total_attempts || 0) + ' prób')
-          : (entry.total_attempts ? ((entry.success_count || 0) + ' / ' + entry.total_attempts + ' trafień') : 'Brak liczby prób');
+          : (entry.total_attempts ? ((entry.success_count || 0) + ' / ' + entry.total_attempts + ' trafień') : 'Nie podano');
 
-      // Compute reliable historical average & delta only when comparable entries exist
       var historySummaryHtml = '<p class="text-xs text-gray-500">Brak wystarczającej historii tego ćwiczenia do wyliczenia wiarygodnego trendu.</p>';
       if (hasPct) {
         var comparable = history.filter(function (item) {
@@ -40285,29 +40433,24 @@
           if (entry.drill_name && item.drill_name) return item.drill_name.toLowerCase() === entry.drill_name.toLowerCase();
           return false;
         });
-        if (comparable.length >= 2) {
-          var avgPct = Math.round(comparable.reduce(function (s, x) { return s + Number(x.accuracy_pct || 0); }, 0) / comparable.length);
-          var others = comparable.filter(function (x) { return String(x.id || '') !== String(entry.id || ''); });
-          var priorAvg = others.length
-            ? Math.round(others.reduce(function (s, x) { return s + Number(x.accuracy_pct || 0); }, 0) / others.length)
-            : null;
-          var delta = priorAvg != null ? Math.round(Number(entry.accuracy_pct) - priorAvg) : null;
-          var deltaText = delta == null ? '—' : ((delta >= 0 ? '+' : '') + delta + ' pkt proc.');
-          var deltaColor = delta == null ? 'text-gray-400' : (delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-amber-300' : 'text-gray-300');
+        var stats = computeWeightedComparableStats(comparable, entry);
+        if (stats) {
+          var deltaText = stats.delta == null ? 'Nie podano' : ((stats.delta >= 0 ? '+' : '') + stats.delta + ' pkt proc.');
+          var deltaColor = stats.delta == null ? 'text-gray-400' : (stats.delta > 0 ? 'text-emerald-300' : stats.delta < 0 ? 'text-amber-300' : 'text-gray-300');
           historySummaryHtml = '<div class="grid grid-cols-2 gap-3">'
-            + '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] uppercase text-gray-500">Śr. skuteczność (' + comparable.length + ' wyk.)</p><p class="text-lg font-extrabold text-white mt-1">' + avgPct + '%</p></div>'
+            + '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] uppercase text-gray-500">Łączna skuteczność (' + stats.count + ' wyk.)</p><p class="text-lg font-extrabold text-white mt-1">' + stats.weightedPct + '% <span class="text-xs font-normal text-gray-400">(' + stats.totalMade + '/' + stats.totalAttempts + ')</span></p></div>'
             + '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] uppercase text-gray-500">Względem pozostałych</p><p class="text-lg font-extrabold mt-1 ' + deltaColor + '">' + deltaText + '</p></div>'
             + '</div>';
         }
       }
 
       var extraRows = [
-        ['Data', entry.date || entry.session_date || '—'],
+        ['Data', entry.date || entry.session_date || 'Nie podano'],
         ['Źródło', sourceLabel],
-        ['Kategoria', entry.drill_category || entry.category || '—'],
-        ['Strefa', entry.zone || '—'],
-        ['RPE', entry.rpe != null ? (entry.rpe + '/10') : '—'],
-        ['Próby / powt.', entry.total_attempts != null ? String(entry.total_attempts) : '—'],
+        ['Kategoria', formatSportCategoryPl(entry.drill_category || entry.category)],
+        ['Strefa', formatSportZonePl(entry.zone)],
+        ['Odczuwana trudność (RPE)', entry.rpe != null ? (entry.rpe + '/10 (skala 1–10)') : 'Nie podano'],
+        ['Próby / powt.', entry.total_attempts != null ? String(entry.total_attempts) : 'Nie podano'],
       ];
       if (entry.metrics && typeof entry.metrics === 'object') {
         Object.entries(entry.metrics).forEach(function (kv) {

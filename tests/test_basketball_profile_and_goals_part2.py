@@ -235,9 +235,59 @@ def test_profile_and_sport_ui_use_canonical_insights_and_goals():
         "openSportLogDetailModal",
         "grid-cols-2 md:grid-cols-3 xl:grid-cols-4",
         "showTab('goals')",
+        "panel-sport-cele",
+        "sportGoalsFullContainer",
+        "formatSportCategoryPl",
+        "formatSportZonePl",
+        "computeWeightedComparableStats",
     ):
         assert required_id in html
     assert "Wykonane drille" in html
+    assert "if (tabId === 'goals')" in html
+    assert "switchPlanTab('sport', 'cele')" in html
+
+
+def test_sport_goals_navigation_polish_labels_and_weighted_accuracy_in_js():
+    import subprocess
+
+    js = r"""
+const fs = require('fs');
+const vm = require('vm');
+const html = fs.readFileSync('index.html', 'utf8').replace(/\r\n/g, '\n');
+
+function extractSlice(startMarker, endMarker) {
+  const s = html.indexOf(startMarker);
+  const e = html.indexOf(endMarker, s);
+  if (s === -1 || e === -1) throw new Error('Missing marker: ' + startMarker);
+  return html.slice(s, e);
+}
+
+const sandbox = { console, Math, Number, String, Array, Object };
+const slice = extractSlice('    var _SPORT_CATEGORY_LABELS_PL = {', '    window.openSportLogDetailModal = function');
+vm.createContext(sandbox);
+vm.runInContext(slice, sandbox);
+
+if (sandbox.formatSportCategoryPl('free') !== 'Rzuty wolne') throw new Error('Expected Rzuty wolne');
+if (sandbox.formatSportZonePl('ft') !== 'Linia rzutów wolnych') throw new Error('Expected Linia rzutów wolnych');
+if (sandbox.formatSportZonePl('') !== 'Nie podano') throw new Error('Expected Nie podano');
+
+// Weighted accuracy: 14/20 (70%) + 3/5 (60%) = 17/25 = 68% (not arithmetic mean 65%)
+const stats = sandbox.computeWeightedComparableStats(
+  [
+    { id: '1', success_count: 14, total_attempts: 20, accuracy_pct: 70 },
+    { id: '2', success_count: 3, total_attempts: 5, accuracy_pct: 60 },
+  ],
+  { id: '2', success_count: 3, total_attempts: 5, accuracy_pct: 60 }
+);
+if (!stats || stats.totalMade !== 17 || stats.totalAttempts !== 25 || stats.weightedPct !== 68) {
+  throw new Error('Expected 17/25 = 68%, got ' + JSON.stringify(stats));
+}
+if (stats.delta !== -10) throw new Error('Expected delta -10 vs 70%, got ' + stats.delta);
+console.log('NAV_AND_STATS_OK');
+"""
+    proc = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, f"Node test failed:\nSTDOUT:{proc.stdout}\nSTDERR:{proc.stderr}"
+    assert "NAV_AND_STATS_OK" in proc.stdout
 
 
 def test_assessment_aggregation_three_free_throw_runs_51_of_60_and_delete_recomputes():
