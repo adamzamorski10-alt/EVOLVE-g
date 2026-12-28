@@ -225,6 +225,10 @@ def _session_drill_results(session: Session, user_id: str, session_id: str) -> l
 
 class BasketballSessionStartRequest(BaseModel):
     drill_id: str = Field(min_length=1, max_length=120)
+    development_plan_id: Optional[str] = Field(default=None, max_length=120)
+    scheduled_activity_id: Optional[str] = Field(default=None, max_length=120)
+    scheduled_day: Optional[str] = Field(default=None, max_length=40)
+    scheduled_title: Optional[str] = Field(default=None, max_length=240)
 
 
 class BasketballDrillResultRequest(BaseModel):
@@ -1289,6 +1293,13 @@ def start_basketball_session(
         "drill": drill,
         "exercises": [],
     }
+    if payload.scheduled_activity_id or payload.development_plan_id:
+        snapshot["development_plan_link"] = {
+            "development_plan_id": payload.development_plan_id,
+            "scheduled_activity_id": payload.scheduled_activity_id,
+            "scheduled_day": payload.scheduled_day,
+            "scheduled_title": payload.scheduled_title,
+        }
     new_session = TrainingSessionDB(
         user_id=user.id,
         session_date=target_date,

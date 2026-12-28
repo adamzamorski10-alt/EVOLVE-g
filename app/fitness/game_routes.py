@@ -838,15 +838,19 @@ def generate_and_save_basketball_development_plan(
     user: UserDB = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    generated = generate_basketball_development_plan(
-        session,
-        user,
-        horizon_weeks=payload.horizon_weeks,
-        primary_goal=payload.primary_goal,
-        priority_overrides=payload.priority_overrides,
-        preferred_locations=payload.preferred_locations,
-        day_modes=payload.day_modes,
-    )
+    try:
+        generated = generate_basketball_development_plan(
+            session,
+            user,
+            horizon_weeks=payload.horizon_weeks,
+            primary_goal=payload.primary_goal,
+            priority_overrides=payload.priority_overrides,
+            preferred_locations=payload.preferred_locations,
+            day_modes=payload.day_modes,
+            day_activities=payload.day_activities,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     plan_payload = generated["plan"]
     existing = list(
         session.exec(
@@ -899,14 +903,30 @@ def update_basketball_development_plan(
     if not patch:
         raise HTTPException(status_code=422, detail="Nie podano zmian do zapisania.")
 
-    if "priority_overrides" in patch and patch["priority_overrides"] is not None:
-        generated = generate_basketball_development_plan(
-            session,
-            user,
-            horizon_weeks=row.horizon_weeks,
-            primary_goal=patch.get("primary_goal") or row.primary_goal,
-            priority_overrides=patch["priority_overrides"],
+    if "priority_overrides" in patch and patch["priority_overrides"] is not None or "day_activities" in patch and patch["day_activities"] is not None:
+        existing_payload = _safe_json_dict(row.plan_json)
+        effective_priorities = (
+            patch.get("priority_overrides")
+            if "priority_overrides" in patch and patch["priority_overrides"] is not None
+            else [p.get("skill_key") for p in (existing_payload.get("priorities") or []) if p.get("skill_key")]
         )
+        effective_day_activities = (
+            patch.get("day_activities")
+            if "day_activities" in patch and patch["day_activities"] is not None
+            else existing_payload.get("day_activities")
+        )
+        try:
+            generated = generate_basketball_development_plan(
+                session,
+                user,
+                horizon_weeks=row.horizon_weeks,
+                primary_goal=patch.get("primary_goal") or row.primary_goal,
+                priority_overrides=effective_priorities or None,
+                day_modes=existing_payload.get("day_modes") or None,
+                day_activities=effective_day_activities,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         plan_payload = generated["plan"]
         plan_payload["current_week"] = patch.get("current_week") or row.current_week
         row.plan_json = json.dumps(plan_payload, ensure_ascii=False)

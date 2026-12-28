@@ -900,12 +900,20 @@ class GoalUpdateRequest(BaseModel):
 
 # ─── Basketball Development Plan Schemas ──────────────────────────────────────
 
+class BasketballDayActivityInput(BaseModel):
+    mode: str = Field(min_length=1, max_length=40)
+    start: Optional[str] = Field(default=None, max_length=10)
+    end: Optional[str] = Field(default=None, max_length=10)
+    title: Optional[str] = Field(default=None, max_length=120)
+
+
 class BasketballDevPlanGenerateRequest(BaseModel):
     horizon_weeks: Optional[int] = Field(default=None, ge=4, le=8)
     primary_goal: Optional[str] = Field(default=None, max_length=240)
     priority_overrides: Optional[list[str]] = None
     preferred_locations: Optional[list[str]] = None
     day_modes: Optional[dict[str, str]] = None
+    day_activities: Optional[dict[str, list[BasketballDayActivityInput]]] = None
 
 
 class BasketballDevPlanUpdateRequest(BaseModel):
@@ -913,6 +921,7 @@ class BasketballDevPlanUpdateRequest(BaseModel):
     current_week: Optional[int] = Field(default=None, ge=1, le=8)
     priority_overrides: Optional[list[str]] = None
     five_on_five_note: Optional[dict[str, str]] = None
+    day_activities: Optional[dict[str, list[BasketballDayActivityInput]]] = None
 
 
 class BasketballDevPlanAdaptationDecisionRequest(BaseModel):

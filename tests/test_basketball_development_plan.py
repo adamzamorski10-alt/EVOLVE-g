@@ -588,3 +588,192 @@ def test_off_plan_drills_retries_and_user_isolation_do_not_double_count():
     assert after_on["completed_sessions"] == 1
     assert after_on["drill_entries"] == 2
 
+
+def test_part3_transparency_multi_activity_schedule_and_collisions():
+    """Part 3: transparency metadata, multi-activity same-day scheduling, persistence, and collision guards."""
+    today = _today_warsaw()
+    team_day = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"][today.weekday()]
+    multi_day = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"][(today.weekday() + 1) % 7]
+
+    _, headers = _seed_user(
+        position="SG",
+        availability={"days": [multi_day], "session_duration_minutes": 45, "windows": {multi_day: {"start": "16:00", "end": "17:00"}}},
+        team_days=[team_day],
+        team_schedule={"windows": {team_day: {"start": "18:00", "end": "19:30"}}},
+        locations=[{"id": "court", "name": "Hala", "equipment": ["Kosz", "Piłka"]}],
+    )
+
+    # 1. Transparency in wizard-context
+    wiz = client.get("/app/basketball/development-plan/wizard-context", headers=headers)
+    assert wiz.status_code == 200
+    wiz_data = wiz.json()
+    assert wiz_data["configuration_summary"]["confidence_explanation"]
+    assert len(wiz_data["data_sources"]) >= 5
+    assert any(s["key"] == "availability" and "Poniedziałek" not in s["value"] for s in wiz_data["data_sources"])
+    assert "played_games" in wiz_data["activity_summary_explanation"]
+
+    # 2. Collision guards: overlapping hours on the same day must be rejected (422)
+    overlap_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "day_activities": {
+                multi_day: [
+                    {"mode": "individual", "start": "16:00", "end": "17:00"},
+                    {"mode": "five_on_five", "start": "16:30", "end": "18:00"},
+                ]
+            }
+        },
+    )
+    assert overlap_res.status_code == 422
+    assert "Kolizja" in overlap_res.json()["detail"]
+
+    # Collision with club team practice window (18:00-19:30) must be rejected (422)
+    team_clash = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "day_activities": {
+                team_day: [
+                    {"mode": "individual", "start": "18:30", "end": "19:15"},
+                ]
+            }
+        },
+    )
+    assert team_clash.status_code == 422
+    assert "drużynowym" in team_clash.json()["detail"]
+
+    # 3. Valid multi-activity same-day schedule with separate hours persists across GET & PATCH
+    valid_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "day_activities": {
+                multi_day: [
+                    {"mode": "individual", "start": "08:00", "end": "08:45"},
+                    {"mode": "five_on_five", "start": "19:00", "end": "20:00"},
+                ]
+            }
+        },
+    )
+    assert valid_res.status_code == 200
+    plan_payload = valid_res.json()["development_plan"]["plan"]
+    assert plan_payload["confidence_explanation"]
+    assert len(plan_payload["data_sources"]) >= 5
+    assert "planned_vs_completed" in plan_payload["activity_summary_explanation"]
+
+    multi_items = [it for it in plan_payload["weekly_schedule"] if it["day"] == multi_day]
+    assert len(multi_items) == 2
+    assert multi_items[0]["time_window"] == {"start": "08:00", "end": "08:45"}
+    assert multi_items[0]["activity_type"] == "individual_basketball"
+    assert multi_items[1]["time_window"] == {"start": "19:00", "end": "20:00"}
+    assert multi_items[1]["activity_type"] == "five_on_five"
+    assert multi_items[0]["activity_id"] != multi_items[1]["activity_id"]
+
+    # Reload via GET confirms persistence
+    fetched = client.get("/app/basketball/development-plan", headers=headers)
+    assert fetched.status_code == 200
+    fetched_multi = [it for it in fetched.json()["development_plan"]["plan"]["weekly_schedule"] if it["day"] == multi_day]
+    assert len(fetched_multi) == 2
+
+    # PATCH schedule with a third non-overlapping micro session
+    patched = client.patch(
+        "/app/basketball/development-plan",
+        headers=headers,
+        json={
+            "day_activities": {
+                multi_day: [
+                    {"mode": "individual", "start": "08:00", "end": "08:45"},
+                    {"mode": "pre_post_micro", "start": "18:30", "end": "18:45"},
+                    {"mode": "five_on_five", "start": "19:00", "end": "20:00"},
+                ]
+            }
+        },
+    )
+    assert patched.status_code == 200
+    patched_multi = [it for it in patched.json()["development_plan"]["plan"]["weekly_schedule"] if it["day"] == multi_day]
+    assert len(patched_multi) == 3
+
+
+def test_part3_linked_activity_session_lifecycle_and_ui_routes():
+    """Part 3: starting & completing a scheduled activity updates active/completed tracking; UI routes avoid blank views."""
+    _, headers = _seed_user(position="PG")
+    gen = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert gen.status_code == 200
+    dev_plan = gen.json()["development_plan"]
+    planned_item = next(
+        it for it in dev_plan["plan"]["weekly_schedule"]
+        if it.get("drills")
+    )
+    drill = planned_item["drills"][0]
+    act_id = planned_item["activity_id"]
+
+    # Start linked session in Trening
+    start_res = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={
+            "drill_id": drill["drill_id"],
+            "development_plan_id": dev_plan["id"],
+            "scheduled_activity_id": act_id,
+            "scheduled_day": planned_item["day"],
+            "scheduled_title": planned_item["title"],
+        },
+    )
+    assert start_res.status_code == 200
+    sess = start_res.json()["session"]
+    assert sess["planned"]["development_plan_link"]["scheduled_activity_id"] == act_id
+
+    # While active, execution shows active_activity_ids
+    during = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]["execution"]
+    assert act_id in during["active_activity_ids"]
+    assert act_id not in during["completed_activity_ids"]
+
+    # Log a valid drill result using the drill's canonical result_schema and complete session via API
+    catalog_drill = get_basketball_drill(drill["drill_id"])
+    schema_fields = (catalog_drill.get("result_schema") or {}).get("fields") or []
+    metrics_payload = {}
+    for f in schema_fields:
+        fname = f["name"]
+        if fname == "attempts":
+            metrics_payload[fname] = 20
+        elif fname == "made":
+            metrics_payload[fname] = 12
+        elif f.get("type") == "str":
+            metrics_payload[fname] = "s"
+        elif f.get("type") == "int":
+            metrics_payload[fname] = int(f.get("min") or 10)
+        else:
+            metrics_payload[fname] = float(f.get("min") or 15.0)
+    if not metrics_payload:
+        metrics_payload = {"duration_seconds": 300}
+
+    log_res = client.post(
+        f"/app/training/sessions/{sess['id']}/basketball-results",
+        headers=headers,
+        json={"drill_id": drill["drill_id"], "client_id": str(uuid.uuid4()), "metrics": metrics_payload},
+    )
+    assert log_res.status_code == 200
+    comp_res = client.post(
+        f"/app/training/sessions/{sess['id']}/complete",
+        headers=headers,
+        json={"final_rpe": 7, "notes": "Zrealizowane z planu"},
+    )
+    assert comp_res.status_code == 200
+
+    # After completion, completed_activity_ids and completed_sessions update
+    after = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]["execution"]
+    assert act_id in after["completed_activity_ids"]
+    assert act_id not in after["active_activity_ids"]
+    assert after["completed_sessions"] == 1
+
+    # Verify index.html navigation & CTA fixes (no blank showTab('today'), recovery CTA wired, Wykonaj trening wired)
+    with open("index.html", "r", encoding="utf-8") as fh:
+        html = fh.read()
+    assert "showTab('today')" not in html
+    assert "showTab('recovery')" in html
+    assert "showTab('my-day')" in html
+    assert "▶ Wykonaj trening" in html
+    assert "scheduled_activity_id" in html
+
+
