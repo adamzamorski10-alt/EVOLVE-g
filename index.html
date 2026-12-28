@@ -4852,23 +4852,28 @@
                             <span id="sportOverviewStatus" class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider" style="background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.22);">Profil do uzupełnienia</span>
                           </div>
                           <p id="sportOverviewIdentity" class="text-sm mt-2" style="color:var(--muted);">Pozycja i drużyna nie zostały jeszcze ustawione.</p>
-                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-                            <div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
+                          <div class="grid grid-cols-12 gap-2.5 mt-4 items-stretch">
+                            <div class="col-span-3 rounded-xl px-3 py-2.5 flex flex-col justify-between" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
                               <p class="text-[10px] uppercase tracking-wider text-gray-500">Pozycja</p>
-                              <p id="sportOverviewPosition" class="text-sm font-bold text-white mt-1">—</p>
+                              <p id="sportOverviewPosition" class="text-base font-extrabold text-white mt-1">—</p>
                             </div>
-                            <div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
+                            <div class="col-span-3 rounded-xl px-3 py-2.5 flex flex-col justify-between" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
                               <p class="text-[10px] uppercase tracking-wider text-gray-500">Ręka</p>
-                              <p id="sportOverviewHand" class="text-sm font-bold text-white mt-1">—</p>
+                              <p id="sportOverviewHand" class="text-base font-extrabold text-white mt-1">—</p>
                             </div>
-                            <div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
-                              <p class="text-[10px] uppercase tracking-wider text-gray-500">Wyskok (wysokość)</p>
-                              <div id="sportOverviewJump" class="text-xs font-bold text-white mt-1 space-y-0.5">—</div>
+                            <div id="sportOverviewJumpCard" class="col-span-6 rounded-xl px-3.5 py-2.5 flex flex-col justify-between" style="background:rgba(0,229,255,.045);border:1px solid rgba(0,229,255,.14);">
+                              <div class="flex items-center justify-between gap-2">
+                                <p class="text-[10px] uppercase tracking-wider text-cyan-300">Wyskok</p>
+                                <span id="sportOverviewStandingReachHint" class="text-[9px] text-gray-400 hidden"></span>
+                              </div>
+                              <div id="sportOverviewJump" class="mt-1.5 grid grid-cols-2 gap-2 text-xs font-bold text-white">—</div>
                             </div>
-                            <div id="sportOverviewReadinessCard" class="hidden rounded-xl px-3 py-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
-                              <p class="text-[10px] uppercase tracking-wider text-gray-500">Gotowość dziś</p>
-                              <p id="sportOverviewReadiness" class="text-sm font-bold text-white mt-1">—</p>
-                              <p class="text-[9px] text-gray-500">z check-inu Regeneracji</p>
+                            <div id="sportOverviewReadinessCard" class="hidden col-span-12 sm:col-span-4 rounded-xl px-3 py-2 flex items-center justify-between gap-2" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);">
+                              <div>
+                                <p class="text-[10px] uppercase tracking-wider text-gray-500">Gotowość dziś</p>
+                                <p class="text-[9px] text-gray-500">z check-inu Regeneracji</p>
+                              </div>
+                              <p id="sportOverviewReadiness" class="text-sm font-extrabold text-white">—</p>
                             </div>
                           </div>
                         </div>
@@ -4946,14 +4951,17 @@
 
                     <div class="glass rounded-3xl p-5 flex flex-col justify-between" id="sportOverviewGoalsCard">
                       <div>
-                        <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start justify-between gap-2">
                           <div>
                             <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--violet);">Cele własne zawodnika</p>
                             <h3 class="text-base font-extrabold text-white mt-1">Cele rozwojowe</h3>
                           </div>
-                          <button type="button" onclick="openSportGoalEditor()" class="btn-neon px-3 py-1.5 rounded-lg text-xs font-bold">+ Dodaj cel</button>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openSportGoalEditor()" class="btn-neon px-2.5 py-1.5 rounded-lg text-[11px] font-bold">+ Dodaj</button>
+                            <button type="button" onclick="showTab('goals')" class="btn-ghost px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Wszystkie →</button>
+                          </div>
                         </div>
-                        <div id="sportOverviewGoalsList" class="mt-4 space-y-3">
+                        <div id="sportOverviewGoalsList" class="mt-4 space-y-2.5">
                           <p class="text-xs text-gray-500">Ładowanie celów…</p>
                         </div>
                       </div>
@@ -5332,8 +5340,8 @@
                       </button>
                     </div>
                   </div>
-                  <!-- Log entries list -->
-                  <div id="sportLogsContainer" class="space-y-2">
+                  <!-- Log entries grid -->
+                  <div id="sportLogsContainer" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
                     <p class="text-sm text-gray-500 italic text-center py-8">Brak logów. Dodaj pierwszą sesję →</p>
                   </div>
                 </div>
@@ -39005,18 +39013,23 @@
       var standingJump = athlete.currentStandingJumpHeightCm;
       var approachJump = athlete.currentApproachJumpHeightCm;
       var standingReach = athlete.currentStandingReachCm;
+      var reachHintEl = document.getElementById('sportOverviewStandingReachHint');
+      if (reachHintEl) {
+        if (standingReach != null) {
+          reachHintEl.textContent = 'Zasięg stojąc: ' + standingReach + ' cm';
+          reachHintEl.classList.remove('hidden');
+        } else {
+          reachHintEl.classList.add('hidden');
+        }
+      }
       var jumpEl = document.getElementById('sportOverviewJump');
       if (jumpEl) {
         if (standingJump != null || approachJump != null) {
-          var jumpRows = [];
-          jumpRows.push('<div class="flex items-center justify-between gap-2"><span class="text-[10px] text-gray-400">Z miejsca</span><span>' + (standingJump != null ? standingJump + ' cm' : '—') + '</span></div>');
-          jumpRows.push('<div class="flex items-center justify-between gap-2"><span class="text-[10px] text-gray-400">Z rozbiegu</span><span>' + (approachJump != null ? approachJump + ' cm' : '—') + '</span></div>');
-          if (standingReach != null) {
-            jumpRows.push('<p class="text-[9px] text-gray-500 font-normal">Zasięg stojąc: ' + standingReach + ' cm</p>');
-          }
-          jumpEl.innerHTML = jumpRows.join('');
+          jumpEl.innerHTML = ''
+            + '<div class="rounded-lg px-2 py-1" style="background:rgba(255,255,255,.04);"><p class="text-[9px] font-normal text-gray-400">Z miejsca</p><p class="text-sm font-extrabold text-white">' + (standingJump != null ? standingJump + ' cm' : '—') + '</p></div>'
+            + '<div class="rounded-lg px-2 py-1" style="background:rgba(255,255,255,.04);"><p class="text-[9px] font-normal text-gray-400">Z rozbiegu</p><p class="text-sm font-extrabold text-white">' + (approachJump != null ? approachJump + ' cm' : '—') + '</p></div>';
         } else {
-          jumpEl.textContent = '—';
+          jumpEl.innerHTML = '<span class="col-span-2 text-sm font-bold text-gray-400">—</span>';
         }
       }
 
@@ -39461,7 +39474,8 @@
           listEl.innerHTML = '<p class="text-xs text-gray-500">Brak zapisanych celów koszykarskich. Dodaj własny cel lub utwórz go z priorytetu po lewej.</p>';
           return;
         }
-        var html = activeGoals.map(function (goal, idx) {
+        var previewGoals = activeGoals.slice(0, 3);
+        var html = previewGoals.map(function (goal, idx) {
           var progress = progressList[idx];
           var meta = goal.metadata || {};
           var pct = progress && progress.progress_pct != null ? Math.max(0, Math.min(100, Math.round(progress.progress_pct))) : null;
@@ -39469,34 +39483,30 @@
           var progressHtml = '';
           if (goal.metric_key && progress) {
             var unit = goal.metric_key === 'sport_raw_pct' ? '%' : (goal.metric_key === 'sport_drill_reps' ? ' powt.' : ' pkt');
-            var curText = progress.current_value != null ? (progress.current_value + unit) : 'Brak wystarczających pomiarów';
+            var curText = progress.current_value != null ? (progress.current_value + unit) : 'Oczekuje na dane';
             var tgtText = progress.target_value != null ? (progress.target_value + unit) : '—';
-            var typeHint = goal.metric_key === 'sport_raw_pct' ? 'Skuteczność' : (goal.metric_key === 'sport_drill_reps' ? 'Powtórzenia drilla' : 'Ocena 1–100');
             progressHtml = '<div class="mt-2">'
               + '<div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,.06);"><div class="h-full rounded-full" style="width:' + (pct || 0) + '%;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div></div>'
-              + '<p class="text-[10px] text-gray-400 mt-1">' + typeHint + ' · ' + (pct != null ? pct + '% · ' : '') + escapeAthlete(curText) + ' / ' + escapeAthlete(tgtText) + '</p></div>';
+              + '<p class="text-[10px] text-gray-400 mt-1">' + (pct != null ? pct + '% · ' : '') + escapeAthlete(curText) + ' / ' + escapeAthlete(tgtText) + '</p></div>';
           }
-          return '<div class="rounded-2xl p-3.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">'
+          return '<div class="rounded-2xl p-3" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">'
             + '<div class="flex items-start justify-between gap-2">'
             + '<div class="min-w-0">'
             + '<span class="inline-block text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1" style="background:rgba(124,58,237,.16);color:#c4b5fd;">' + originLabel + '</span>'
-            + '<p class="text-xs font-bold text-white">' + escapeAthlete(goal.title) + '</p>'
+            + '<p class="text-xs font-bold text-white truncate">' + escapeAthlete(goal.title) + '</p>'
             + '<p class="text-[10px] text-gray-500 mt-0.5">' + escapeAthlete(goal.target_date ? 'Termin: ' + goal.target_date : 'Bez terminu') + '</p>'
             + '</div>'
-            + '<div class="flex items-center gap-1 shrink-0">'
-            + '<button type="button" onclick="openSportGoalEditor(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] font-bold">Edytuj</button>'
-            + '<button type="button" onclick="completeSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-300">Ukończ</button>'
-            + '<button type="button" onclick="deleteSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] font-bold text-red-300">Usuń</button>'
-            + '</div></div>'
+            + '<button type="button" onclick="openSportGoalEditor(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] font-bold shrink-0">Edytuj</button>'
+            + '</div>'
             + progressHtml
             + '</div>';
         }).join('');
-        if (completedGoals.length) {
-          html += '<div class="pt-2 border-t border-white/5"><p class="text-[10px] uppercase tracking-wider text-emerald-300 mb-1.5">Ukończone (' + completedGoals.length + ')</p>'
-            + completedGoals.slice(0, 3).map(function (goal) {
-              return '<div class="flex items-center justify-between gap-2 py-1 text-[11px] text-gray-400"><span class="truncate">✓ ' + escapeAthlete(goal.title) + '</span>'
-                + '<button type="button" onclick="deleteSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="text-[10px] text-gray-500 hover:text-red-300">Usuń</button></div>';
-            }).join('') + '</div>';
+        if (activeGoals.length > 3 || completedGoals.length) {
+          var summaryBits = [];
+          if (activeGoals.length > 3) summaryBits.push('+' + (activeGoals.length - 3) + ' więcej aktywnych');
+          if (completedGoals.length) summaryBits.push(completedGoals.length + ' ukończonych');
+          html += '<button type="button" onclick="showTab(\'goals\')" class="w-full text-left text-[11px] font-semibold text-cyan-300 hover:underline pt-1">'
+            + escapeAthlete(summaryBits.join(' · ')) + ' — zarządzaj w zakładce Cele →</button>';
         }
         listEl.innerHTML = html;
       } catch (err) {
@@ -39553,6 +39563,7 @@
       }
       var modeVal = editing ? (editing.metric_key || 'manual') : (preset ? (preset.metric_key || 'sport_skill_rating') : 'sport_skill_rating');
       var currentSkill = editing ? ((editing.metadata || {}).skill_category || 'three') : (preset ? (preset.skill_category || 'three') : 'three');
+      var currentDrillCategory = editing ? ((editing.metadata || {}).drill_category || '') : '';
       var currentDrillId = editing ? ((editing.metadata || {}).drill_id || '') : '';
       var currentDrillName = editing ? ((editing.metadata || {}).drill_name || '') : '';
       var titleVal = editing ? editing.title : (preset ? preset.title : '');
@@ -39565,7 +39576,7 @@
       var modeOptions = [
         ['sport_skill_rating', 'Ocena umiejętności (1–100 pkt)'],
         ['sport_raw_pct', 'Skuteczność surowa (%)'],
-        ['sport_drill_reps', 'Powtórzenia wybranego drilla (kumulatywnie)'],
+        ['sport_drill_reps', 'Powtórzenia w kategorii ćwiczeń (kumulatywnie)'],
         ['manual', 'Cel jakościowy (bez metryki)'],
       ].map(function (opt) {
         return '<option value="' + opt[0] + '"' + (modeVal === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
@@ -39584,22 +39595,31 @@
         return '<option value="' + opt[0] + '"' + (currentSkill === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
       }).join('');
 
-      var catalogDrills = Array.isArray(window._basketballDrillsCatalog) ? window._basketballDrillsCatalog : [];
-      var drillOptionsList = catalogDrills.length
-        ? catalogDrills.map(function (d) { return [d.id, d.name]; })
+      var catalogCats = Array.isArray(window._basketballDrillsCategories) && window._basketballDrillsCategories.length
+        ? window._basketballDrillsCategories
         : [
-            ['free_throws_20', 'Rzuty osobiste'],
-            ['three_point_spot', 'Rzuty za 3'],
-            ['mid_range_pullup', 'Mid range'],
-            ['mikan_layups', 'Dwutakty / Mikan'],
-            ['ball_handling_cross', 'Kozłowanie'],
+            'Rzuty za 3 punkty',
+            'Rzuty wolne',
+            'Półdystans',
+            'Catch and shoot',
+            'Rzuty po koźle',
+            'Ball handling',
+            'Zmiany kierunku i tempa',
+            'Wykończenia spod kosza',
+            'Wykończenia kontaktowe',
+            'Podania i podejmowanie decyzji',
+            'Obrona',
+            'Footwork',
+            'Szybkość i zwinność',
+            'Wyskok i przygotowanie atletyczne',
+            'Sytuacje meczowe',
+            'Mechanika i powtarzalność rzutu',
           ];
-      if (currentDrillName && !drillOptionsList.some(function (d) { return d[0] === currentDrillId || d[1] === currentDrillName; })) {
-        drillOptionsList.unshift([currentDrillId || currentDrillName, currentDrillName]);
+      if (currentDrillCategory && catalogCats.indexOf(currentDrillCategory) === -1) {
+        catalogCats = [currentDrillCategory].concat(catalogCats);
       }
-      var drillOptions = drillOptionsList.map(function (opt) {
-        var sel = (currentDrillId && opt[0] === currentDrillId) || (currentDrillName && opt[1] === currentDrillName) ? ' selected' : '';
-        return '<option value="' + escapeAthlete(opt[0]) + '" data-drill-name="' + escapeAthlete(opt[1]) + '"' + sel + '>' + escapeAthlete(opt[1]) + '</option>';
+      var drillCategoryOptions = catalogCats.map(function (catName) {
+        return '<option value="' + escapeAthlete(catName) + '"' + (currentDrillCategory === catName ? ' selected' : '') + '>' + escapeAthlete(catName) + '</option>';
       }).join('');
 
       var modal = document.createElement('div');
@@ -39611,10 +39631,12 @@
         + '<input type="hidden" id="sportGoalEditId" value="' + escapeAthlete(editing ? editing.id : '') + '">'
         + '<input type="hidden" id="sportGoalOrigin" value="' + escapeAthlete(origin) + '">'
         + '<input type="hidden" id="sportGoalBaseline" value="' + (baselineVal != null ? baselineVal : '') + '">'
+        + '<input type="hidden" id="sportGoalLegacyDrillId" value="' + escapeAthlete(currentDrillId) + '">'
+        + '<input type="hidden" id="sportGoalLegacyDrillName" value="' + escapeAthlete(currentDrillName) + '">'
         + '<label class="text-xs text-gray-400 block">Typ celu<select id="sportGoalModeSelect" onchange="updateSportGoalModalFields()" class="w-full mt-1">' + modeOptions + '</select></label>'
-        + '<label class="text-xs text-gray-400 block">Nazwa celu<input id="sportGoalTitleInput" maxlength="200" value="' + escapeAthlete(titleVal) + '" placeholder="np. Poprawić rzuty za 3" class="w-full mt-1"></label>'
+        + '<label class="text-xs text-gray-400 block">Nazwa celu<input id="sportGoalTitleInput" maxlength="200" value="' + escapeAthlete(titleVal) + '" placeholder="np. 300 rzutów za 3 w tym miesiącu" class="w-full mt-1"></label>'
         + '<label id="sportGoalSkillWrap" class="text-xs text-gray-400 block">Powiązana umiejętność<select id="sportGoalSkillSelect" class="w-full mt-1">' + skillOptions + '</select></label>'
-        + '<label id="sportGoalDrillWrap" class="text-xs text-gray-400 block hidden">Wybierz drill<select id="sportGoalDrillSelect" class="w-full mt-1">' + drillOptions + '</select></label>'
+        + '<label id="sportGoalDrillWrap" class="text-xs text-gray-400 block hidden">Kategoria ćwiczeń<select id="sportGoalDrillCategorySelect" class="w-full mt-1">' + drillCategoryOptions + '</select></label>'
         + '<div class="grid grid-cols-2 gap-3">'
         + '<label id="sportGoalTargetWrap" class="text-xs text-gray-400 block"><span id="sportGoalTargetLabel">Docelowa ocena (1–100 pkt)</span><input id="sportGoalTarget" type="number" min="1" max="100" value="' + targetVal + '" class="w-full mt-1"></label>'
         + '<label class="text-xs text-gray-400 block">Termin<input id="sportGoalDeadline" type="date" value="' + escapeAthlete(deadlineVal) + '" class="w-full mt-1"></label>'
@@ -39638,11 +39660,9 @@
       var mode = (document.getElementById('sportGoalModeSelect')?.value || 'sport_skill_rating').trim();
       var title = (document.getElementById('sportGoalTitleInput')?.value || '').trim();
       var skill = (document.getElementById('sportGoalSkillSelect')?.value || 'three').trim();
-      var drillSel = document.getElementById('sportGoalDrillSelect');
-      var drillId = (drillSel?.value || '').trim();
-      var drillName = drillSel && drillSel.selectedOptions && drillSel.selectedOptions[0]
-        ? (drillSel.selectedOptions[0].getAttribute('data-drill-name') || drillSel.selectedOptions[0].textContent || '').trim()
-        : '';
+      var drillCategory = (document.getElementById('sportGoalDrillCategorySelect')?.value || '').trim();
+      var legacyDrillId = (document.getElementById('sportGoalLegacyDrillId')?.value || '').trim();
+      var legacyDrillName = (document.getElementById('sportGoalLegacyDrillName')?.value || '').trim();
       var targetRaw = document.getElementById('sportGoalTarget')?.value;
       var deadline = (document.getElementById('sportGoalDeadline')?.value || '').trim() || null;
       var description = (document.getElementById('sportGoalDescription')?.value || '').trim();
@@ -39668,8 +39688,12 @@
           : ((details[skill] || {}).raw_pct);
         baseline = baselineRaw !== '' && baselineRaw != null ? Number(baselineRaw) : (curVal != null ? Number(curVal) : null);
       } else if (metricKey === 'sport_drill_reps') {
-        metadata.drill_id = drillId;
-        metadata.drill_name = drillName || drillId;
+        if (drillCategory) {
+          metadata.drill_category = drillCategory;
+        } else if (legacyDrillId || legacyDrillName) {
+          metadata.drill_id = legacyDrillId;
+          metadata.drill_name = legacyDrillName;
+        }
         targetValue = Number(targetRaw || 200);
         baseline = baselineRaw !== '' && baselineRaw != null ? Number(baselineRaw) : 0;
       }
@@ -40228,6 +40252,96 @@
       if (typeof showToast === 'function') showToast('🗑️ Wszystkie logi sportowe zostały usunięte');
     };
 
+    window.openSportLogDetailModal = function (rowId) {
+      document.getElementById('sportLogDetailModal')?.remove();
+      var st = loadSt();
+      var history = Array.isArray(st.drill_history) ? st.drill_history : [];
+      var entry = history.find(function (item, idx) {
+        return String(item.id || ('idx_' + idx)) === String(rowId);
+      });
+      if (!entry) return;
+
+      var isMeasurement = entry.value != null;
+      var isHandle = entry.errors != null || String(entry.drill_category || '').toLowerCase() === 'handle';
+      var hasPct = !isMeasurement && entry.accuracy_pct != null;
+      var sourceLabel = entry.source === 'test'
+        ? 'Test diagnostyczny'
+        : (entry.source === 'training_basketball' ? 'Sesja z biblioteki drilli' : 'Wpis własny');
+      var mainValue = isMeasurement
+        ? (entry.value + ' ' + (entry.unit === 'seconds' ? 's' : (entry.unit || 'cm')))
+        : (hasPct ? (entry.accuracy_pct + '%') : 'Zapisano');
+      var subValue = isMeasurement
+        ? (entry.unit === 'seconds' ? 'Czas' : 'Pomiar')
+        : isHandle
+          ? ((entry.errors || 0) + ' bł. / ' + (entry.total_attempts || 0) + ' prób')
+          : (entry.total_attempts ? ((entry.success_count || 0) + ' / ' + entry.total_attempts + ' trafień') : 'Brak liczby prób');
+
+      // Compute reliable historical average & delta only when comparable entries exist
+      var historySummaryHtml = '<p class="text-xs text-gray-500">Brak wystarczającej historii tego ćwiczenia do wyliczenia wiarygodnego trendu.</p>';
+      if (hasPct) {
+        var comparable = history.filter(function (item) {
+          if (item.accuracy_pct == null) return false;
+          if (entry.drill_id && item.drill_id) return item.drill_id === entry.drill_id;
+          if (entry.drill_name && item.drill_name) return item.drill_name.toLowerCase() === entry.drill_name.toLowerCase();
+          return false;
+        });
+        if (comparable.length >= 2) {
+          var avgPct = Math.round(comparable.reduce(function (s, x) { return s + Number(x.accuracy_pct || 0); }, 0) / comparable.length);
+          var others = comparable.filter(function (x) { return String(x.id || '') !== String(entry.id || ''); });
+          var priorAvg = others.length
+            ? Math.round(others.reduce(function (s, x) { return s + Number(x.accuracy_pct || 0); }, 0) / others.length)
+            : null;
+          var delta = priorAvg != null ? Math.round(Number(entry.accuracy_pct) - priorAvg) : null;
+          var deltaText = delta == null ? '—' : ((delta >= 0 ? '+' : '') + delta + ' pkt proc.');
+          var deltaColor = delta == null ? 'text-gray-400' : (delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-amber-300' : 'text-gray-300');
+          historySummaryHtml = '<div class="grid grid-cols-2 gap-3">'
+            + '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] uppercase text-gray-500">Śr. skuteczność (' + comparable.length + ' wyk.)</p><p class="text-lg font-extrabold text-white mt-1">' + avgPct + '%</p></div>'
+            + '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] uppercase text-gray-500">Względem pozostałych</p><p class="text-lg font-extrabold mt-1 ' + deltaColor + '">' + deltaText + '</p></div>'
+            + '</div>';
+        }
+      }
+
+      var extraRows = [
+        ['Data', entry.date || entry.session_date || '—'],
+        ['Źródło', sourceLabel],
+        ['Kategoria', entry.drill_category || entry.category || '—'],
+        ['Strefa', entry.zone || '—'],
+        ['RPE', entry.rpe != null ? (entry.rpe + '/10') : '—'],
+        ['Próby / powt.', entry.total_attempts != null ? String(entry.total_attempts) : '—'],
+      ];
+      if (entry.metrics && typeof entry.metrics === 'object') {
+        Object.entries(entry.metrics).forEach(function (kv) {
+          if (kv[1] != null && ['made', 'attempts'].indexOf(kv[0]) === -1) {
+            extraRows.push([kv[0], String(kv[1])]);
+          }
+        });
+      }
+
+      var modal = document.createElement('div');
+      modal.id = 'sportLogDetailModal';
+      modal.className = 'fixed inset-0 z-[320] flex items-center justify-center p-4';
+      modal.style.cssText = 'background:rgba(0,0,0,.88);backdrop-filter:blur(16px);';
+      modal.innerHTML = '<div class="glass rounded-3xl w-full max-w-lg p-6 space-y-4">'
+        + '<div class="flex items-start justify-between gap-3"><div>'
+        + '<p class="text-[10px] font-bold uppercase tracking-widest text-cyan-300">' + escapeAthlete(sourceLabel) + '</p>'
+        + '<h3 class="text-lg font-extrabold text-white mt-1">' + escapeAthlete(entry.drill_name || 'Wpis treningowy') + '</h3>'
+        + '</div><button type="button" onclick="document.getElementById(\'sportLogDetailModal\').remove()" class="text-2xl text-gray-500 hover:text-white">×</button></div>'
+        + '<div class="rounded-2xl p-4 flex items-center justify-between gap-4" style="background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.16);">'
+        + '<div><p class="text-[10px] uppercase tracking-wider text-gray-400">Wynik</p><p class="text-3xl font-extrabold text-white mt-1">' + escapeAthlete(mainValue) + '</p></div>'
+        + '<p class="text-xs text-gray-300 text-right">' + escapeAthlete(subValue) + '</p>'
+        + '</div>'
+        + '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">'
+        + extraRows.map(function (row) {
+            return '<div class="rounded-xl px-3 py-2" style="background:rgba(255,255,255,.03);"><p class="text-[10px] uppercase text-gray-500">' + escapeAthlete(row[0]) + '</p><p class="text-xs font-bold text-white mt-0.5 truncate">' + escapeAthlete(row[1]) + '</p></div>';
+          }).join('')
+        + '</div>'
+        + (entry.notes ? '<div class="rounded-xl p-3 text-xs text-gray-300" style="background:rgba(255,255,255,.025);"><span class="text-[10px] uppercase text-gray-500 block mb-1">Notatki</span>' + escapeAthlete(entry.notes) + '</div>' : '')
+        + '<div><p class="text-[10px] uppercase tracking-wider text-gray-400 mb-2">Porównanie historyczne</p>' + historySummaryHtml + '</div>'
+        + '</div>';
+      document.body.appendChild(modal);
+      modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.remove(); });
+    };
+
     // ── renderSportLogs ───────────────────────────────────────────────────
     window.renderSportLogs = function () {
       syncSportHistory();
@@ -40255,7 +40369,7 @@
       if (!container) return;
 
       if (filtered.length === 0) {
-        container.innerHTML = '<p class="text-sm text-gray-500 italic text-center py-8">'
+        container.innerHTML = '<p class="col-span-full text-sm text-gray-500 italic text-center py-8">'
           + (history.length === 0 ? 'Brak logów. Dodaj pierwszą sesję →' : 'Brak wyników dla wybranych filtrów.')
           + '</p>';
         return;
@@ -40271,8 +40385,8 @@
         var type = isMeasurement
           ? (r.unit === 'seconds' ? '⚡ Czas' : (r.unit === 'm' ? '📏 Dystans' : '🦘 Pomiar'))
           : isHandle
-            ? (r.source === 'test' ? '🧪 Test: Kozłowanie' : '🖐️ Kozłowanie')
-            : (r.source === 'test' ? '🧪 Test: Rzuty' : (r.source === 'training_basketball' ? '🏀 Drill (sesja)' : ((r.drill_name || '').toLowerCase().includes('seria') ? '🎯 Rzuty' : '🏋️ Drill')));
+            ? (r.source === 'test' ? '🧪 Kozłowanie' : '🖐️ Kozłowanie')
+            : (r.source === 'test' ? '🧪 Test' : (r.source === 'training_basketball' ? '🏀 Drill' : ((r.drill_name || '').toLowerCase().includes('seria') ? '🎯 Rzuty' : '🏋️ Drill')));
         var mainStat = isMeasurement
           ? escapeAthlete(r.value + ' ' + (r.unit === 'seconds' ? 's' : (r.unit || 'cm')))
           : (hasPct ? (acc + '%') : 'Zapisano');
@@ -40282,24 +40396,21 @@
             ? ((r.errors || 0) + ' bł. / ' + (r.total_attempts || 0))
             : (r.total_attempts ? ((r.success_count || 0) + '/' + r.total_attempts) : (r.notes ? 'Notatka' : 'Sesja'));
         var checkedAttr = _selectedSportLogIds[rowId] ? ' checked' : '';
-        return '<div class="glass rounded-xl px-3.5 py-2.5 flex items-center gap-3" data-log-id="' + escapeAthlete(rowId) + '">'
-          + '<input type="checkbox" class="sport-log-checkbox rounded shrink-0" data-log-id="' + escapeAthlete(rowId) + '"' + checkedAttr + ' onchange="toggleSportLogSelection(\'' + escapeAthlete(rowId) + '\', this.checked)">'
-          + '<div class="flex-1 min-w-0">'
-          + '<div class="flex items-center gap-2 flex-wrap">'
-          + '<p class="font-bold text-white text-xs truncate">' + escapeAthlete(r.drill_name || 'Sesja') + '</p>'
-          + '<span class="text-[10px] px-2 py-0.5 rounded-full shrink-0" style="background:rgba(255,255,255,0.06);color:var(--muted);">' + escapeAthlete(type) + '</span>'
+        return '<div role="button" tabindex="0" onclick="openSportLogDetailModal(\'' + escapeAthlete(rowId) + '\')" class="glass rounded-2xl p-3.5 min-h-[155px] flex flex-col justify-between gap-2 cursor-pointer hover:border-cyan-400/40 transition-all" style="border:1px solid rgba(255,255,255,.08);" data-log-id="' + escapeAthlete(rowId) + '">'
+          + '<div class="flex items-center justify-between gap-1.5">'
+          + '<input type="checkbox" class="sport-log-checkbox rounded shrink-0" data-log-id="' + escapeAthlete(rowId) + '"' + checkedAttr + ' onclick="event.stopPropagation()" onchange="toggleSportLogSelection(\'' + escapeAthlete(rowId) + '\', this.checked)">'
+          + '<span class="text-[10px] px-2 py-0.5 rounded-full truncate" style="background:rgba(255,255,255,0.06);color:var(--muted);">' + escapeAthlete(type) + '</span>'
+          + '<button type="button" onclick="event.stopPropagation(); deleteSportLog(\'' + escapeAthlete(r.id || '') + '\',' + i + ')" title="Usuń wpis" class="text-xs px-1.5 py-0.5 rounded-lg hover:bg-red-500/10 transition-colors shrink-0" style="color:rgba(239,68,68,0.8);">🗑</button>'
           + '</div>'
-          + '<div class="flex items-center gap-3 text-[11px] text-gray-500 mt-0.5 flex-wrap">'
+          + '<div class="my-1">'
+          + '<p class="text-2xl font-extrabold leading-none" style="font-family:\'Syne\',sans-serif;color:' + c + ';">' + mainStat + '</p>'
+          + '<p class="text-[11px] text-gray-400 mt-1">' + escapeAthlete(subStat) + '</p>'
+          + '<p class="font-bold text-white text-xs mt-2 line-clamp-2">' + escapeAthlete(r.drill_name || 'Sesja') + '</p>'
+          + '</div>'
+          + '<div class="flex items-center justify-between text-[10px] text-gray-500 pt-1 border-t border-white/5">'
           + '<span>' + escapeAthlete(r.date || r.session_date || '') + '</span>'
-          + (r.rpe ? '<span>RPE ' + r.rpe + '</span>' : '')
-          + (r.notes ? '<span class="truncate max-w-[220px] italic">' + escapeAthlete(r.notes) + '</span>' : '')
+          + (r.rpe ? '<span>RPE ' + r.rpe + '</span>' : '<span>Szczegóły →</span>')
           + '</div>'
-          + '</div>'
-          + '<div class="text-right shrink-0">'
-          + '<p class="text-sm font-extrabold" style="color:' + c + ';">' + mainStat + '</p>'
-          + '<p class="text-[10px] text-gray-500">' + escapeAthlete(subStat) + '</p>'
-          + '</div>'
-          + '<button type="button" onclick="deleteSportLog(\'' + escapeAthlete(r.id || '') + '\',' + i + ')" title="Usuń wpis" class="text-xs px-2 py-1 rounded-lg hover:bg-red-500/10 transition-colors shrink-0" style="color:rgba(239,68,68,0.8);">🗑</button>'
           + '</div>';
       }).join('');
     };

@@ -231,6 +231,10 @@ def test_profile_and_sport_ui_use_canonical_insights_and_goals():
         "deleteSelectedSportLogs",
         "deleteAllSportLogs",
         "sportGoalModeSelect",
+        "sportGoalDrillCategorySelect",
+        "openSportLogDetailModal",
+        "grid-cols-2 md:grid-cols-3 xl:grid-cols-4",
+        "showTab('goals')",
     ):
         assert required_id in html
     assert "Wykonane drille" in html
@@ -420,3 +424,113 @@ def test_all_three_basketball_goal_types_progress_and_edit_preservation():
     ).json()
     assert edited["metric_key"] == "sport_drill_reps"
     assert edited["metadata"]["drill_id"] == "free_throws_20"
+
+
+def test_category_repetition_goal_aggregates_variants_excludes_unfinished_and_updates_on_delete():
+    client = TestClient(app)
+    _, headers = _create_user(client, "catreps")
+    today_iso = date.today().isoformat()
+
+    # Create category-based repetition goal for "Rzuty za 3 punkty"
+    cat_goal = client.post(
+        "/app/goals",
+        headers=headers,
+        json={
+            "goal_type": "basketball",
+            "title": "100 rzutów za 3",
+            "metric_key": "sport_drill_reps",
+            "baseline_value": 0.0,
+            "target_value": 100.0,
+            "target_date": today_iso,
+            "metadata": {"drill_category": "Rzuty za 3 punkty", "origin": "manual"},
+        },
+    ).json()
+
+    # 1. Completed session for bball_three_point_five_spots (25 attempts) -> counted
+    s1 = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_three_point_five_spots"},
+    ).json()["session"]["id"]
+    r1 = client.post(
+        f"/app/training/sessions/{s1}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_three_point_five_spots",
+            "client_id": f"cat_s1_{uuid4().hex[:6]}",
+            "metrics": {"made": 15, "attempts": 25},
+        },
+    ).json()["result"]["id"]
+    assert client.post(f"/app/training/sessions/{s1}/complete", headers=headers, json={}).status_code == 200
+
+    # 2. Completed session for another variant in the same category (bball_three_corner_continuous, 24 attempts) -> counted
+    s2 = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_three_corner_continuous"},
+    ).json()["session"]["id"]
+    assert client.post(
+        f"/app/training/sessions/{s2}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_three_corner_continuous",
+            "client_id": f"cat_s2_{uuid4().hex[:6]}",
+            "metrics": {"made": 14, "attempts": 24},
+        },
+    ).status_code == 200
+    assert client.post(f"/app/training/sessions/{s2}/complete", headers=headers, json={}).status_code == 200
+
+    # 3. Unfinished (active) session for bball_three_shoot_move (18 attempts) -> MUST NOT be counted
+    s3 = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": "bball_three_shoot_move"},
+    ).json()["session"]["id"]
+    assert client.post(
+        f"/app/training/sessions/{s3}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": "bball_three_shoot_move",
+            "client_id": f"cat_s3_{uuid4().hex[:6]}",
+            "metrics": {"made": 10, "attempts": 18},
+        },
+    ).status_code == 200
+
+    # 4. Manual attempt with category='three' (10 attempts) -> counted; unrelated/unknown category ('Rzut') even with '3' in name -> NOT counted
+    assert client.post(
+        "/app/sport/attempt",
+        headers=headers,
+        json={
+            "date": today_iso,
+            "source": "manual",
+            "category": "three",
+            "made": 6,
+            "attempts": 10,
+            "drill_name": "Seria za 3",
+            "client_id": f"cat_m1_{uuid4().hex[:6]}",
+        },
+    ).status_code == 200
+    assert client.post(
+        "/app/sport/attempt",
+        headers=headers,
+        json={
+            "date": today_iso,
+            "source": "manual",
+            "category": "shot",
+            "made": 5,
+            "attempts": 10,
+            "drill_name": "Test 3 z ogólną kategorią",
+            "client_id": f"cat_m2_{uuid4().hex[:6]}",
+        },
+    ).status_code == 200
+
+    # Expected total: 25 + 24 + 10 = 59
+    prog = client.get(f"/app/goals/{cat_goal['id']}/progress", headers=headers).json()
+    assert prog["current_value"] == 59.0
+    assert prog["progress_pct"] == 59.0
+
+    # Delete s1 attempt -> remaining: 24 + 10 = 34
+    assert client.delete(f"/app/sport/attempt/{r1}", headers=headers).status_code == 200
+    prog_after = client.get(f"/app/goals/{cat_goal['id']}/progress", headers=headers).json()
+    assert prog_after["current_value"] == 34.0
+    assert prog_after["progress_pct"] == 34.0

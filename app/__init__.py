@@ -524,13 +524,14 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
       '<div class="grid-2">' +
       '<label>Tytuł<input id="goalTitle" class="input" maxlength="200" value="'+goalEscape(g.title)+'"></label>' +
       '<label>Typ<select id="goalType" class="input"><option value="performance">performance</option><option value="skill">skill</option><option value="strength">strength</option><option value="basketball">basketball</option><option value="body_composition">body_composition</option><option value="habit">habit</option><option value="custom">custom</option></select></label>' +
-      '<label>Metryka<select id="goalMetric" class="input"><option value="">Brak metryki</option><option value="best_weight_kg">best_weight_kg</option><option value="best_reps_at_best_weight">best_reps_at_best_weight</option><option value="total_volume_kg">total_volume_kg</option><option value="sessions">sessions</option><option value="training_days">training_days</option><option value="average_rpe">average_rpe</option></select></label>' +
+      '<label>Metryka<select id="goalMetric" class="input"><option value="">Brak metryki</option><option value="best_weight_kg">best_weight_kg</option><option value="best_reps_at_best_weight">best_reps_at_best_weight</option><option value="total_volume_kg">total_volume_kg</option><option value="sessions">sessions</option><option value="training_days">training_days</option><option value="average_rpe">average_rpe</option><option value="sport_skill_rating">sport_skill_rating</option><option value="sport_raw_pct">sport_raw_pct</option><option value="sport_drill_reps">sport_drill_reps</option></select></label>' +
       '<label>Ćwiczenie (opcjonalnie)<input id="goalExercise" class="input" placeholder="np. squat" value="'+goalEscape((g.metadata||{}).exercise_key)+'"></label>' +
       '<label>Wartość bazowa<input id="goalBaseline" class="input" type="number" step="any" value="'+goalEscape(g.baseline_value)+'"></label>' +
       '<label>Wartość docelowa<input id="goalTarget" class="input" type="number" step="any" value="'+goalEscape(g.target_value)+'"></label>' +
       '<label>Data rozpoczęcia<input id="goalStart" class="input" type="date" value="'+goalEscape(g.start_date)+'"></label>' +
       '<label>Termin<input id="goalDeadline" class="input" type="date" value="'+goalEscape(g.target_date)+'"></label></div>' +
       '<div style="margin-top:14px;display:flex;gap:8px;"><button class="btn btn-primary btn-sm" onclick="saveEvolveGoal('+(existing ? "'"+existing.id+"'" : "null")+')">Zapisz</button><button class="btn btn-ghost btn-sm" onclick="closeEvolveGoalForm()">Anuluj</button></div>';
+    form._existingMetadata = Object.assign({}, g.metadata || {});
     if (existing) {
       document.getElementById("goalType").value = g.goal_type || "custom";
       document.getElementById("goalMetric").value = g.metric_key || "";
@@ -540,7 +541,11 @@ html:not(.auth-in):not(.auth-out) #dashboardPage { display: none !important; }
   window.saveEvolveGoal = async function(id) {
     var token=localStorage.getItem("fitai_token"); if(!token) return;
     var metric=document.getElementById("goalMetric").value;
-    var payload={title:document.getElementById("goalTitle").value,goal_type:document.getElementById("goalType").value,metric_key:metric||null,start_date:document.getElementById("goalStart").value||null,target_date:document.getElementById("goalDeadline").value||null,baseline_value:document.getElementById("goalBaseline").value===""?null:Number(document.getElementById("goalBaseline").value),target_value:document.getElementById("goalTarget").value===""?null:Number(document.getElementById("goalTarget").value),metadata:{exercise_key:document.getElementById("goalExercise").value.trim()}};
+    var form=document.getElementById("goalForm");
+    var baseMeta=(form && form._existingMetadata) ? Object.assign({}, form._existingMetadata) : {};
+    var exKey=document.getElementById("goalExercise").value.trim();
+    if (exKey) baseMeta.exercise_key = exKey;
+    var payload={title:document.getElementById("goalTitle").value,goal_type:document.getElementById("goalType").value,metric_key:metric||null,start_date:document.getElementById("goalStart").value||null,target_date:document.getElementById("goalDeadline").value||null,baseline_value:document.getElementById("goalBaseline").value===""?null:Number(document.getElementById("goalBaseline").value),target_value:document.getElementById("goalTarget").value===""?null:Number(document.getElementById("goalTarget").value),metadata:baseMeta};
     var response=await fetch(id?"/app/goals/"+encodeURIComponent(id):"/app/goals",{method:id?"PATCH":"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload)});
     var body=await response.json(); if(!response.ok){showEvolveGoalError(body.detail||"Nie udało się zapisać celu");return;} closeEvolveGoalForm(); loadEvolveGoals();
   };

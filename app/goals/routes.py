@@ -12,6 +12,7 @@ from app.auth.dependencies import get_current_user
 from app.database import get_session
 from app.fitness.sport_scoring import calculate_sport_ratings
 from app.models import DrillResultDB, GoalDB, SportAttemptDB, TrainingSessionDB, TrainingSetResultDB, UserDB
+from app.sports.drills import get_basketball_drill
 from app.schemas import GoalCreateRequest, GoalUpdateRequest
 from app.goals.training_state import build_goal_training_state
 from app.goals.service import (
@@ -163,12 +164,53 @@ def delete_goal_api(goal_id: str, user: UserDB = Depends(get_current_user), db: 
     return {"archived": True, "goal": _serialize(goal)}
 
 
+_CANONICAL_CATEGORY_ALIASES: dict[str, set[str]] = {
+    "rzuty za 3 punkty": {"rzuty za 3 punkty", "three"},
+    "three": {"rzuty za 3 punkty", "three"},
+    "rzuty wolne": {"rzuty wolne", "free"},
+    "free": {"rzuty wolne", "free"},
+    "półdystans": {"półdystans", "mid"},
+    "mid": {"półdystans", "mid"},
+    "wykończenia spod kosza": {"wykończenia spod kosza", "layup"},
+    "wykończenia kontaktowe": {"wykończenia kontaktowe", "layup"},
+    "layup": {"wykończenia spod kosza", "wykończenia kontaktowe", "layup"},
+    "ball handling": {"ball handling", "handle"},
+    "zmiany kierunku i tempa": {"zmiany kierunku i tempa", "handle"},
+    "handle": {"ball handling", "zmiany kierunku i tempa", "handle"},
+    "obrona": {"obrona", "defense"},
+    "defense": {"obrona", "defense"},
+    "szybkość i zwinność": {"szybkość i zwinność", "speed"},
+    "speed": {"szybkość i zwinność", "speed"},
+    "wyskok i przygotowanie atletyczne": {"wyskok i przygotowanie atletyczne", "jump"},
+    "jump": {"wyskok i przygotowanie atletyczne", "jump"},
+}
+
+
+def _category_matches(target_category: str, candidate_category: str | None, drill_id: str | None = None) -> bool:
+    """Match strictly via canonical catalog drill category or explicit category aliases; never guess from names."""
+    target_norm = target_category.strip().lower()
+    if not target_norm:
+        return False
+    allowed = _CANONICAL_CATEGORY_ALIASES.get(target_norm, {target_norm})
+
+    resolved_cat = None
+    if drill_id:
+        drill = get_basketball_drill(drill_id)
+        if drill and drill.get("category"):
+            resolved_cat = str(drill["category"]).strip().lower()
+    if resolved_cat is None and candidate_category:
+        resolved_cat = candidate_category.strip().lower()
+
+    return bool(resolved_cat and resolved_cat in allowed)
+
+
 def _drill_rep_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[str, Any]]:
-    """Build cumulative repetition snapshots for a basketball drill goal."""
+    """Build cumulative repetition snapshots for a basketball category or legacy drill goal."""
     meta = goal.metadata_dict()
+    drill_category = str(meta.get("drill_category") or "").strip()
     drill_id = str(meta.get("drill_id") or "").strip()
     drill_name = str(meta.get("drill_name") or "").strip()
-    if not drill_id and not drill_name:
+    if not drill_category and not drill_id and not drill_name:
         return []
 
     end_date = goal.target_date
@@ -181,9 +223,28 @@ def _drill_rep_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[s
         attempt_query = attempt_query.where(SportAttemptDB.attempt_date <= end_date)
     attempts = list(db.exec(attempt_query.order_by(SportAttemptDB.attempt_date.asc(), SportAttemptDB.created_at.asc())).all())
 
+    session_ids = {row.session_id for row in attempts if row.session_id}
+    completed_sessions: set[str] = set()
+    if session_ids:
+        completed_sessions = {
+            s.id
+            for s in db.exec(
+                select(TrainingSessionDB)
+                .where(TrainingSessionDB.user_id == user.id)
+                .where(TrainingSessionDB.id.in_(session_ids))
+                .where(TrainingSessionDB.status == "completed")
+            ).all()
+            if s.id
+        }
+
     by_date: dict[date, int] = {}
     for row in attempts:
-        if drill_id and row.drill_id == drill_id:
+        # Exclude results from unfinished, cancelled, or discarded training sessions.
+        if row.session_id and row.session_id not in completed_sessions:
+            continue
+        if drill_category:
+            matches = _category_matches(drill_category, row.category, row.drill_id)
+        elif drill_id and row.drill_id == drill_id:
             matches = True
         elif drill_name and (row.drill_name or "").strip().lower() == drill_name.lower():
             matches = True
@@ -196,7 +257,7 @@ def _drill_rep_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[s
             continue
         by_date[row.attempt_date] = by_date.get(row.attempt_date, 0) + int(reps)
 
-    if drill_name:
+    if drill_category or drill_name:
         drill_query = (
             select(DrillResultDB)
             .where(DrillResultDB.user_id == user.id)
@@ -205,7 +266,11 @@ def _drill_rep_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[s
         if end_date:
             drill_query = drill_query.where(DrillResultDB.session_date <= end_date)
         for row in db.exec(drill_query.order_by(DrillResultDB.session_date.asc(), DrillResultDB.logged_at.asc())).all():
-            if (row.drill_name or "").strip().lower() != drill_name.lower():
+            if drill_category:
+                matches = _category_matches(drill_category, row.drill_category)
+            else:
+                matches = (row.drill_name or "").strip().lower() == drill_name.lower()
+            if not matches:
                 continue
             reps = row.total_attempts if row.total_attempts else row.success_count
             if reps is None or reps <= 0:
