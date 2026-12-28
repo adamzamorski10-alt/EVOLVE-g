@@ -115,6 +115,8 @@ SUPPORTED_METRICS = {
     "sessions": {"unit": "sessions", "direction": "increase"},
     "training_days": {"unit": "days", "direction": "increase"},
     "average_rpe": {"unit": "RPE", "direction": "decrease"},
+    "sport_skill_rating": {"unit": "pkt", "direction": "increase"},
+    "sport_raw_pct": {"unit": "%", "direction": "increase"},
 }
 
 def validate_metric_key(metric_key: str | None) -> str | None:

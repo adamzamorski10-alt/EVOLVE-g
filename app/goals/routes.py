@@ -10,7 +10,8 @@ from sqlmodel import Session, select
 
 from app.auth.dependencies import get_current_user
 from app.database import get_session
-from app.models import GoalDB, TrainingSessionDB, TrainingSetResultDB, UserDB
+from app.fitness.sport_scoring import calculate_sport_ratings
+from app.models import GoalDB, SportAttemptDB, TrainingSessionDB, TrainingSetResultDB, UserDB
 from app.schemas import GoalCreateRequest, GoalUpdateRequest
 from app.goals.training_state import build_goal_training_state
 from app.goals.service import (
@@ -58,6 +59,8 @@ def _validate_metric_values(metric: str | None, baseline: float | None, target: 
         raise ValueError("target_value cannot be negative for this metric")
     if metric == "average_rpe" and not 1 <= target <= 10:
         raise ValueError("average_rpe target must be between 1 and 10")
+    if metric in {"sport_skill_rating", "sport_raw_pct"} and not 0 <= target <= 100:
+        raise ValueError(f"{metric} target must be between 0 and 100")
 
 def _owned_or_404(db: Session, user: UserDB, goal_id: str) -> GoalDB:
     row = get_goal_for_user(db, user, goal_id)
@@ -158,11 +161,48 @@ def delete_goal_api(goal_id: str, user: UserDB = Depends(get_current_user), db: 
     return {"archived": True, "goal": _serialize(goal)}
 
 
+def _sport_metric_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[str, Any]]:
+    """Build deterministic progress snapshots for basketball goals from Part 1 SportAttemptDB."""
+    metric = goal.metric_key
+    if metric not in {"sport_skill_rating", "sport_raw_pct"}:
+        return []
+    rows = list(db.exec(
+        select(SportAttemptDB)
+        .where(SportAttemptDB.user_id == user.id)
+        .order_by(SportAttemptDB.attempt_date.asc(), SportAttemptDB.created_at.asc())
+    ).all())
+    if not rows:
+        return []
+    skill_category = str(goal.metadata_dict().get("skill_category") or "overall").strip().lower()
+    eval_dates = sorted({row.attempt_date for row in rows if row.attempt_date >= goal.start_date})
+    if any(row.attempt_date < goal.start_date for row in rows) and goal.start_date not in eval_dates:
+        eval_dates.insert(0, goal.start_date)
+
+    snapshots: list[dict[str, Any]] = []
+    for eval_date in eval_dates:
+        scored = calculate_sport_ratings([row for row in rows if row.attempt_date <= eval_date], today=eval_date)
+        if skill_category == "overall":
+            value = scored.get("overall") if metric == "sport_skill_rating" else None
+        else:
+            detail = (scored.get("details") or {}).get(skill_category) or {}
+            value = detail.get("rating") if metric == "sport_skill_rating" else detail.get("raw_pct")
+        if value is None or not isfinite(float(value)):
+            continue
+        snapshots.append({
+            "date": eval_date.isoformat(),
+            "value": round(float(value), 2),
+            "session_id": f"sport:{eval_date.isoformat()}",
+        })
+    return snapshots
+
+
 def _metric_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[str, Any]]:
     """Build cumulative goal metric snapshots from completed, metric-relevant evidence."""
     metric = goal.metric_key
     if not metric:
         return []
+    if metric in {"sport_skill_rating", "sport_raw_pct"}:
+        return _sport_metric_snapshots(db, user, goal)
     sessions = list(db.exec(
         select(TrainingSessionDB)
         .where(TrainingSessionDB.user_id == user.id)

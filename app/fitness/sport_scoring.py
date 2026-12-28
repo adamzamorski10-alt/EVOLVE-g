@@ -55,7 +55,167 @@ def _contextual_score(category: str, effective_pct: float) -> float:
     return _interpolate_curve(effective_pct, x_pts, y_pts)
 
 
-def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
+_CATEGORY_LABELS: dict[str, str] = {
+    "free": "Rzuty wolne",
+    "layup": "Layup / wykończenie",
+    "mid": "Półdystans",
+    "three": "Rzut za 3",
+    "handle": "Kozłowanie",
+    "speed": "Szybkość",
+    "jump": "Wyskok",
+    "defense": "Obrona",
+    "condition": "Kondycja",
+}
+
+_POSITION_FOCUS: dict[str, set[str]] = {
+    "PG": {"handle", "three", "free"},
+    "SG": {"three", "mid", "free"},
+    "SF": {"three", "layup", "defense"},
+    "PF": {"layup", "mid", "defense"},
+    "C": {"layup", "free", "defense"},
+}
+
+
+def _sample_confidence(category: str, detail: dict) -> str:
+    if category in {"speed", "jump"}:
+        measurements = int(detail.get("measurements") or 0)
+        return "wysoka" if measurements >= 4 else "średnia"
+    attempts = int(detail.get("attempts") or 0)
+    if attempts >= 60:
+        return "wysoka"
+    if attempts >= 30:
+        return "średnia"
+    return "umiarkowana"
+
+
+def _format_evidence(category: str, detail: dict) -> str:
+    attempts = int(detail.get("attempts") or 0)
+    ctx = detail.get("context")
+    if category in {"speed", "jump"} and detail.get("latest_value") is not None:
+        unit = "s" if detail.get("unit") == "seconds" else (detail.get("unit") or "")
+        return f"Ostatni wynik: {detail['latest_value']} {unit}".strip() + f" ({detail.get('measurements', 0)} pom.)"
+    if category == "handle":
+        errors = int(detail.get("errors") or 0)
+        raw = detail.get("raw_pct")
+        pct_text = f" · {raw:.1f}% czystości" if raw is not None else ""
+        base = f"{errors} bł. / {attempts} prób{pct_text}"
+    else:
+        made = int(detail.get("made") or 0)
+        raw = detail.get("raw_pct")
+        pct_text = f" ({raw:.1f}%)" if raw is not None else ""
+        base = f"{made}/{attempts}{pct_text}"
+    return f"{base} · kontekst: {ctx}" if ctx else base
+
+
+def derive_sport_insights(
+    ratings_payload: dict,
+    basketball_profile: dict | None = None,
+) -> dict:
+    """Derive strengths and development priorities strictly from reliable Part 1 ratings."""
+    ratings = ratings_payload.get("ratings") or {}
+    details = ratings_payload.get("details") or {}
+    confidence = ratings_payload.get("confidence") or "niska"
+    position = str((basketball_profile or {}).get("primary_position") or "").strip().upper()
+    position_skills = _POSITION_FOCUS.get(position, set())
+
+    rated_items: list[dict] = []
+    insufficient_data: list[dict] = []
+
+    for category, label in _CATEGORY_LABELS.items():
+        rating = ratings.get(category)
+        detail = details.get(category) or {}
+        if rating is None:
+            insufficient_data.append({
+                "category": category,
+                "label": label,
+                "attempts": int(detail.get("attempts") or 0),
+                "measurements": int(detail.get("measurements") or 0),
+                "reason": detail.get("reason") or "brak wystarczających danych",
+            })
+            continue
+
+        sample_conf = _sample_confidence(category, detail)
+        evidence = _format_evidence(category, detail)
+        rated_items.append({
+            "category": category,
+            "label": label,
+            "rating": float(rating),
+            "attempts": int(detail.get("attempts") or 0),
+            "context": detail.get("context"),
+            "sample_confidence": sample_conf,
+            "evidence": evidence,
+            "position_relevant": category in position_skills,
+        })
+
+    strengths = [
+        {
+            **item,
+            "interpretation": (
+                f"Wysoka powtarzalność w kategorii {item['label']} "
+                f"(ocena {round(item['rating'])}/100, pewność próby: {item['sample_confidence']})."
+            ),
+        }
+        for item in sorted(
+            (x for x in rated_items if x["rating"] >= 75.0),
+            key=lambda x: (-x["rating"], -x["attempts"]),
+        )[:3]
+    ]
+
+    development_areas = [
+        {
+            **item,
+            "interpretation": (
+                f"Wynik {round(item['rating'])}/100 jest poniżej progu mocnej strony — "
+                + (f"kluczowy obszar dla pozycji {position}." if item["position_relevant"] else "warto włączyć do najbliższych celów.")
+            ),
+            "suggested_goal": {
+                "title": f"Poprawić: {item['label']}",
+                "goal_type": "basketball",
+                "metric_key": "sport_skill_rating",
+                "skill_category": item["category"],
+                "baseline_value": round(item["rating"], 1),
+                "target_value": float(min(95, max(75, round(item["rating"] + 10)))),
+            },
+        }
+        for item in sorted(
+            (x for x in rated_items if x["rating"] < 70.0),
+            key=lambda x: (0 if x["position_relevant"] else 1, x["rating"], -x["attempts"]),
+        )[:3]
+    ]
+
+    rated_count = len(rated_items)
+    if rated_count == 0:
+        status = "insufficient_data"
+        summary = "Za mało wiarygodnych pomiarów, aby wyznaczyć mocne strony i priorytety rozwojowe."
+    elif rated_count < 3:
+        status = "limited"
+        summary = f"Częściowa analiza na podstawie {rated_count} ocenionych obszarów (pewność ogólna: {confidence})."
+    else:
+        status = "ready"
+        summary = f"Analiza oparta na {rated_count} ocenionych obszarach (pewność ogólna: {confidence})."
+
+    position_note = (
+        f"Uwzględniono priorytety dla pozycji {position}."
+        if position and position in _POSITION_FOCUS
+        else None
+    )
+
+    return {
+        "status": status,
+        "summary": summary,
+        "rated_count": rated_count,
+        "strengths": strengths,
+        "development_areas": development_areas,
+        "insufficient_data": insufficient_data,
+        "position_note": position_note,
+    }
+
+
+def calculate_sport_ratings(
+    rows: Iterable,
+    today: date | None = None,
+    basketball_profile: dict | None = None,
+) -> dict:
     today = today or date.today()
     cutoff = today - timedelta(days=WINDOW_DAYS)
     current = [row for row in rows if row.attempt_date >= cutoff and row.attempt_date <= today]
@@ -158,7 +318,7 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
             continue
         old_score = calculate_sport_ratings(old, today=cutoff - timedelta(days=1))["ratings"].get(category)
         trend[category] = round(ratings[category] - old_score, 1) if old_score is not None else None
-    return {
+    result = {
         "ratings": ratings,
         "details": details,
         "overall": overall,
@@ -167,3 +327,5 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
         "trend": trend,
         "calibration": {"speed": False, "jump": False},
     }
+    result["insights"] = derive_sport_insights(result, basketball_profile=basketball_profile)
+    return result

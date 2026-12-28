@@ -4920,41 +4920,41 @@
                     <div class="glass rounded-3xl p-5">
                       <div class="flex items-start justify-between gap-3 mb-4">
                         <div>
-                          <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--cyan);">Profil rozwoju</p>
+                          <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--cyan);">Wnioski systemu (z ocen i pomiarów)</p>
                           <h3 class="text-base font-extrabold text-white mt-1">Mocne strony i priorytety</h3>
+                          <p id="sportOverviewInsightsSummary" class="text-[11px] text-gray-400 mt-1">Oparte na wiarygodnych próbach z Part 1.</p>
                         </div>
                         <button onclick="openSportAthleteAssessment()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Wykonaj test</button>
                       </div>
                       <div class="grid md:grid-cols-2 gap-3">
                         <div class="rounded-2xl p-4" style="background:rgba(16,185,129,.055);border:1px solid rgba(16,185,129,.14);">
-                          <p class="text-[10px] uppercase tracking-wider text-emerald-300">Mocne strony</p>
-                          <div id="sportOverviewStrengths" class="mt-3 space-y-2">
+                          <p class="text-[10px] uppercase tracking-wider text-emerald-300">Mocne strony (system)</p>
+                          <div id="sportOverviewStrengths" class="mt-3 space-y-2.5">
                             <p class="text-xs text-gray-500">Oceny pojawią się po wykonaniu testu lub zapisaniu wystarczającej liczby wyników.</p>
                           </div>
                         </div>
                         <div class="rounded-2xl p-4" style="background:rgba(245,158,11,.055);border:1px solid rgba(245,158,11,.14);">
-                          <p class="text-[10px] uppercase tracking-wider text-amber-300">Obszar do poprawy</p>
-                          <div id="sportOverviewImprovements" class="mt-3 space-y-2">
+                          <p class="text-[10px] uppercase tracking-wider text-amber-300">Priorytety rozwojowe (system)</p>
+                          <div id="sportOverviewImprovements" class="mt-3 space-y-2.5">
                             <p class="text-xs text-gray-500">EVOLVE nie wyciągnie wniosków z pojedynczego lub zbyt małego zestawu prób.</p>
                           </div>
                         </div>
                       </div>
+                      <p id="sportOverviewInsightsGaps" class="text-[11px] text-gray-500 mt-3 hidden"></p>
                     </div>
 
-                    <div class="glass rounded-3xl p-5">
-                      <div class="flex items-start justify-between gap-3">
-                        <div>
-                          <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--violet);">Cel aktywny</p>
-                          <h3 id="sportOverviewGoalTitle" class="text-base font-extrabold text-white mt-1">Brak ustawionego celu</h3>
+                    <div class="glass rounded-3xl p-5 flex flex-col justify-between" id="sportOverviewGoalsCard">
+                      <div>
+                        <div class="flex items-start justify-between gap-3">
+                          <div>
+                            <p class="text-[10px] font-bold uppercase tracking-[0.16em]" style="color:var(--violet);">Cele własne zawodnika</p>
+                            <h3 class="text-base font-extrabold text-white mt-1">Cele rozwojowe</h3>
+                          </div>
+                          <button type="button" onclick="openSportGoalEditor()" class="btn-neon px-3 py-1.5 rounded-lg text-xs font-bold">+ Dodaj cel</button>
                         </div>
-                        <button onclick="openSportGoalEditor()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Edytuj</button>
-                      </div>
-                      <p id="sportOverviewGoalMeta" class="text-xs mt-2" style="color:var(--muted);">Ustal pierwszy cel, aby zobaczyć postęp i priorytet.</p>
-                      <div id="sportOverviewGoalProgress" class="mt-5">
-                        <div class="h-2 rounded-full overflow-hidden" style="background:rgba(255,255,255,.06);">
-                          <div class="h-full rounded-full" style="width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div>
+                        <div id="sportOverviewGoalsList" class="mt-4 space-y-3">
+                          <p class="text-xs text-gray-500">Ładowanie celów…</p>
                         </div>
-                        <p class="text-[11px] text-gray-500 mt-2">Brak danych o realizacji.</p>
                       </div>
                     </div>
                   </section>
@@ -5623,9 +5623,9 @@
         <div id="ptab-basketball" class="profile-tab-panel hidden space-y-6">
           <div class="rounded-3xl p-6 md:p-8" style="background:linear-gradient(135deg,rgba(0,229,255,.06),rgba(124,58,237,.07));border:1px solid rgba(0,229,255,.18);">
             <div class="mb-6">
-              <p class="text-xs font-bold uppercase tracking-widest" style="color:var(--cyan);">🏀 Profil zawodnika</p>
+              <p class="text-xs font-bold uppercase tracking-widest" style="color:var(--cyan);">🏀 Dane podane przez zawodnika</p>
               <h4 class="text-2xl font-extrabold text-white mt-2" style="font-family:'Syne',sans-serif;">Profil koszykarski</h4>
-              <p class="text-sm text-gray-400 mt-2">Dane osobowe, wzrost i masa są pobierane z głównego Profilu. Uzupełnij tylko informacje koszykarskie.</p>
+              <p class="text-sm text-gray-400 mt-2">Dane osobowe, wzrost i masa są pobierane z głównego Profilu. Uzupełnij tutaj tylko kontekst koszykarski — mocne strony i priorytety system wylicza automatycznie z ocen i pomiarów.</p>
             </div>
             <div id="basketballProfileNotice" class="hidden mb-4 rounded-xl p-3 text-sm" role="status"></div>
             <div class="grid md:grid-cols-2 gap-4">
@@ -5652,14 +5652,38 @@
               <label class="text-xs text-gray-400">Drużyna / klub<input id="bpTeam" maxlength="120" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" placeholder="Opcjonalnie" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></label>
               <label class="text-xs text-gray-400">Liga / kategoria<input id="bpLeague" maxlength="120" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" placeholder="Opcjonalnie" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></label>
               <label class="text-xs text-gray-400">Numer koszulki<input id="bpJersey" type="number" min="0" max="99" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" placeholder="0–99" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></label>
-              <label class="text-xs text-gray-400">Mocne strony<input id="bpStrengths" maxlength="1000" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" placeholder="Oddziel przecinkami" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></label>
-              <label class="text-xs text-gray-400">Obszary do rozwoju<input id="bpDevelopmentAreas" maxlength="1000" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" placeholder="Oddziel przecinkami" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></label>
-              <label class="text-xs text-gray-400">Cel krótkoterminowy<textarea id="bpShortGoal" maxlength="1000" rows="2" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></textarea></label>
-              <label class="text-xs text-gray-400">Cel długoterminowy<textarea id="bpLongGoal" maxlength="1000" rows="2" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></textarea></label>
               <label class="text-xs text-gray-400 md:col-span-2">Kontekst gry / dodatkowe informacje<textarea id="bpInformation" maxlength="2000" rows="3" class="w-full mt-1 px-3 py-3 rounded-xl text-sm text-white" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)"></textarea></label>
             </div>
             <div id="basketballLegacyMeasurements" class="hidden mt-5 rounded-xl p-3 text-xs text-gray-400" style="background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.15)"></div>
             <button type="button" onclick="saveBasketballProfileUI()" class="btn-neon mt-5 w-full py-3 rounded-xl font-bold">Zapisz profil koszykarski</button>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-3xl p-6" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)">
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-widest" style="color:var(--cyan);">Wnioski systemu (tylko do odczytu)</p>
+                  <h4 class="text-lg font-bold text-white mt-1">Mocne strony i priorytety</h4>
+                </div>
+                <button type="button" onclick="showTab('sport')" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Otwórz Sport</button>
+              </div>
+              <div id="basketballProfileInsightsCard" class="space-y-3 text-xs text-gray-400">
+                <p>Ładowanie analizy z ocen koszykarskich…</p>
+              </div>
+            </div>
+
+            <div class="rounded-3xl p-6" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)">
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-widest" style="color:var(--violet);">Cele własne (zsynchronizowane ze Sportem)</p>
+                  <h4 class="text-lg font-bold text-white mt-1">Aktywne cele koszykarskie</h4>
+                </div>
+                <button type="button" onclick="showTab('sport')" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Zarządzaj w Sporcie</button>
+              </div>
+              <div id="basketballProfileGoalsCard" class="space-y-2.5 text-xs text-gray-400">
+                <p>Ładowanie celów…</p>
+              </div>
+            </div>
           </div>
 
           <div class="rounded-3xl p-6" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08)">
@@ -14514,13 +14538,53 @@
       set('bpTeam', data.team || data.club || '');
       set('bpLeague', data.league || '');
       set('bpJersey', data.jersey_number);
-      set('bpStrengths', Array.isArray(data.strengths) ? data.strengths.join(', ') : '');
-      set('bpDevelopmentAreas', Array.isArray(data.development_areas) ? data.development_areas.join(', ') : '');
-      set('bpShortGoal', data.short_term_goal || '');
-      set('bpLongGoal', data.long_term_goal || '');
       set('bpInformation', data.sport_information || data.playing_context || '');
       const secondary = document.getElementById('bpSecondaryPositions');
       if (secondary) Array.from(secondary.options).forEach(option => { option.selected = (data.secondary_positions || []).includes(option.value); });
+    }
+
+    function escapeProfileHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+    }
+
+    function renderBasketballProfileInsights(ratingsData) {
+      const el = document.getElementById('basketballProfileInsightsCard');
+      if (!el) return;
+      const insights = ratingsData?.insights || {};
+      const strengths = Array.isArray(insights.strengths) ? insights.strengths : [];
+      const areas = Array.isArray(insights.development_areas) ? insights.development_areas : [];
+      const summary = insights.summary || 'Brak wystarczających pomiarów do automatycznej oceny.';
+      const rows = [];
+      rows.push(`<p class="text-xs text-gray-300">${escapeProfileHtml(summary)}</p>`);
+      if (insights.position_note) rows.push(`<p class="text-[11px] text-cyan-300">${escapeProfileHtml(insights.position_note)}</p>`);
+      if (strengths.length) {
+        rows.push('<div><p class="text-[10px] uppercase tracking-wider text-emerald-300 mb-1.5">Mocne strony</p><div class="space-y-1.5">'
+          + strengths.map(s => `<div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.16);"><div><span class="text-white font-semibold">${escapeProfileHtml(s.label)}</span><p class="text-[11px] text-gray-400">${escapeProfileHtml(s.evidence || '')}</p></div><strong class="text-emerald-300">${Math.round(s.rating)}/100</strong></div>`).join('')
+          + '</div></div>');
+      }
+      if (areas.length) {
+        rows.push('<div><p class="text-[10px] uppercase tracking-wider text-amber-300 mb-1.5">Obszary do rozwoju</p><div class="space-y-1.5">'
+          + areas.map(a => `<div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style="background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.16);"><div><span class="text-white font-semibold">${escapeProfileHtml(a.label)}</span><p class="text-[11px] text-gray-400">${escapeProfileHtml(a.evidence || '')}</p></div><strong class="text-amber-300">${Math.round(a.rating)}/100</strong></div>`).join('')
+          + '</div></div>');
+      }
+      if (!strengths.length && !areas.length) {
+        rows.push('<p class="text-xs text-gray-500">Wykonaj test lub zapisz co najmniej 20 prób w wybranej kategorii w zakładce Sport, aby system mógł wyznaczyć mocne strony i priorytety.</p>');
+      }
+      el.innerHTML = rows.join('');
+    }
+
+    function renderBasketballProfileGoals(goalsPayload) {
+      const el = document.getElementById('basketballProfileGoalsCard');
+      if (!el) return;
+      const goals = Array.isArray(goalsPayload?.goals) ? goalsPayload.goals.filter(g => g.status === 'active' && g.goal_type === 'basketball') : [];
+      if (!goals.length) {
+        el.innerHTML = '<p class="text-xs text-gray-500">Brak aktywnych celów koszykarskich. Utwórz cel w zakładce Sport, aby śledzić postęp.</p>';
+        return;
+      }
+      el.innerHTML = goals.slice(0, 4).map(g => {
+        const meta = [g.target_date ? 'Termin: ' + g.target_date : 'Bez terminu', g.target_value != null ? 'Cel: ' + g.target_value : null].filter(Boolean).join(' · ');
+        return `<div class="rounded-xl px-3 py-2.5" style="background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.2);"><p class="text-xs font-bold text-white">${escapeProfileHtml(g.title)}</p><p class="text-[11px] text-gray-400 mt-0.5">${escapeProfileHtml(meta)}</p></div>`;
+      }).join('');
     }
 
     function legacyBasketballProfileFallback(profile) {
@@ -14584,13 +14648,17 @@
         return;
       }
       try {
-        const [profileResponse, measurementResponse] = await Promise.all([
+        const [profileResponse, measurementResponse, ratingsResponse, goalsResponse] = await Promise.all([
           fetch((window.API_BASE || '') + '/app/basketball/profile', { headers, cache: 'no-store' }),
           fetch((window.API_BASE || '') + '/app/basketball/measurements', { headers, cache: 'no-store' }),
+          fetch((window.API_BASE || '') + '/app/sport/ratings', { headers, cache: 'no-store' }).catch(() => null),
+          fetch((window.API_BASE || '') + '/app/goals', { headers, cache: 'no-store' }).catch(() => null),
         ]);
         if (!profileResponse.ok || !measurementResponse.ok) throw new Error('HTTP ' + (!profileResponse.ok ? profileResponse.status : measurementResponse.status));
         const profileData = await profileResponse.json();
         const measurements = await measurementResponse.json();
+        const ratingsData = ratingsResponse && ratingsResponse.ok ? await ratingsResponse.json() : null;
+        const goalsData = goalsResponse && goalsResponse.ok ? await goalsResponse.json() : null;
         const canonical = profileData.basketball_profile || {};
         const legacy = legacyBasketballProfileFallback(getCurrentProfile());
         applyBasketballProfileForm({ ...legacy, ...canonical });
@@ -14600,6 +14668,8 @@
         syncBasketballSportState(canonical, measurements);
         renderCanonicalBasketballCard(canonical);
         renderBasketballMeasurementHistory(measurements);
+        renderBasketballProfileInsights(ratingsData);
+        renderBasketballProfileGoals(goalsData);
         renderSportProfileCard();
         basketballProfileMessage('Profil i historia pomiarów pobrane z serwera.', false);
       } catch (error) {
@@ -14621,7 +14691,6 @@
       const headers = basketballAuthHeaders();
       if (!headers) return basketballProfileMessage('Zapis wymaga zalogowania.', true);
       const number = document.getElementById('bpJersey').value;
-      const list = id => document.getElementById(id).value.split(',').map(x => x.trim()).filter(Boolean);
       const payload = {
         primary_position: document.getElementById('bpPrimaryPosition').value || null,
         secondary_positions: Array.from(document.getElementById('bpSecondaryPositions').selectedOptions).map(x => x.value),
@@ -14630,9 +14699,6 @@
         team: document.getElementById('bpTeam').value.trim(),
         league: document.getElementById('bpLeague').value.trim(),
         jersey_number: number === '' ? null : Number(number),
-        strengths: list('bpStrengths'), development_areas: list('bpDevelopmentAreas'),
-        short_term_goal: document.getElementById('bpShortGoal').value.trim(),
-        long_term_goal: document.getElementById('bpLongGoal').value.trim(),
         sport_information: document.getElementById('bpInformation').value.trim(),
       };
       try {
@@ -14646,6 +14712,8 @@
         renderCanonicalBasketballCard(canonical);
         if (typeof window.renderSportAthletePanel === 'function') window.renderSportAthletePanel();
         if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
+        const ratingsResp = await fetch((window.API_BASE || '') + '/app/sport/ratings', { headers, cache: 'no-store' }).catch(() => null);
+        if (ratingsResp && ratingsResp.ok) renderBasketballProfileInsights(await ratingsResp.json());
         basketballProfileMessage('Profil koszykarski zapisany na serwerze.', false);
       } catch (error) {
         basketballProfileMessage('Nie udało się zapisać profilu: ' + error.message, true);
@@ -38920,8 +38988,16 @@
       setOverviewText('sportOverviewPosition', position);
       setOverviewText('sportOverviewHand', hand);
       setOverviewText('sportOverviewJump', jumpValue);
-      setOverviewText('sportOverviewIdentity', (position === '—' ? 'Pozycja nieustalona' : 'Pozycja: ' + position)
-        + ' · ' + (team === '—' ? 'Drużyna nieustalona' : 'Drużyna: ' + team + jersey));
+      var experienceLabels = { recreational: 'Rekreacyjny', amateur: 'Amatorski', competitive: 'Rozgrywki ligowe', advanced: 'Zaawansowany' };
+      var expText = experienceLabels[athlete.experience_level] || '';
+      var leagueText = athlete.league || '';
+      var identityParts = [
+        position === '—' ? 'Pozycja nieustalona' : 'Pozycja: ' + position,
+        team === '—' ? 'Drużyna nieustalona' : 'Drużyna: ' + team + jersey,
+        leagueText || null,
+        expText || null,
+      ].filter(Boolean);
+      setOverviewText('sportOverviewIdentity', identityParts.join(' · '));
 
       var profileComplete = position !== '—';
       var status = document.getElementById('sportOverviewStatus');
@@ -38964,32 +39040,45 @@
 
       var strengthsEl = document.getElementById('sportOverviewStrengths');
       var improvementsEl = document.getElementById('sportOverviewImprovements');
+      var summaryEl = document.getElementById('sportOverviewInsightsSummary');
+      var gapsEl = document.getElementById('sportOverviewInsightsGaps');
       if (strengthsEl && improvementsEl) {
-        var ratingDetails = athlete.rating_details || {};
-        var skillRows = ATHLETE_SKILLS.map(function (skill) {
-          var det = ratingDetails[skill[0]] || {};
-          var context = '';
-          if (skill[0] === 'handle' && det.attempts) {
-            context = ' (' + (det.errors || 0) + ' bł. / ' + det.attempts + ')';
-          } else if (det.made != null && det.attempts) {
-            context = ' (' + det.made + '/' + det.attempts + (det.raw_pct != null ? ' · ' + Math.round(det.raw_pct) + '%' : '') + ')';
-          }
-          return { key: skill[0], label: skill[1], value: ratings[skill[0]], context: context };
-        }).filter(function (skill) { return skill.value != null; });
-        var strengths = skillRows.filter(function (skill) { return Number(skill.value) >= 75; })
-          .sort(function (a, b) { return Number(b.value) - Number(a.value); }).slice(0, 3);
-        var improvements = skillRows.filter(function (skill) { return Number(skill.value) < 75; })
-          .sort(function (a, b) { return Number(a.value) - Number(b.value); }).slice(0, 3);
+        var insights = athlete.insights || {};
+        var strengths = Array.isArray(insights.strengths) ? insights.strengths : [];
+        var improvements = Array.isArray(insights.development_areas) ? insights.development_areas : [];
+        var insufficient = Array.isArray(insights.insufficient_data) ? insights.insufficient_data : [];
+        if (summaryEl) {
+          var summaryParts = [insights.summary || 'Oparte na wiarygodnych ocenach z Part 1.'];
+          if (insights.position_note) summaryParts.push(insights.position_note);
+          summaryEl.textContent = summaryParts.join(' ');
+        }
         strengthsEl.innerHTML = strengths.length
           ? strengths.map(function (skill) {
-              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-emerald-300">' + Math.round(skill.value) + '/100</strong></div>';
+              return '<div class="flex items-start justify-between gap-3">'
+                + '<div class="min-w-0"><p class="text-xs font-semibold text-white">' + escapeAthlete(skill.label) + '</p>'
+                + '<p class="text-[10px] text-gray-400 mt-0.5">' + escapeAthlete(skill.evidence || '') + '</p></div>'
+                + '<strong class="text-sm text-emerald-300 shrink-0">' + Math.round(skill.rating) + '/100</strong></div>';
             }).join('')
-          : '<p class="text-xs text-gray-500">Oceny pojawią się po wykonaniu testu lub zapisaniu wystarczającej liczby wyników.</p>';
+          : '<p class="text-xs text-gray-500">' + (insights.rated_count ? 'Brak potwierdzonych mocnych stron (wymagane ≥75/100).' : 'Oceny pojawią się po wykonaniu testu lub zapisaniu wystarczającej liczby wyników.') + '</p>';
         improvementsEl.innerHTML = improvements.length
           ? improvements.map(function (skill) {
-              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-amber-300">' + Math.round(skill.value) + '/100</strong></div>';
+              return '<div class="flex items-start justify-between gap-3">'
+                + '<div class="min-w-0"><p class="text-xs font-semibold text-white">' + escapeAthlete(skill.label) + '</p>'
+                + '<p class="text-[10px] text-gray-400 mt-0.5">' + escapeAthlete(skill.evidence || '') + '</p>'
+                + '<button type="button" onclick="createGoalFromInsight(\'' + escapeAthlete(skill.category) + '\')" class="text-[10px] font-bold text-cyan-300 hover:underline mt-1">+ Ustaw cel z priorytetu</button></div>'
+                + '<strong class="text-sm text-amber-300 shrink-0">' + Math.round(skill.rating) + '/100</strong></div>';
             }).join('')
-          : '<p class="text-xs text-gray-500">EVOLVE nie wyciągnie wniosków z pojedynczego lub zbyt małego zestawu prób.</p>';
+          : '<p class="text-xs text-gray-500">' + (insights.rated_count ? 'Brak ocenionych obszarów poniżej 70/100.' : 'EVOLVE nie wyciągnie wniosków z pojedynczego lub zbyt małego zestawu prób.') + '</p>';
+        if (gapsEl) {
+          if (insufficient.length) {
+            gapsEl.classList.remove('hidden');
+            gapsEl.textContent = 'Pominięto z powodu braku wiarygodnych danych: ' + insufficient.slice(0, 4).map(function (item) {
+              return item.label + ' (' + item.reason + ')';
+            }).join(', ') + (insufficient.length > 4 ? '…' : '.');
+          } else {
+            gapsEl.classList.add('hidden');
+          }
+        }
       }
 
       var nextTitle = document.getElementById('sportOverviewNextTitle');
@@ -39058,25 +39147,7 @@
             if (el) el.innerHTML = '<p class="text-xs text-red-300">Nie udało się pobrać danych meczowych.</p>';
           });
 
-        fetch((window.API_BASE || '') + '/app/goals', {
-          headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
-        }).then(function (response) { return response.ok ? response.json() : null; })
-          .then(function (payload) {
-            var goals = payload && Array.isArray(payload.goals) ? payload.goals.filter(function (goal) { return goal.status === 'active'; }) : [];
-            if (!goals.length) return;
-            var goal = goals[0];
-            setOverviewText('sportOverviewGoalTitle', goal.title);
-            setOverviewText('sportOverviewGoalMeta', goal.target_date ? 'Termin: ' + goal.target_date : 'Cel bez określonego terminu');
-            fetch((window.API_BASE || '') + '/app/goals/' + encodeURIComponent(goal.id) + '/progress', {
-              headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
-            }).then(function (response) { return response.ok ? response.json() : null; })
-              .then(function (progress) {
-                if (!progress) return;
-                var pct = progress.progress_pct == null ? 0 : Math.max(0, Math.min(100, Math.round(progress.progress_pct)));
-                var el = document.getElementById('sportOverviewGoalProgress');
-                if (el) el.innerHTML = '<div class="h-2 rounded-full overflow-hidden" style="background:rgba(255,255,255,.06);"><div class="h-full rounded-full" style="width:' + pct + '%;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div></div><p class="text-[11px] text-gray-400 mt-2">' + pct + '% · ' + (progress.current_value == null ? 'Brak bieżącej wartości' : progress.current_value + ' / ' + (progress.target_value == null ? '—' : progress.target_value)) + '</p>';
-              }).catch(function () {});
-          }).catch(function () {});
+        loadSportGoalsList();
 
         fetch((window.API_BASE || '') + '/app/recovery/today', {
           headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
@@ -39315,53 +39386,234 @@
       });
     };
 
-    window.renderSportGoal = function () {
-      var athlete = athleteState();
-      var summary = document.getElementById('sportGoalSummary');
-      var progress = document.getElementById('sportGoalProgress');
-      var goal = athlete.goal;
-      if (!summary || !progress) return;
-      if (!goal || !goal.name) {
-        summary.textContent = 'Ustaw cel, aby dopasować rekomendacje.';
-        progress.textContent = 'Brak aktywnego celu.';
+    var _sportGoalsCache = [];
+
+    window.loadSportGoalsList = async function () {
+      var listEl = document.getElementById('sportOverviewGoalsList');
+      var token = localStorage.getItem('fitai_token');
+      if (!token) {
+        if (listEl) listEl.innerHTML = '<p class="text-xs text-gray-500">Zaloguj się, aby zarządzać celami koszykarskimi.</p>';
         return;
       }
-      summary.textContent = goal.name + (goal.deadline ? ' · do ' + goal.deadline : '');
-      var current = Number(goal.current || 0);
-      var target = Number(goal.target || 100);
-      var pct = target > 0 ? Math.min(100, Math.round(current / target * 100)) : 0;
-      progress.innerHTML = '<div class="flex justify-between mb-2"><span>Postęp</span><strong class="text-cyan-300">' + current + ' / ' + target + '</strong></div><div class="h-2 rounded-full bg-white/5 overflow-hidden"><div class="h-full rounded-full" style="width:' + pct + '%;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div></div>';
+      try {
+        var resp = await fetch((window.API_BASE || '') + '/app/goals', {
+          headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        var payload = await resp.json();
+        var allGoals = Array.isArray(payload.goals) ? payload.goals : [];
+        var bballGoals = allGoals.filter(function (g) { return g.goal_type === 'basketball' && (g.status === 'active' || g.status === 'completed'); });
+        _sportGoalsCache = bballGoals;
+        var activeGoals = bballGoals.filter(function (g) { return g.status === 'active'; });
+        var completedGoals = bballGoals.filter(function (g) { return g.status === 'completed'; });
+
+        var progressList = await Promise.all(activeGoals.map(function (g) {
+          return fetch((window.API_BASE || '') + '/app/goals/' + encodeURIComponent(g.id) + '/progress', {
+            headers: { 'Authorization': 'Bearer ' + token }, cache: 'no-store',
+          }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+        }));
+
+        if (typeof renderBasketballProfileGoals === 'function') renderBasketballProfileGoals({ goals: bballGoals });
+
+        if (!listEl) return;
+        if (!activeGoals.length && !completedGoals.length) {
+          listEl.innerHTML = '<p class="text-xs text-gray-500">Brak zapisanych celów koszykarskich. Dodaj własny cel lub utwórz go z priorytetu po lewej.</p>';
+          return;
+        }
+        var html = activeGoals.map(function (goal, idx) {
+          var progress = progressList[idx];
+          var meta = goal.metadata || {};
+          var pct = progress && progress.progress_pct != null ? Math.max(0, Math.min(100, Math.round(progress.progress_pct))) : null;
+          var originLabel = meta.origin === 'insight' ? 'Z priorytetu' : 'Cel własny';
+          var progressHtml = '';
+          if (goal.metric_key && progress) {
+            var curText = progress.current_value != null ? progress.current_value + ' pkt' : 'Brak wystarczających pomiarów';
+            var tgtText = progress.target_value != null ? progress.target_value + ' pkt' : '—';
+            progressHtml = '<div class="mt-2">'
+              + '<div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,.06);"><div class="h-full rounded-full" style="width:' + (pct || 0) + '%;background:linear-gradient(90deg,var(--violet),var(--cyan));"></div></div>'
+              + '<p class="text-[10px] text-gray-400 mt-1">' + (pct != null ? pct + '% · ' : '') + escapeAthlete(curText) + ' / ' + escapeAthlete(tgtText) + '</p></div>';
+          }
+          return '<div class="rounded-2xl p-3.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">'
+            + '<div class="flex items-start justify-between gap-2">'
+            + '<div class="min-w-0">'
+            + '<span class="inline-block text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1" style="background:rgba(124,58,237,.16);color:#c4b5fd;">' + originLabel + '</span>'
+            + '<p class="text-xs font-bold text-white">' + escapeAthlete(goal.title) + '</p>'
+            + '<p class="text-[10px] text-gray-500 mt-0.5">' + escapeAthlete(goal.target_date ? 'Termin: ' + goal.target_date : 'Bez terminu') + '</p>'
+            + '</div>'
+            + '<div class="flex items-center gap-1 shrink-0">'
+            + '<button type="button" onclick="openSportGoalEditor(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] font-bold">Edytuj</button>'
+            + '<button type="button" onclick="completeSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-300">Ukończ</button>'
+            + '<button type="button" onclick="deleteSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] font-bold text-red-300">Usuń</button>'
+            + '</div></div>'
+            + progressHtml
+            + '</div>';
+        }).join('');
+        if (completedGoals.length) {
+          html += '<div class="pt-2 border-t border-white/5"><p class="text-[10px] uppercase tracking-wider text-emerald-300 mb-1.5">Ukończone (' + completedGoals.length + ')</p>'
+            + completedGoals.slice(0, 3).map(function (goal) {
+              return '<div class="flex items-center justify-between gap-2 py-1 text-[11px] text-gray-400"><span class="truncate">✓ ' + escapeAthlete(goal.title) + '</span>'
+                + '<button type="button" onclick="deleteSportGoal(\'' + escapeAthlete(goal.id) + '\')" class="text-[10px] text-gray-500 hover:text-red-300">Usuń</button></div>';
+            }).join('') + '</div>';
+        }
+        listEl.innerHTML = html;
+      } catch (err) {
+        console.warn('[Sport] Nie udało się pobrać celów:', err);
+        if (listEl) listEl.innerHTML = '<p class="text-xs text-red-300">Nie udało się pobrać celów z serwera.</p>';
+      }
+    };
+
+    window.renderSportGoal = function () {
+      if (typeof window.loadSportGoalsList === 'function') window.loadSportGoalsList();
+    };
+
+    window.createGoalFromInsight = function (category) {
+      var insights = athleteState().insights || {};
+      var areas = Array.isArray(insights.development_areas) ? insights.development_areas : [];
+      var match = areas.find(function (item) { return item.category === category; });
+      if (!match || !match.suggested_goal) return openSportGoalEditor();
+      openSportGoalEditor(Object.assign({}, match.suggested_goal, { _origin: 'insight' }));
     };
 
     window.openSportGoalEditor = function () {
-      var goal = athleteState().goal || {};
+      var goalIdOrPreset = arguments[0];
+      document.getElementById('sportGoalModal')?.remove();
+      var editing = null;
+      var preset = null;
+      if (typeof goalIdOrPreset === 'string') {
+        editing = _sportGoalsCache.find(function (g) { return g.id === goalIdOrPreset; }) || null;
+      } else if (goalIdOrPreset && typeof goalIdOrPreset === 'object') {
+        preset = goalIdOrPreset;
+      }
+      var currentSkill = editing ? ((editing.metadata || {}).skill_category || '') : (preset ? (preset.skill_category || '') : 'three');
+      var titleVal = editing ? editing.title : (preset ? preset.title : '');
+      var targetVal = editing ? (editing.target_value != null ? editing.target_value : 75) : (preset ? (preset.target_value || 75) : 75);
+      var baselineVal = editing ? editing.baseline_value : (preset ? preset.baseline_value : null);
+      var deadlineVal = editing ? (editing.target_date || '') : '';
+      var descVal = editing ? (editing.description || '') : '';
+      var useMetric = editing ? Boolean(editing.metric_key) : true;
+      var origin = editing ? ((editing.metadata || {}).origin || 'manual') : (preset && preset._origin ? preset._origin : 'manual');
+
+      var skillOptions = [
+        ['', 'Bez powiązania z oceną (cel jakościowy)'],
+        ['three', 'Rzut za 3 (ocena 1–100)'],
+        ['mid', 'Półdystans (ocena 1–100)'],
+        ['free', 'Rzuty wolne (ocena 1–100)'],
+        ['layup', 'Layup / wykończenie (ocena 1–100)'],
+        ['handle', 'Kozłowanie (ocena 1–100)'],
+        ['defense', 'Obrona (ocena 1–100)'],
+        ['condition', 'Kondycja (ocena 1–100)'],
+        ['overall', 'Ocena ogólna (1–100)'],
+      ].map(function (opt) {
+        var sel = (useMetric && currentSkill === opt[0]) || (!useMetric && opt[0] === '') ? ' selected' : '';
+        return '<option value="' + opt[0] + '"' + sel + '>' + opt[1] + '</option>';
+      }).join('');
+
       var modal = document.createElement('div');
       modal.id = 'sportGoalModal';
       modal.className = 'fixed inset-0 z-[310] flex items-center justify-center p-4';
       modal.style.cssText = 'background:rgba(0,0,0,.88);backdrop-filter:blur(16px);';
       modal.innerHTML = '<div class="glass rounded-3xl w-full max-w-md p-6 space-y-4">'
-        + '<div class="flex items-center justify-between"><h3 class="text-lg font-extrabold text-white">🎯 Cel koszykarski</h3><button onclick="document.getElementById(\'sportGoalModal\').remove()" class="text-2xl text-gray-500">×</button></div>'
-        + '<label class="text-xs text-gray-400">Cel<select id="sportGoalName" class="w-full mt-1"><option>Poprawić rzuty za trzy</option><option>Poprawić rzuty wolne</option><option>Poprawić lewy layup</option><option>Zwiększyć wyskok</option><option>Poprawić kozłowanie</option></select></label>'
-        + '<div class="grid grid-cols-2 gap-3"><label class="text-xs text-gray-400">Wartość obecna<input id="sportGoalCurrent" type="number" min="0" value="' + (goal.current || 0) + '" class="w-full mt-1"></label><label class="text-xs text-gray-400">Cel końcowy<input id="sportGoalTarget" type="number" min="1" value="' + (goal.target || 80) + '" class="w-full mt-1"></label></div>'
-        + '<label class="text-xs text-gray-400">Termin<input id="sportGoalDeadline" type="date" value="' + (goal.deadline || '') + '" class="w-full mt-1"></label>'
-        + '<button onclick="saveSportGoal()" class="btn-neon w-full py-3 rounded-xl font-bold">Zapisz cel</button></div>';
+        + '<div class="flex items-center justify-between"><h3 class="text-lg font-extrabold text-white">🎯 ' + (editing ? 'Edytuj cel koszykarski' : 'Nowy cel koszykarski') + '</h3><button type="button" onclick="document.getElementById(\'sportGoalModal\').remove()" class="text-2xl text-gray-500">×</button></div>'
+        + '<input type="hidden" id="sportGoalEditId" value="' + escapeAthlete(editing ? editing.id : '') + '">'
+        + '<input type="hidden" id="sportGoalOrigin" value="' + escapeAthlete(origin) + '">'
+        + '<input type="hidden" id="sportGoalBaseline" value="' + (baselineVal != null ? baselineVal : '') + '">'
+        + '<label class="text-xs text-gray-400 block">Nazwa celu<input id="sportGoalTitleInput" maxlength="200" value="' + escapeAthlete(titleVal) + '" placeholder="np. Poprawić rzuty za 3" class="w-full mt-1"></label>'
+        + '<label class="text-xs text-gray-400 block">Powiązana umiejętność<select id="sportGoalSkillSelect" class="w-full mt-1">' + skillOptions + '</select></label>'
+        + '<div class="grid grid-cols-2 gap-3">'
+        + '<label class="text-xs text-gray-400 block">Docelowa ocena (1–100)<input id="sportGoalTarget" type="number" min="1" max="100" value="' + targetVal + '" class="w-full mt-1"></label>'
+        + '<label class="text-xs text-gray-400 block">Termin<input id="sportGoalDeadline" type="date" value="' + escapeAthlete(deadlineVal) + '" class="w-full mt-1"></label>'
+        + '</div>'
+        + '<label class="text-xs text-gray-400 block">Notatka / plan działania<textarea id="sportGoalDescription" rows="2" maxlength="500" class="w-full mt-1">' + escapeAthlete(descVal) + '</textarea></label>'
+        + '<p id="sportGoalError" class="hidden text-xs text-red-300"></p>'
+        + '<button type="button" onclick="saveSportGoal()" class="btn-neon w-full py-3 rounded-xl font-bold">Zapisz cel</button></div>';
       document.body.appendChild(modal);
       modal.addEventListener('click', function (event) { if (event.target === modal) modal.remove(); });
-      if (goal.name) document.getElementById('sportGoalName').value = goal.name;
     };
 
-    window.saveSportGoal = function () {
-      var athlete = athleteState();
-      athlete.goal = {
-        name: document.getElementById('sportGoalName')?.value || 'Cel koszykarski',
-        current: Number(document.getElementById('sportGoalCurrent')?.value || 0),
-        target: Number(document.getElementById('sportGoalTarget')?.value || 80),
-        deadline: document.getElementById('sportGoalDeadline')?.value || '',
+    window.saveSportGoal = async function () {
+      var token = localStorage.getItem('fitai_token');
+      var errEl = document.getElementById('sportGoalError');
+      if (!token) {
+        if (errEl) { errEl.textContent = 'Zapis celu wymaga zalogowania.'; errEl.classList.remove('hidden'); }
+        return;
+      }
+      var editId = (document.getElementById('sportGoalEditId')?.value || '').trim();
+      var title = (document.getElementById('sportGoalTitleInput')?.value || '').trim();
+      var skill = (document.getElementById('sportGoalSkillSelect')?.value || '').trim();
+      var targetRaw = document.getElementById('sportGoalTarget')?.value;
+      var deadline = (document.getElementById('sportGoalDeadline')?.value || '').trim() || null;
+      var description = (document.getElementById('sportGoalDescription')?.value || '').trim();
+      var origin = (document.getElementById('sportGoalOrigin')?.value || 'manual').trim();
+      var baselineRaw = document.getElementById('sportGoalBaseline')?.value;
+
+      if (!title) {
+        if (errEl) { errEl.textContent = 'Podaj nazwę celu.'; errEl.classList.remove('hidden'); }
+        return;
+      }
+
+      var ratings = athleteState().ratings || {};
+      var currentSkillRating = skill ? (skill === 'overall' ? athleteState().overall : ratings[skill]) : null;
+      var baseline = baselineRaw !== '' && baselineRaw != null ? Number(baselineRaw) : (currentSkillRating != null ? Number(currentSkillRating) : null);
+
+      var payload = {
+        goal_type: 'basketball',
+        title: title,
+        description: description,
+        target_date: deadline,
+        metric_key: skill ? 'sport_skill_rating' : null,
+        baseline_value: skill ? baseline : null,
+        target_value: skill ? Number(targetRaw || 75) : null,
+        metadata: skill ? { skill_category: skill, origin: origin } : { origin: origin },
       };
-      persistAthleteProfile(athlete);
-      document.getElementById('sportGoalModal')?.remove();
-      renderSportGoal();
-      if (typeof showToast === 'function') showToast('✅ Cel koszykarski zapisany!');
+
+      try {
+        var resp = await fetch((window.API_BASE || '') + (editId ? '/app/goals/' + encodeURIComponent(editId) : '/app/goals'), {
+          method: editId ? 'PATCH' : 'POST',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        var body = await resp.json().catch(function () { return {}; });
+        if (!resp.ok) throw new Error(body.detail || ('HTTP ' + resp.status));
+        document.getElementById('sportGoalModal')?.remove();
+        await loadSportGoalsList();
+        if (typeof showToast === 'function') showToast('✅ Cel koszykarski zapisany!');
+      } catch (err) {
+        if (errEl) { errEl.textContent = 'Nie udało się zapisać celu: ' + err.message; errEl.classList.remove('hidden'); }
+      }
+    };
+
+    window.completeSportGoal = async function (goalId) {
+      var token = localStorage.getItem('fitai_token');
+      if (!token) return;
+      try {
+        var resp = await fetch((window.API_BASE || '') + '/app/goals/' + encodeURIComponent(goalId), {
+          method: 'PATCH',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'completed' }),
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        await loadSportGoalsList();
+        if (typeof showToast === 'function') showToast('🏆 Cel oznaczony jako ukończony!');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('⚠️ Nie udało się ukończyć celu.');
+      }
+    };
+
+    window.deleteSportGoal = async function (goalId) {
+      if (!confirm('Usunąć ten cel koszykarski?')) return;
+      var token = localStorage.getItem('fitai_token');
+      if (!token) return;
+      try {
+        var resp = await fetch((window.API_BASE || '') + '/app/goals/' + encodeURIComponent(goalId), {
+          method: 'DELETE',
+          headers: { 'Authorization': 'Bearer ' + token },
+        });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        await loadSportGoalsList();
+        if (typeof showToast === 'function') showToast('🗑️ Cel usunięty.');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('⚠️ Nie udało się usunąć celu.');
+      }
     };
 
     // ── openQuickShotModal — Quick shot entry modal ───────────────────────
@@ -39862,6 +40114,7 @@
       renderSportLogs();
       renderSportAthletePanel();
       if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
+      if (typeof window.loadSportGoalsList === 'function') window.loadSportGoalsList();
       if (typeof showToast === 'function') showToast('🗑️ Wpis usunięty');
     };
 
@@ -39977,6 +40230,7 @@
           var item = (local.drill_history || []).find(function (row) { return row.client_id === entry.client_id; });
           if (item && payload.attempt) item.id = payload.attempt.id;
           saveSt(local);
+          syncSportRatings(true);
         }).catch(function (error) {
           console.warn('[Sport] Nie udało się zsynchronizować logu:', error);
         });
@@ -40258,12 +40512,14 @@
         st.athlete.overall = payload.overall != null ? payload.overall : null;
         st.athlete.overall_reason = payload.overall_reason || null;
         st.athlete.rating_details = payload.details || {};
+        st.athlete.insights = payload.insights || null;
         st.athlete.calibration = payload.calibration || {};
         st.athlete.confidence = payload.confidence || st.athlete.confidence || null;
         saveSt(st);
         sportRatingsSyncDone = true;
         renderSportAthletePanel();
         if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
+        if (typeof renderBasketballProfileInsights === 'function') renderBasketballProfileInsights(payload);
         return payload;
       }).catch(function (error) {
         sportRatingsSyncDone = false;
@@ -40522,6 +40778,7 @@
       persistAthleteProfile(athlete);
       document.getElementById('sportAthleteAssessmentModal')?.remove();
       await syncSportRatings(true);
+      if (typeof window.loadSportGoalsList === 'function') window.loadSportGoalsList();
       renderSportAthletePanel();
       if (typeof window.renderSportOverviewDashboard === 'function') window.renderSportOverviewDashboard();
       if (typeof showToast === 'function') showToast('✅ Profil zawodnika został zaktualizowany!');

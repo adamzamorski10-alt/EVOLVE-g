@@ -1699,7 +1699,7 @@ def get_sport_ratings(
 ):
     _legacy_sport_attempts(user, session)
     rows = session.exec(select(SportAttemptDB).where(SportAttemptDB.user_id == user.id)).all()
-    return calculate_sport_ratings(rows)
+    return calculate_sport_ratings(rows, basketball_profile=_canonical_basketball_profile(user))
 
 
 @router.post("/drill-result")
