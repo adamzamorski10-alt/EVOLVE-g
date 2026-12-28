@@ -38947,11 +38947,11 @@
       setOverviewText('sportOverviewShots', totalAttempts > 0 ? String(totalAttempts) : '—');
       setOverviewText('sportOverviewAccuracy', totalAttempts > 0 ? Math.round(totalMade / totalAttempts * 100) + '%' : '—');
       var overallScore = athlete.overall != null ? athlete.overall : ratings.overall;
-      setOverviewText('sportOverviewOverall', overallScore != null ? String(Math.round(overallScore)) + '%' : '—');
+      setOverviewText('sportOverviewOverall', overallScore != null ? String(Math.round(overallScore)) : '—');
       setOverviewText(
         'sportOverviewOverallHint',
         overallScore != null
-          ? 'Średnia ze skalibrowanych prób'
+          ? 'Ocena kontekstowa 1–100'
           : (athlete.overall_reason || (athlete.assessmentComplete ? 'Brak wystarczających danych' : 'Brak testu'))
       );
 
@@ -38972,7 +38972,7 @@
           if (skill[0] === 'handle' && det.attempts) {
             context = ' (' + (det.errors || 0) + ' bł. / ' + det.attempts + ')';
           } else if (det.made != null && det.attempts) {
-            context = ' (' + det.made + '/' + det.attempts + ')';
+            context = ' (' + det.made + '/' + det.attempts + (det.raw_pct != null ? ' · ' + Math.round(det.raw_pct) + '%' : '') + ')';
           }
           return { key: skill[0], label: skill[1], value: ratings[skill[0]], context: context };
         }).filter(function (skill) { return skill.value != null; });
@@ -38982,12 +38982,12 @@
           .sort(function (a, b) { return Number(a.value) - Number(b.value); }).slice(0, 3);
         strengthsEl.innerHTML = strengths.length
           ? strengths.map(function (skill) {
-              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-emerald-300">' + Math.round(skill.value) + '%</strong></div>';
+              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-emerald-300">' + Math.round(skill.value) + '/100</strong></div>';
             }).join('')
           : '<p class="text-xs text-gray-500">Oceny pojawią się po wykonaniu testu lub zapisaniu wystarczającej liczby wyników.</p>';
         improvementsEl.innerHTML = improvements.length
           ? improvements.map(function (skill) {
-              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-amber-300">' + Math.round(skill.value) + '%</strong></div>';
+              return '<div class="flex items-center justify-between gap-3"><span class="text-xs text-white">' + escapeAthlete(skill.label + skill.context) + '</span><strong class="text-sm text-amber-300">' + Math.round(skill.value) + '/100</strong></div>';
             }).join('')
           : '<p class="text-xs text-gray-500">EVOLVE nie wyciągnie wniosków z pojedynczego lub zbyt małego zestawu prób.</p>';
       }
@@ -39184,10 +39184,16 @@
       var recentEl = document.getElementById('sportRecentSessions');
       var suggestEl = document.getElementById('sportSuggestedDrillsList');
 
-      // Compute KPIs
+      // Compute KPIs (count only genuine shot attempts)
       var total = history.length;
-      var shots = history.reduce(function (s, r) { return s + (r.total_attempts || 0); }, 0);
-      var made = history.reduce(function (s, r) { return s + (r.success_count || 0); }, 0);
+      var shotItems = history.filter(function (item) {
+        var cat = String(item.drill_category || item.category || '').toLowerCase();
+        if (item.errors != null || item.value != null) return false;
+        if (['handle', 'ball_handling', 'kozłowanie', 'kozl', 'speed', 'jump', 'defense', 'condition', 'athleticism'].indexOf(cat) !== -1) return false;
+        return Number(item.total_attempts || 0) > 0 && item.success_count != null;
+      });
+      var shots = shotItems.reduce(function (s, r) { return s + (r.total_attempts || 0); }, 0);
+      var made = shotItems.reduce(function (s, r) { return s + (r.success_count || 0); }, 0);
       var avgAcc = shots > 0 ? Math.round(made / shots * 100) : 0;
       var best = total > 0 ? Math.max.apply(null, history.map(function (r) { return r.accuracy_pct || 0; })) : 0;
 
@@ -39764,9 +39770,24 @@
       }
 
       container.innerHTML = filtered.map(function (r, i) {
-        var acc = r.accuracy_pct || 0;
-        var c = acc >= 70 ? '#34d399' : acc >= 50 ? '#fbbf24' : '#f87171';
-        var type = (r.drill_name || '').toLowerCase().includes('seria') ? '🎯 Rzuty' : '🏋️ Drill';
+        var isMeasurement = r.value != null;
+        var isHandle = r.errors != null || String(r.drill_category || '').toLowerCase() === 'handle';
+        var acc = r.accuracy_pct != null ? r.accuracy_pct : 0;
+        var c = isMeasurement ? '#38bdf8' : (acc >= 75 ? '#34d399' : acc >= 55 ? '#fbbf24' : '#f87171');
+        var type = isMeasurement
+          ? (r.unit === 'seconds' ? '⚡ Test: Sprint' : '🦘 Test: Wyskok')
+          : isHandle
+            ? (r.source === 'test' ? '🧪 Test: Kozłowanie' : '🖐️ Kozłowanie')
+            : (r.source === 'test' ? '🧪 Test: Rzuty' : ((r.drill_name || '').toLowerCase().includes('seria') ? '🎯 Rzuty' : '🏋️ Drill'));
+        var mainStat = isMeasurement
+          ? escapeAthlete(r.value + ' ' + (r.unit === 'seconds' ? 's' : (r.unit || 'cm')))
+          : (acc + '%');
+        var subStat = isMeasurement
+          ? (r.unit === 'seconds' ? 'Pomiar czasu' : 'Pomiar wysokości')
+          : isHandle
+            ? ((r.errors || 0) + ' bł. / ' + (r.total_attempts || 0) + ' powt.')
+            : ((r.success_count || 0) + ' / ' + (r.total_attempts || 0));
+        var barPct = isMeasurement ? 100 : Math.min(acc, 100);
         return '<div class="glass rounded-2xl p-4 flex items-start gap-4 flex-wrap" data-log-id="' + (r.id || i) + '">'
           + '<div class="flex-1 min-w-0">'
           + '<div class="flex items-center gap-2 mb-1 flex-wrap">'
@@ -39779,12 +39800,12 @@
           + (r.notes ? '<span class="italic">' + escapeAthlete(r.notes) + '</span>' : '')
           + '</div>'
           + '<div class="mt-2"><div class="w-full bg-white/5 rounded-full h-1.5 overflow-hidden">'
-          + '<div class="h-1.5 rounded-full" style="width:' + Math.min(acc, 100) + '%;background:' + c + ';opacity:0.8;"></div>'
+          + '<div class="h-1.5 rounded-full" style="width:' + barPct + '%;background:' + c + ';opacity:0.8;"></div>'
           + '</div></div>'
           + '</div>'
           + '<div class="flex flex-col items-end gap-2 shrink-0">'
-          + '<p class="text-2xl font-extrabold" style="font-family:\'Syne\',sans-serif;color:' + c + ';">' + acc + '%</p>'
-          + '<p class="text-xs text-gray-600">' + (r.success_count || 0) + ' / ' + (r.total_attempts || 0) + '</p>'
+          + '<p class="text-2xl font-extrabold" style="font-family:\'Syne\',sans-serif;color:' + c + ';">' + mainStat + '</p>'
+          + '<p class="text-xs text-gray-600">' + escapeAthlete(subStat) + '</p>'
           + '<button onclick="deleteSportLog(\'' + (r.id || '') + '\',' + i + ')" class="text-xs px-3 py-1 rounded-xl hover:bg-red-500/10 transition-colors" style="color:rgba(239,68,68,0.7);">🗑 Usuń</button>'
           + '</div>'
           + '</div>';
@@ -40136,8 +40157,7 @@
           return response.json();
         }).then(function (attemptPayload) {
           (attemptPayload.attempts || []).forEach(function (attempt) {
-            if (!attempt.made && attempt.made !== 0) return;
-            remote.push({
+            var base = {
               id: attempt.id,
               client_id: attempt.client_id,
               source_table: 'sport_attempt',
@@ -40148,12 +40168,32 @@
               zone: attempt.zone,
               date: attempt.date,
               session_date: attempt.date,
-              success_count: attempt.made,
-              total_attempts: attempt.attempts || 0,
-              accuracy_pct: attempt.attempts ? Math.round(attempt.made / attempt.attempts * 100) : 0,
               notes: attempt.notes,
               logged_at: attempt.created_at,
-            });
+            };
+            if (attempt.made != null) {
+              remote.push(Object.assign(base, {
+                success_count: attempt.made,
+                total_attempts: attempt.attempts || 0,
+                accuracy_pct: attempt.attempts ? Math.round(attempt.made / attempt.attempts * 100) : 0,
+              }));
+            } else if (attempt.errors != null || attempt.category === 'handle') {
+              var errs = attempt.errors || 0;
+              var atts = attempt.attempts || 0;
+              remote.push(Object.assign(base, {
+                errors: errs,
+                success_count: Math.max(0, atts - errs),
+                total_attempts: atts,
+                accuracy_pct: atts ? Math.round((1 - errs / atts) * 100) : 0,
+              }));
+            } else if (attempt.value != null) {
+              remote.push(Object.assign(base, {
+                value: attempt.value,
+                unit: attempt.unit || (attempt.category === 'speed' ? 'seconds' : 'cm'),
+                total_attempts: 0,
+                accuracy_pct: null,
+              }));
+            }
           });
           return remote;
         });
@@ -40276,7 +40316,7 @@
       }));
       grid.innerHTML = cards.map(function (card, index) {
         var hasValue = card[2] != null;
-        var value = !hasValue ? '—' : Math.round(card[2]) + '%';
+        var value = !hasValue ? '—' : String(Math.round(card[2]));
         var color = !hasValue ? '#64748b' : (Number(card[2]) >= 75 ? '#34d399' : Number(card[2]) >= 55 ? '#fbbf24' : '#f87171');
         var isOverall = index === 0;
         var det = ratingDetails[card[0]] || {};
@@ -40284,18 +40324,18 @@
         if (!isOverall && det.latest_value != null && det.unit) {
           rawContext = 'Wynik: ' + det.latest_value + ' ' + (det.unit === 'seconds' ? 's' : det.unit) + ' · ';
         } else if (!isOverall && card[0] === 'handle' && det.attempts) {
-          rawContext = (det.errors || 0) + ' błędów / ' + det.attempts + ' powt.';
+          rawContext = (det.errors || 0) + ' bł. / ' + det.attempts + (det.raw_pct != null ? ' (' + Math.round(det.raw_pct) + '%)' : '');
         } else if (!isOverall && det.made != null && det.attempts) {
-          rawContext = det.made + '/' + det.attempts + ' traf.';
+          rawContext = det.made + '/' + det.attempts + (det.raw_pct != null ? ' (' + Math.round(det.raw_pct) + '%)' : '');
         }
         var detailReason = isOverall
-          ? (athlete.overall_reason || 'Średnia ze skalibrowanych prób')
+          ? (athlete.overall_reason || 'Ocena kontekstowa 1–100')
           : (det.reason || '');
         return '<div class="rounded-2xl p-' + (isOverall ? '5' : '3') + ' text-center ' + (isOverall ? 'col-span-2 sm:col-span-2 lg:col-span-2' : '') + '" style="background:' + (isOverall ? 'linear-gradient(145deg,rgba(0,229,255,.12),rgba(124,58,237,.14))' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (isOverall ? 'rgba(0,229,255,.32)' : 'rgba(255,255,255,0.07)') + ';">'
           + '<p class="' + (isOverall ? 'text-4xl' : 'text-xl') + ' font-extrabold" style="color:' + color + ';">' + value + '</p>'
           + '<p class="text-[10px] mt-1 uppercase tracking-wider ' + (isOverall ? 'text-cyan-200' : 'text-gray-500') + '">' + escapeAthlete(card[1]) + '</p>'
           + (isOverall
-            ? '<p class="text-[10px] text-gray-500 mt-2">' + escapeAthlete(overall != null ? 'Średnia ze skalibrowanych prób' : detailReason) + '</p>'
+            ? '<p class="text-[10px] text-gray-500 mt-2">' + escapeAthlete(overall != null ? 'Ocena kontekstowa 1–100' : detailReason) + '</p>'
             : ((rawContext || detailReason) ? '<p class="text-[10px] text-gray-500 mt-1">' + escapeAthlete(rawContext + (hasValue ? '' : detailReason)) + '</p>' : ''))
           + '</div>';
       }).join('');

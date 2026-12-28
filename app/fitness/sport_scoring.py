@@ -1,9 +1,8 @@
-"""Deterministic sport ratings calculated only from canonical attempts."""
+"""Deterministic contextual sport ratings (1-100) calculated only from canonical attempts."""
 
 from datetime import date, timedelta
 from typing import Iterable
 
-RATING_ANCHORS = (25.0, 50.0, 75.0, 95.0)
 WINDOW_DAYS = 90
 MIN_ATTEMPTS = 20
 MIN_PHYSICAL_MEASUREMENTS = 2
@@ -12,24 +11,48 @@ CALIBRATION = {
     "jump": {"calibrated": False, "anchors": (20.0, 35.0, 50.0, 65.0)},
 }
 
+# Category-specific (input_pct_anchors, rating_anchors_1_to_100)
+_SKILL_CURVES: dict[str, tuple[tuple[float, ...], tuple[float, ...]]] = {
+    "free": ((35.0, 55.0, 70.0, 82.0, 92.0), (20.0, 42.0, 65.0, 82.0, 95.0)),
+    "layup": ((40.0, 60.0, 75.0, 88.0, 96.0), (20.0, 42.0, 65.0, 82.0, 95.0)),
+    "mid": ((20.0, 35.0, 50.0, 65.0, 85.0), (20.0, 40.0, 60.0, 76.0, 95.0)),
+    "three": ((15.0, 25.0, 35.0, 45.0, 55.0), (20.0, 45.0, 70.0, 88.0, 98.0)),
+    "shot": ((35.0, 55.0, 70.0, 85.0, 95.0), (20.0, 42.0, 65.0, 82.0, 95.0)),
+    "handle": ((65.0, 78.0, 88.0, 94.0, 98.0), (20.0, 45.0, 70.0, 85.0, 95.0)),
+}
+_PRESSURE_KEYWORDS = ("presj", "pressure", "obrońc", "obronc", "contested", "kontakt", "mecz", "game", "closeout", "1v1")
 
-def _interpolate(value: float, anchors: tuple[float, ...], *, inverse: bool = False) -> float:
-    points = list(anchors)
+
+def _interpolate_curve(value: float, x_points: tuple[float, ...], y_points: tuple[float, ...], *, inverse: bool = False) -> float:
+    xs = list(x_points)
     if inverse:
-        points = [-point for point in points]
+        xs = [-x for x in xs]
         value = -value
-    if value <= points[0]:
-        return RATING_ANCHORS[0]
-    for index in range(1, len(points)):
-        if value <= points[index]:
-            ratio = (value - points[index - 1]) / (points[index] - points[index - 1])
-            return round(RATING_ANCHORS[index - 1] + ratio * 20, 1)
-    return RATING_ANCHORS[-1]
+    if value <= xs[0]:
+        return round(max(1.0, y_points[0]), 1)
+    for index in range(1, len(xs)):
+        if value <= xs[index]:
+            ratio = (value - xs[index - 1]) / (xs[index] - xs[index - 1])
+            return round(y_points[index - 1] + ratio * (y_points[index] - y_points[index - 1]), 1)
+    return round(min(100.0, y_points[-1]), 1)
 
 
-def _shot_score(category: str, percentage: float) -> float:
-    """Return transparent performance percentage (0-100) without inflated benchmark interpolation."""
-    return round(max(0.0, min(100.0, percentage)), 1)
+def _attempt_context_credit(row, category: str) -> tuple[float, str]:
+    """Return contextual percentage-point difficulty credit and label for an attempt."""
+    source = str(getattr(row, "source", "") or "").lower()
+    text = f"{getattr(row, 'drill_name', '') or ''} {getattr(row, 'notes', '') or ''}".lower()
+    if source == "game":
+        credit = 12.0 if category in {"three", "mid"} else (10.0 if category == "layup" else 5.0)
+        return credit, "meczowy"
+    if any(kw in text for kw in _PRESSURE_KEYWORDS):
+        credit = 8.0 if category in {"layup", "mid", "three", "shot"} else 5.0
+        return credit, "pod presją"
+    return 0.0, "bez presji"
+
+
+def _contextual_score(category: str, effective_pct: float) -> float:
+    x_pts, y_pts = _SKILL_CURVES.get(category, _SKILL_CURVES["shot"])
+    return _interpolate_curve(effective_pct, x_pts, y_pts)
 
 
 def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
@@ -39,13 +62,18 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
     previous = [row for row in rows if today - timedelta(days=180) <= row.attempt_date < cutoff]
     details: dict[str, dict] = {}
     ratings: dict[str, float | None] = {}
+    weights: dict[str, float] = {}
+
     for category in ("free", "layup", "mid", "three", "handle", "speed", "jump", "defense", "condition"):
         matching = [row for row in current if row.category == category]
         count = sum((row.attempts or 0) for row in matching)
         made = None
         errors = None
+        raw_pct = None
         latest_value = None
         unit = None
+        context_labels: set[str] = set()
+
         if category in {"speed", "jump"}:
             values = [row.value for row in matching if row.value is not None]
             units = [getattr(row, "unit", None) for row in matching if row.value is not None]
@@ -56,7 +84,7 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
             score = None
             if sufficient:
                 average = sum(values) / len(values)
-                score = _interpolate(average, CALIBRATION[category]["anchors"], inverse=category == "speed")
+                score = _interpolate_curve(average, CALIBRATION[category]["anchors"], (25.0, 50.0, 75.0, 95.0), inverse=category == "speed")
             if score is not None:
                 reason = None
             elif not values:
@@ -70,35 +98,57 @@ def calculate_sport_ratings(rows: Iterable, today: date | None = None) -> dict:
             errors_sum = sum((row.errors or 0) for row in matching)
             denominator = count or sum((row.attempts or 0) for row in matching)
             sufficient = denominator >= MIN_ATTEMPTS
-            percentage = (made_sum / denominator * 100) if denominator else None
             if category == "handle":
                 errors = errors_sum
                 if denominator:
-                    percentage = max(0.0, (1 - errors_sum / denominator) * 100)
+                    raw_pct = round(max(0.0, (1 - errors_sum / denominator) * 100), 1)
             else:
                 made = made_sum
-            score = _shot_score(category, percentage) if sufficient and percentage is not None else None
+                if denominator:
+                    raw_pct = round(made_sum / denominator * 100, 1)
+
+            score = None
+            if sufficient and denominator:
+                weighted_eff_sum = 0.0
+                for row in matching:
+                    att = row.attempts or 0
+                    if att <= 0:
+                        continue
+                    credit, ctx_label = _attempt_context_credit(row, category)
+                    context_labels.add(ctx_label)
+                    row_pct = max(0.0, (1 - (row.errors or 0) / att) * 100) if category == "handle" else ((row.made or 0) / att * 100)
+                    weighted_eff_sum += min(100.0, row_pct + credit) * att
+                effective_pct = weighted_eff_sum / denominator
+                score = _contextual_score(category, effective_pct)
+                weights[category] = min(1.0, denominator / 60.0)
             reason = None if score is not None else ("brak testu" if category in {"defense", "condition"} else f"brakuje: {max(0, MIN_ATTEMPTS - count)} prób")
+
         ratings[category] = score
         details[category] = {
             "attempts": count,
             "made": made,
             "errors": errors,
+            "raw_pct": raw_pct,
             "latest_value": latest_value,
             "unit": unit,
+            "context": " + ".join(sorted(context_labels)) if context_labels else None,
             "measurements": len(matching),
             "rating": score,
             "reason": reason,
         }
 
-    measured = [value for value in ratings.values() if value is not None]
-    overall = round(sum(measured) / len(measured), 1) if len(measured) >= 3 else None
+    measured_items = [(cat, val) for cat, val in ratings.items() if val is not None]
+    if len(measured_items) >= 3:
+        total_w = sum(weights.get(cat, 0.5) for cat, _ in measured_items)
+        overall = round(sum(val * weights.get(cat, 0.5) for cat, val in measured_items) / total_w, 1) if total_w > 0 else None
+    else:
+        overall = None
     overall_reason = None if overall is not None else "brakuje: minimum 3 zmierzone umiejętności"
     total_attempts = sum(item["attempts"] for item in details.values())
     newest = max((row.attempt_date for row in current), default=None)
     days_old = (today - newest).days if newest else None
-    confidence = "wysoka" if total_attempts >= 100 and len(measured) >= 4 and (days_old or 999) <= 30 else (
-        "średnia" if total_attempts >= 40 and len(measured) >= 2 and (days_old or 999) <= 90 else "niska"
+    confidence = "wysoka" if total_attempts >= 100 and len(measured_items) >= 4 and (days_old or 999) <= 30 else (
+        "średnia" if total_attempts >= 40 and len(measured_items) >= 2 and (days_old or 999) <= 90 else "niska"
     )
     trend: dict[str, float | None] = {}
     for category in ratings:

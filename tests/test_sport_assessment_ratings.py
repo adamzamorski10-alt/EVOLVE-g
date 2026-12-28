@@ -116,12 +116,40 @@ def test_insufficient_data_and_partial_overall_calculation():
     assert result_two["ratings"]["speed"] is None
     assert result_two["ratings"]["jump"] is None
 
-    # Add 3rd sufficient category (handle, 30 attempts) -> overall averages only calibrated sufficient categories
-    rows.append(SimpleNamespace(attempt_date=today, category="handle", made=None, attempts=30, errors=3, value=None))
+    # Add 3rd sufficient category (handle, 30 attempts) -> overall is reliability-weighted across calibrated categories
+    rows.append(SimpleNamespace(attempt_date=today, category="handle", made=None, attempts=30, errors=3, value=None, source="test", drill_name="Kozłowanie", notes=""))
     result_three = calculate_sport_ratings(rows, today=today)
     assert result_three["overall"] is not None
-    expected = round((result_three["ratings"]["free"] + result_three["ratings"]["mid"] + result_three["ratings"]["handle"]) / 3, 1)
+    w_free, w_mid, w_handle = 20 / 60, 20 / 60, 30 / 60
+    expected = round(
+        (result_three["ratings"]["free"] * w_free + result_three["ratings"]["mid"] * w_mid + result_three["ratings"]["handle"] * w_handle)
+        / (w_free + w_mid + w_handle),
+        1,
+    )
     assert result_three["overall"] == expected
+
+
+def test_contextual_scoring_differentiates_pressure_and_shot_difficulty():
+    today = date.today()
+    uncontested_layup = calculate_sport_ratings(
+        [SimpleNamespace(attempt_date=today, category="layup", made=14, attempts=20, errors=0, value=None, source="test", drill_name="Dwutakty", notes="")],
+        today=today,
+    )
+    contested_layup = calculate_sport_ratings(
+        [SimpleNamespace(attempt_date=today, category="layup", made=14, attempts=20, errors=0, value=None, source="test", drill_name="Layup pod presją", notes="")],
+        today=today,
+    )
+    three_pt_70 = calculate_sport_ratings(
+        [SimpleNamespace(attempt_date=today, category="three", made=14, attempts=20, errors=0, value=None, source="training", drill_name="Rzut za 3", notes="")],
+        today=today,
+    )
+    # 70% contested layup > 70% uncontested layup
+    assert contested_layup["ratings"]["layup"] > uncontested_layup["ratings"]["layup"]
+    # 70% three-point shooting > 70% uncontested layup
+    assert three_pt_70["ratings"]["three"] > uncontested_layup["ratings"]["layup"]
+    # Raw percentage is preserved alongside contextual rating
+    assert uncontested_layup["details"]["layup"]["raw_pct"] == 70.0
+    assert contested_layup["details"]["layup"]["raw_pct"] == 70.0
 
 
 def test_deleting_legacy_and_test_logs_does_not_resurrect_and_clears_ratings():
@@ -181,16 +209,56 @@ def test_latest_assessment_honest_percentages_and_no_inflated_95():
     ]
     assert client.post("/app/sport/attempts", headers=headers, json={"attempts": payload}).status_code == 200
     body = client.get("/app/sport/ratings", headers=headers).json()
-    assert body["ratings"]["mid"] == 65.0
-    assert body["ratings"]["free"] == 65.0
-    assert body["ratings"]["layup"] == 85.0
-    assert body["ratings"]["handle"] == 91.7
+    assert body["details"]["mid"]["raw_pct"] == 65.0
+    assert 70.0 <= body["ratings"]["mid"] < 85.0  # Never inflated to 95/100
+    assert body["details"]["free"]["raw_pct"] == 65.0
+    assert 50.0 <= body["ratings"]["free"] <= 65.0
+    assert body["details"]["layup"]["raw_pct"] == 85.0
+    assert body["ratings"]["layup"] >= 80.0
+    assert body["details"]["handle"]["raw_pct"] == 91.7
+    assert 75.0 <= body["ratings"]["handle"] < 85.0  # Never inflated to 95/100
     assert body["details"]["handle"]["errors"] == 5
     assert body["details"]["handle"]["attempts"] == 60
     assert body["ratings"]["speed"] is None
     assert body["details"]["speed"]["latest_value"] == 18.4
     assert body["details"]["speed"]["unit"] == "seconds"
-    assert body["overall"] == round((65.0 + 65.0 + 85.0 + 91.7) / 4, 1)
+    assert body["overall"] is not None
+
+    # Deleting sprint and ball-handling attempts removes their contribution and persists
+    all_attempts = client.get("/app/sport/attempts", headers=headers).json()["attempts"]
+    for att in all_attempts:
+        if att["category"] in {"speed", "handle"}:
+            assert client.delete(f"/app/sport/attempt/{att['id']}", headers=headers).status_code == 200
+    after_del = client.get("/app/sport/ratings", headers=headers).json()
+    assert after_del["details"]["handle"]["attempts"] == 0
+    assert after_del["details"]["handle"]["errors"] == 0
+    assert after_del["ratings"]["handle"] is None
+    assert after_del["details"]["speed"]["latest_value"] is None
+
+
+def test_ball_handling_aggregation_regression_22_of_270_vs_5_of_60():
+    headers = _headers("handle_agg")
+    today_iso = date.today().isoformat()
+    # Simulate historical ball-handling attempts (17 errors / 210 reps) + latest test (5 errors / 60 reps) = 22 / 270
+    old_rows = [
+        {"date": today_iso, "source": "test", "test_run_id": "old", "category": "handle", "errors": 17, "attempts": 210, "drill_name": "Stary test kozłowania", "client_id": "old:handle"},
+    ]
+    new_rows = [
+        {"date": today_iso, "source": "test", "test_run_id": "new", "category": "handle", "errors": 2, "attempts": 30, "drill_name": "30 × in & out + cross", "client_id": "new:inOut"},
+        {"date": today_iso, "source": "test", "test_run_id": "new", "category": "handle", "errors": 3, "attempts": 30, "drill_name": "30 × cross + in & out", "client_id": "new:cross"},
+    ]
+    assert client.post("/app/sport/attempts", headers=headers, json={"attempts": old_rows + new_rows}).status_code == 200
+    combined = client.get("/app/sport/ratings", headers=headers).json()
+    assert combined["details"]["handle"]["errors"] == 22
+    assert combined["details"]["handle"]["attempts"] == 270
+
+    # Once the user deletes the old visible entry, aggregation reflects only the remaining 5 / 60
+    attempts = client.get("/app/sport/attempts", headers=headers).json()["attempts"]
+    old_id = next(a["id"] for a in attempts if a["client_id"] == "old:handle")
+    assert client.delete(f"/app/sport/attempt/{old_id}", headers=headers).status_code == 200
+    cleaned = client.get("/app/sport/ratings", headers=headers).json()
+    assert cleaned["details"]["handle"]["errors"] == 5
+    assert cleaned["details"]["handle"]["attempts"] == 60
 
 
 def test_frontend_assessment_and_rating_sync_behavior():
@@ -332,7 +400,32 @@ vm.runInContext(scriptPart1 + '\n' + scriptDelete + '\n' + scriptPart2, sandbox)
   if (byClient.speed.unit !== 'seconds') throw new Error('speed unit must be seconds');
   if (byClient.jump.unit !== 'cm') throw new Error('jump unit must be cm');
   if (ratingFetchCount !== 2) throw new Error('Expected forced ratings refresh after assessment, got ' + ratingFetchCount);
-  if (elements.sportOverviewOverall.textContent !== '68%') throw new Error('Expected overall 68% on dashboard, got ' + elements.sportOverviewOverall.textContent);
+  if (elements.sportOverviewOverall.textContent !== '68') throw new Error('Expected overall 68 on dashboard, got ' + elements.sportOverviewOverall.textContent);
+
+  // syncSportHistory must include speed, jump, and handle so all quick assessment entries are visible & deletable in Logi
+  const origSyncFetch = sandbox.fetch;
+  sandbox.fetch = async (url, opts) => {
+    if (url.includes('/app/drill-history')) {
+      return { ok: true, status: 200, json: async () => ({ results: [] }) };
+    }
+    if (url.includes('/app/sport/attempts')) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          attempts: [
+            { id: 'h1', client_id: 't:inOut', source: 'test', category: 'handle', errors: 2, attempts: 30, drill_name: '30 × in & out + cross', date: '2026-12-28', created_at: '2026-12-28T01:00:00' },
+            { id: 's1', client_id: 't:speed', source: 'test', category: 'speed', value: 18.4, unit: 'seconds', drill_name: 'Sprint całe boisko', date: '2026-12-28', created_at: '2026-12-28T01:00:00' },
+            { id: 'j1', client_id: 't:jump', source: 'test', category: 'jump', value: 68, unit: 'cm', drill_name: 'Wyskok z miejsca (historyczny)', date: '2026-12-28', created_at: '2026-12-28T01:00:00' },
+          ],
+        }),
+      };
+    }
+    return origSyncFetch(url, opts);
+  };
+  await sandbox.syncSportHistory(true);
+  const syncedHistory = JSON.parse(storage.fitai_sport_v1).drill_history;
+  if (syncedHistory.length !== 3) throw new Error('Expected all 3 non-shot assessment entries in Logi, got ' + syncedHistory.length);
+  sandbox.fetch = origSyncFetch;
 
   // Shot counter must count 100 shot attempts and exclude 60 ball-handling repetitions
   const stWithShotsAndHandle = JSON.parse(storage.fitai_sport_v1);
