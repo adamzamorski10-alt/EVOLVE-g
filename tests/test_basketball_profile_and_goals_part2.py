@@ -219,7 +219,7 @@ def test_basketball_goals_crud_assessment_progress_and_isolation():
 
 def test_profile_and_sport_ui_use_canonical_insights_and_goals():
     html = Path("index.html").read_text(encoding="utf-8")
-    for removed_id in ("bpStrengths", "bpDevelopmentAreas", "bpShortGoal", "bpLongGoal"):
+    for removed_id in ("bpStrengths", "bpDevelopmentAreas", "bpShortGoal", "bpLongGoal", "bpInformation"):
         assert removed_id not in html
     for required_id in (
         "basketballProfileInsightsCard",
@@ -227,5 +227,196 @@ def test_profile_and_sport_ui_use_canonical_insights_and_goals():
         "sportOverviewGoalsList",
         "loadSportGoalsList",
         "createGoalFromInsight",
+        "sportOverviewReadinessCard",
+        "deleteSelectedSportLogs",
+        "deleteAllSportLogs",
+        "sportGoalModeSelect",
     ):
         assert required_id in html
+    assert "Wykonane drille" in html
+
+
+def test_assessment_aggregation_three_free_throw_runs_51_of_60_and_delete_recomputes():
+    client = TestClient(app)
+    _, headers = _create_user(client, "ftagg")
+    today_iso = date.today().isoformat()
+
+    created_ids = []
+    for made in (13, 18, 20):
+        res = client.post(
+            "/app/sport/attempts",
+            headers=headers,
+            json={
+                "attempts": [
+                    {
+                        "date": today_iso,
+                        "source": "test",
+                        "test_run_id": f"run_{made}_{uuid4().hex[:6]}",
+                        "category": "free",
+                        "zone": "ft",
+                        "made": made,
+                        "attempts": 20,
+                        "drill_name": "Rzuty osobiste",
+                        "client_id": f"ft_{made}_{uuid4().hex[:8]}",
+                    }
+                ]
+            },
+        )
+        assert res.status_code == 200
+        created_ids.append(res.json()["attempts"][0]["id"])
+
+    ratings = client.get("/app/sport/ratings", headers=headers).json()
+    ft_detail = ratings["details"]["free"]
+    assert ft_detail["made"] == 51
+    assert ft_detail["attempts"] == 60
+    assert ft_detail["raw_pct"] == 85.0
+    assert "51/60 (85.0%)" in ratings["insights"]["strengths"][0]["evidence"]
+
+    # Delete the 13/20 assessment -> remaining should be 38/40 = 95.0%
+    del_res = client.delete(f"/app/sport/attempt/{created_ids[0]}", headers=headers)
+    assert del_res.status_code == 200
+
+    ratings_after = client.get("/app/sport/ratings", headers=headers).json()
+    ft_after = ratings_after["details"]["free"]
+    assert ft_after["made"] == 38
+    assert ft_after["attempts"] == 40
+    assert ft_after["raw_pct"] == 95.0
+
+
+def test_completed_drill_session_appears_in_sport_history_and_bulk_delete_is_user_scoped():
+    client = TestClient(app)
+    _, headers_a = _create_user(client, "drilla")
+    _, headers_b = _create_user(client, "drillb")
+
+    # Create a goal that must NOT be deleted when logs are cleared
+    goal_res = client.post(
+        "/app/goals",
+        headers=headers_a,
+        json={"goal_type": "basketball", "title": "Zachowaj ten cel"},
+    )
+    assert goal_res.status_code == 200
+    goal_id = goal_res.json()["id"]
+
+    # Start and complete a basketball drill session
+    start_res = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers_a,
+        json={"drill_id": "bball_free_throw_routine"},
+    )
+    assert start_res.status_code == 200
+    session_id = start_res.json()["session"]["id"]
+
+    log_res = client.post(
+        f"/app/training/sessions/{session_id}/basketball-results",
+        headers=headers_a,
+        json={
+            "drill_id": "bball_free_throw_routine",
+            "client_id": f"bball_{uuid4().hex[:8]}",
+            "metrics": {"made": 16, "attempts": 20},
+            "rpe": 6,
+            "notes": "Po treningu",
+        },
+    )
+    assert log_res.status_code == 200
+    attempt_id = log_res.json()["result"]["id"]
+
+    complete_res = client.post(
+        f"/app/training/sessions/{session_id}/complete",
+        headers=headers_a,
+        json={"final_rpe": 6, "notes": "Ukończono"},
+    )
+    assert complete_res.status_code == 200
+
+    # Verify it appears in Sport attempts history
+    attempts = client.get("/app/sport/attempts", headers=headers_a).json()["attempts"]
+    assert any(a["id"] == attempt_id and a["source"] == "training_basketball" for a in attempts)
+
+    # User B cannot bulk-delete User A's attempt
+    b_del = client.post(
+        "/app/sport/logs/bulk-delete",
+        headers=headers_b,
+        json={"ids": [attempt_id], "delete_all": False},
+    )
+    assert b_del.status_code == 200
+    assert b_del.json()["deleted_count"] == 0
+    assert len(client.get("/app/sport/attempts", headers=headers_a).json()["attempts"]) == 1
+
+    # User A deletes all Sport logs; goal must remain intact
+    a_del = client.post(
+        "/app/sport/logs/bulk-delete",
+        headers=headers_a,
+        json={"delete_all": True},
+    )
+    assert a_del.status_code == 200
+    assert a_del.json()["deleted_count"] >= 1
+    assert client.get("/app/sport/attempts", headers=headers_a).json()["attempts"] == []
+    assert client.get(f"/app/goals/{goal_id}", headers=headers_a).status_code == 200
+
+
+def test_all_three_basketball_goal_types_progress_and_edit_preservation():
+    client = TestClient(app)
+    _, headers = _create_user(client, "g3types")
+    today_iso = date.today().isoformat()
+
+    # 1. Raw accuracy (%) goal
+    pct_goal = client.post(
+        "/app/goals",
+        headers=headers,
+        json={
+            "goal_type": "basketball",
+            "title": "Skuteczność wolnych 85%",
+            "metric_key": "sport_raw_pct",
+            "baseline_value": 60.0,
+            "target_value": 85.0,
+            "metadata": {"skill_category": "free", "origin": "manual"},
+        },
+    ).json()
+
+    # 2. Drill repetition cumulative goal
+    reps_goal = client.post(
+        "/app/goals",
+        headers=headers,
+        json={
+            "goal_type": "basketball",
+            "title": "100 rzutów osobistych",
+            "metric_key": "sport_drill_reps",
+            "baseline_value": 0.0,
+            "target_value": 100.0,
+            "target_date": today_iso,
+            "metadata": {"drill_id": "free_throws_20", "drill_name": "Rzuty osobiste", "origin": "manual"},
+        },
+    ).json()
+
+    # Log 2 separate drill attempts (20 + 25 = 45 reps, 36/45 = 80%)
+    for made, att in ((16, 20), (20, 25)):
+        res = client.post(
+            "/app/sport/attempt",
+            headers=headers,
+            json={
+                "date": today_iso,
+                "source": "manual",
+                "category": "free",
+                "made": made,
+                "attempts": att,
+                "drill_name": "Rzuty osobiste",
+                "client_id": f"rep_{att}_{uuid4().hex[:6]}",
+            },
+        )
+        assert res.status_code == 200
+
+    pct_prog = client.get(f"/app/goals/{pct_goal['id']}/progress", headers=headers).json()
+    assert pct_prog["current_value"] == 80.0
+    assert pct_prog["metric"]["key"] == "sport_raw_pct"
+
+    reps_prog = client.get(f"/app/goals/{reps_goal['id']}/progress", headers=headers).json()
+    assert reps_prog["current_value"] == 45.0
+    assert reps_prog["progress_pct"] == 45.0
+
+    # Editing goal preserves metric configuration
+    edited = client.patch(
+        f"/app/goals/{reps_goal['id']}",
+        headers=headers,
+        json={"target_value": 90.0},
+    ).json()
+    assert edited["metric_key"] == "sport_drill_reps"
+    assert edited["metadata"]["drill_id"] == "free_throws_20"

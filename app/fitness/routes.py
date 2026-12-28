@@ -1692,6 +1692,64 @@ def delete_sport_attempt(
     return {"status": "ok", "deleted_id": attempt_id}
 
 
+@router.post("/sport/logs/bulk-delete", tags=["sport"])
+def bulk_delete_sport_logs(
+    payload: dict,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Safely delete selected or all Sport history entries (SportAttemptDB & DrillResultDB) for the current user."""
+    delete_all = bool(payload.get("delete_all"))
+    raw_ids = payload.get("ids") or []
+    if not isinstance(raw_ids, list):
+        raise HTTPException(status_code=422, detail="Nieprawidłowa lista identyfikatorów")
+    target_ids = {str(item).strip() for item in raw_ids if str(item).strip()}
+    if not delete_all and not target_ids:
+        raise HTTPException(status_code=422, detail="Nie wybrano żadnych wpisów do usunięcia")
+
+    if delete_all:
+        attempts = list(session.exec(select(SportAttemptDB).where(SportAttemptDB.user_id == user.id)).all())
+        drills = list(session.exec(select(DrillResultDB).where(DrillResultDB.user_id == user.id)).all())
+    else:
+        attempts = list(session.exec(
+            select(SportAttemptDB)
+            .where(SportAttemptDB.user_id == user.id)
+            .where(SportAttemptDB.id.in_(target_ids))
+        ).all())
+        drills = list(session.exec(
+            select(DrillResultDB)
+            .where(DrillResultDB.user_id == user.id)
+            .where(DrillResultDB.id.in_(target_ids))
+        ).all())
+
+    legacy_ids_to_record: list[str] = []
+    deleted_count = 0
+    for row in attempts:
+        if row.client_id and row.client_id.startswith("legacy-assessment:"):
+            legacy_ids_to_record.append(row.client_id)
+        session.delete(row)
+        deleted_count += 1
+    for row in drills:
+        session.delete(row)
+        deleted_count += 1
+
+    if legacy_ids_to_record:
+        db_user = session.get(UserDB, user.id)
+        if db_user:
+            profile = db_user.get_dict("basketball_profile_json")
+            deleted_legacy = list(profile.get("deleted_legacy_client_ids") or [])
+            for cid in legacy_ids_to_record:
+                if cid not in deleted_legacy:
+                    deleted_legacy.append(cid)
+            profile["deleted_legacy_client_ids"] = deleted_legacy
+            profile["legacy_attempts_materialized"] = True
+            db_user.set_dict("basketball_profile_json", profile)
+            session.add(db_user)
+
+    session.commit()
+    return {"status": "ok", "deleted_count": deleted_count}
+
+
 @router.get("/sport/ratings", tags=["sport"])
 def get_sport_ratings(
     user: UserDB = Depends(get_current_user),

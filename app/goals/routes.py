@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 from app.auth.dependencies import get_current_user
 from app.database import get_session
 from app.fitness.sport_scoring import calculate_sport_ratings
-from app.models import GoalDB, SportAttemptDB, TrainingSessionDB, TrainingSetResultDB, UserDB
+from app.models import DrillResultDB, GoalDB, SportAttemptDB, TrainingSessionDB, TrainingSetResultDB, UserDB
 from app.schemas import GoalCreateRequest, GoalUpdateRequest
 from app.goals.training_state import build_goal_training_state
 from app.goals.service import (
@@ -61,6 +61,8 @@ def _validate_metric_values(metric: str | None, baseline: float | None, target: 
         raise ValueError("average_rpe target must be between 1 and 10")
     if metric in {"sport_skill_rating", "sport_raw_pct"} and not 0 <= target <= 100:
         raise ValueError(f"{metric} target must be between 0 and 100")
+    if metric == "sport_drill_reps" and target <= 0:
+        raise ValueError("sport_drill_reps target must be greater than 0")
 
 def _owned_or_404(db: Session, user: UserDB, goal_id: str) -> GoalDB:
     row = get_goal_for_user(db, user, goal_id)
@@ -161,9 +163,72 @@ def delete_goal_api(goal_id: str, user: UserDB = Depends(get_current_user), db: 
     return {"archived": True, "goal": _serialize(goal)}
 
 
+def _drill_rep_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[str, Any]]:
+    """Build cumulative repetition snapshots for a basketball drill goal."""
+    meta = goal.metadata_dict()
+    drill_id = str(meta.get("drill_id") or "").strip()
+    drill_name = str(meta.get("drill_name") or "").strip()
+    if not drill_id and not drill_name:
+        return []
+
+    end_date = goal.target_date
+    attempt_query = (
+        select(SportAttemptDB)
+        .where(SportAttemptDB.user_id == user.id)
+        .where(SportAttemptDB.attempt_date >= goal.start_date)
+    )
+    if end_date:
+        attempt_query = attempt_query.where(SportAttemptDB.attempt_date <= end_date)
+    attempts = list(db.exec(attempt_query.order_by(SportAttemptDB.attempt_date.asc(), SportAttemptDB.created_at.asc())).all())
+
+    by_date: dict[date, int] = {}
+    for row in attempts:
+        if drill_id and row.drill_id == drill_id:
+            matches = True
+        elif drill_name and (row.drill_name or "").strip().lower() == drill_name.lower():
+            matches = True
+        else:
+            matches = False
+        if not matches:
+            continue
+        reps = row.attempts if row.attempts is not None else row.made
+        if reps is None or reps <= 0:
+            continue
+        by_date[row.attempt_date] = by_date.get(row.attempt_date, 0) + int(reps)
+
+    if drill_name:
+        drill_query = (
+            select(DrillResultDB)
+            .where(DrillResultDB.user_id == user.id)
+            .where(DrillResultDB.session_date >= goal.start_date)
+        )
+        if end_date:
+            drill_query = drill_query.where(DrillResultDB.session_date <= end_date)
+        for row in db.exec(drill_query.order_by(DrillResultDB.session_date.asc(), DrillResultDB.logged_at.asc())).all():
+            if (row.drill_name or "").strip().lower() != drill_name.lower():
+                continue
+            reps = row.total_attempts if row.total_attempts else row.success_count
+            if reps is None or reps <= 0:
+                continue
+            by_date[row.session_date] = by_date.get(row.session_date, 0) + int(reps)
+
+    snapshots: list[dict[str, Any]] = []
+    cumulative = 0
+    for eval_date in sorted(by_date):
+        cumulative += by_date[eval_date]
+        snapshots.append({
+            "date": eval_date.isoformat(),
+            "value": float(cumulative),
+            "session_id": f"drill:{eval_date.isoformat()}",
+        })
+    return snapshots
+
+
 def _sport_metric_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[str, Any]]:
     """Build deterministic progress snapshots for basketball goals from Part 1 SportAttemptDB."""
     metric = goal.metric_key
+    if metric == "sport_drill_reps":
+        return _drill_rep_snapshots(db, user, goal)
     if metric not in {"sport_skill_rating", "sport_raw_pct"}:
         return []
     rows = list(db.exec(
@@ -201,7 +266,7 @@ def _metric_snapshots(db: Session, user: UserDB, goal: GoalDB) -> list[dict[str,
     metric = goal.metric_key
     if not metric:
         return []
-    if metric in {"sport_skill_rating", "sport_raw_pct"}:
+    if metric in {"sport_skill_rating", "sport_raw_pct", "sport_drill_reps"}:
         return _sport_metric_snapshots(db, user, goal)
     sessions = list(db.exec(
         select(TrainingSessionDB)

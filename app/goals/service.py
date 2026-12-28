@@ -117,6 +117,7 @@ SUPPORTED_METRICS = {
     "average_rpe": {"unit": "RPE", "direction": "decrease"},
     "sport_skill_rating": {"unit": "pkt", "direction": "increase"},
     "sport_raw_pct": {"unit": "%", "direction": "increase"},
+    "sport_drill_reps": {"unit": "powt.", "direction": "increase"},
 }
 
 def validate_metric_key(metric_key: str | None) -> str | None:
