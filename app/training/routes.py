@@ -234,6 +234,7 @@ class BasketballSessionStartRequest(BaseModel):
 class BasketballDrillResultRequest(BaseModel):
     drill_id: str = Field(min_length=1, max_length=120)
     client_id: str = Field(min_length=1, max_length=120)
+    attempt_date: Optional[str] = Field(default=None, max_length=20)
     made: Optional[int] = Field(default=None, ge=0, le=5000)
     attempts: Optional[int] = Field(default=None, ge=0, le=5000)
     errors: Optional[int] = Field(default=None, ge=0, le=1000)
@@ -1426,12 +1427,22 @@ def log_basketball_session_result(
             raise HTTPException(status_code=409, detail="Ten client_id został już użyty w innej sesji")
         return {"status": "ok", "idempotent": True, "result": existing.to_dict()}
 
+    resolved_attempt_date = row.session_date
+    if payload.attempt_date:
+        try:
+            parsed_date = date.fromisoformat(payload.attempt_date.strip())
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Nieprawidłowy format daty wykonania (YYYY-MM-DD)") from exc
+        if parsed_date > _today_warsaw():
+            raise HTTPException(status_code=422, detail="Data wykonania drilla nie może być z przyszłości")
+        resolved_attempt_date = parsed_date
+
     attempt = SportAttemptDB(
         user_id=user.id,
         session_id=row.id,
         drill_id=drill["id"],
         result_type=drill["result_type"],
-        attempt_date=row.session_date,
+        attempt_date=resolved_attempt_date,
         source="training_basketball",
         category=drill["category"],
         made=validated_metrics.get("made"),

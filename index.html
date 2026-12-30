@@ -25799,6 +25799,20 @@
     // ── Dynamiczny modal logowania — wykrywa typ drilla i pokazuje właściwe pola ─
     let _drillLogCtx = null;
 
+    function _warsawTodayIso() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Warsaw',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date());
+      } catch (e) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+    window._warsawTodayIso = _warsawTodayIso;
+
     function quickLogDrill(drillName, defaultAttempts, drillType) {
       // Wykryj typ drilla po nazwie jeśli nie przekazano
       if (!drillType) {
@@ -25817,6 +25831,7 @@
       if (existing) existing.remove();
 
       const isBieg = drillType === 'bieg';
+      const todayWarsaw = _warsawTodayIso();
       const modal = document.createElement('div');
       modal.id = 'drillLogModal';
       modal.style.cssText = 'position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,0.85);backdrop-filter:blur(8px);';
@@ -25829,6 +25844,13 @@
         <button onclick="document.getElementById('drillLogModal').remove()" class="text-gray-500 hover:text-white text-xl">✕</button>
       </div>
       <p class="text-sm font-semibold" style="color:var(--cyan);">${drillName}</p>
+
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">📅 Data wykonania</label>
+        <input id="dlSessionDate" type="date" value="${todayWarsaw}" max="${todayWarsaw}"
+          class="w-full rounded-xl px-3 py-2 text-sm text-white"
+          style="background:rgba(255,255,255,0.05);border:1px solid var(--border);">
+      </div>
 
       ${isBieg ? `
         <!-- Pola: Bieg / Sprint -->
@@ -25959,8 +25981,9 @@
       const rpe = parseInt(document.getElementById('dlRpe')?.value) || 6;
       const notes = document.getElementById('dlNotes')?.value || '';
       const fb = document.getElementById('dlFeedback');
+      const selectedDate = document.getElementById('dlSessionDate')?.value || _warsawTodayIso();
 
-      const payload = { drill_name: drillName, rpe, notes, session_date: new Date().toISOString().split('T')[0] };
+      const payload = { drill_name: drillName, rpe, notes, session_date: selectedDate };
 
       if (isBieg) {
         const t = parseFloat(document.getElementById('dlTimeSeconds')?.value);
@@ -26231,7 +26254,7 @@
       const content = document.getElementById('drillWizardContent');
       if (!d || !content) return;
       const type = lookupDrillType(d);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = _warsawTodayIso();
       const dynamic = type === 'attempts' ? `
         <div class="grid grid-cols-2 gap-3">
           <div><label class="block text-xs text-gray-400 mb-1">Trafienia</label><input id="wizardSuccess" type="number" min="0" class="w-full text-sm" oninput="updateWizardAccuracy()"></div>
@@ -26254,7 +26277,7 @@
         <h4 class="text-xl font-bold text-white mb-1" style="font-family:'Syne',sans-serif;">📋 ${_escapeHtml(d.name)}</h4>
         <p class="text-sm mb-4" style="color:var(--muted);">Cel: ${d.target_pct ?? '—'}% trafień</p>
         <div class="space-y-4">
-          <div><label class="block text-xs text-gray-400 mb-1">Data</label><input id="wizardDate" type="date" value="${today}" class="w-full text-sm"></div>
+          <div><label class="block text-xs text-gray-400 mb-1">Data</label><input id="wizardDate" type="date" value="${today}" max="${today}" class="w-full text-sm"></div>
           ${dynamic}
           <div>
             <label class="block text-xs text-gray-400 mb-2">RPE (1-10): 😌──🟡──💀</label>
@@ -26307,7 +26330,7 @@
         drill_category: d.category || null,
         drill_sport: d.sport || null,
         target_pct: d.target_pct ?? null,
-        session_date: document.getElementById('wizardDate')?.value || new Date().toISOString().slice(0, 10),
+        session_date: document.getElementById('wizardDate')?.value || _warsawTodayIso(),
         rpe: parseInt(document.getElementById('wizardRpe')?.value || '7', 10),
         notes: document.getElementById('wizardNotes')?.value || '',
       };
@@ -37354,6 +37377,7 @@
         }
         var bballModalId = 'evolveBasketballExecutionModal';
         var bballClientId = 'bball_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        var bballAttemptDate = typeof window._warsawTodayIso === 'function' ? window._warsawTodayIso() : new Date().toISOString().slice(0, 10);
         var bballError = '';
 
         function renderBballModal() {
@@ -37398,7 +37422,8 @@
             ? '<div style="margin-top:14px;"><div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#94a3b8;margin-bottom:6px;">Zapisane wyniki w tej sesji (' + results.length + ')</div>' +
               results.map(function (r) {
                 var summary = window._formatBasketballAttemptSummary(r);
-                return '<div style="padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.22);font-size:12px;color:#e2e8f0;margin-bottom:6px;">✓ ' + esc(summary) + (r.notes ? ' — <span style="color:#94a3b8;">' + esc(r.notes) + '</span>' : '') + '</div>';
+                var dateTag = r.date ? ' · <span style="color:#94a3b8;">' + esc(r.date) + '</span>' : '';
+                return '<div style="padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.22);font-size:12px;color:#e2e8f0;margin-bottom:6px;">✓ ' + esc(summary) + dateTag + (r.notes ? ' — <span style="color:#94a3b8;">' + esc(r.notes) + '</span>' : '') + '</div>';
               }).join('') + '</div>'
             : '<p style="font-size:12px;color:#64748b;margin-top:12px;">Brak zapisanych wyników. Zapisz przynajmniej jeden wynik, aby zakończyć sesję.</p>';
 
@@ -37428,6 +37453,7 @@
                 '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#00e5ff;margin-bottom:8px;">Zapisz wynik (' + esc((drill.result_schema && drill.result_schema.label) || resultType) + ')</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">' +
                 fieldsHtml +
+                '<label style="font-size:12px;color:#cbd5e1;">Data wykonania<input id="bballDateInput" type="date" value="' + esc(bballAttemptDate) + '" max="' + esc(typeof window._warsawTodayIso === 'function' ? window._warsawTodayIso() : bballAttemptDate) + '" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
                 '<label style="font-size:12px;color:#cbd5e1;">RPE (1–10)<input id="bballRpeInput" type="number" min="1" max="10" placeholder="np. 7" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
                 '</div>' +
                 '<label style="display:block;font-size:12px;color:#cbd5e1;margin-top:10px;">Notatka (opcj.)<input id="bballNotesInput" type="text" maxlength="1000" placeholder="Obserwacje z wykonania" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
@@ -37446,8 +37472,10 @@
               bballError = '';
               var saveBtn = document.getElementById('bballSaveResultBtn');
               if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Zapisywanie…'; }
+              var dateEl = document.getElementById('bballDateInput');
               var rpeEl = document.getElementById('bballRpeInput');
               var notesEl = document.getElementById('bballNotesInput');
+              if (dateEl && dateEl.value) bballAttemptDate = dateEl.value;
               var metricsObj = {};
               form.querySelectorAll('[data-bball-field]').forEach(function (input) {
                 var fname = input.getAttribute('data-bball-field');
@@ -37466,6 +37494,7 @@
               var body = {
                 drill_id: drill.id,
                 client_id: bballClientId,
+                attempt_date: (dateEl && dateEl.value) ? dateEl.value : bballAttemptDate,
                 metrics: metricsObj,
                 rpe: rpeEl && rpeEl.value !== '' ? Math.round(Number(rpeEl.value)) : null,
                 notes: notesEl ? notesEl.value.trim() : ''
@@ -41006,7 +41035,10 @@
           if (!seen[key]) { merged.push(item); seen[key] = true; }
         });
         merged.sort(function (a, b) {
-          return String(b.logged_at || b.session_date || '').localeCompare(String(a.logged_at || a.session_date || ''));
+          var da = String(a.session_date || a.date || '');
+          var db = String(b.session_date || b.date || '');
+          if (db !== da) return db.localeCompare(da);
+          return String(b.logged_at || '').localeCompare(String(a.logged_at || ''));
         });
         st.drill_history = merged.slice(0, 200);
         saveSt(st);

@@ -6,6 +6,14 @@ import json
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
 from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+_TZ_WARSAW = ZoneInfo("Europe/Warsaw")
+
+
+def _today_warsaw() -> date:
+    """Return current date in Europe/Warsaw timezone."""
+    return datetime.now(_TZ_WARSAW).date()
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -260,13 +268,14 @@ def _resolve_log_date(log_date: Optional[str]) -> date:
 
 
 def _resolve_session_date(session_date: Optional[str]) -> date:
+    today = _today_warsaw()
     if not session_date:
-        return date.today()
+        return today
     try:
-        target_date = date.fromisoformat(str(session_date))
+        target_date = date.fromisoformat(str(session_date).strip())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Nieprawidłowy format session_date") from exc
-    if target_date > date.today():
+    if target_date > today:
         raise HTTPException(status_code=422, detail="session_date nie może być z przyszłości")
     return target_date
 
