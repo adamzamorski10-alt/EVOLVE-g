@@ -1238,6 +1238,78 @@ def start_training_session(
     return {"status": "started", "session": _serialize_session(new_session, [])}
 
 
+def _find_active_basketball_session(session: Session, user_id: str) -> Optional[TrainingSessionDB]:
+    """Return the newest active basketball session for this user (if any)."""
+    rows = list(
+        session.exec(
+            select(TrainingSessionDB)
+            .where(TrainingSessionDB.user_id == user_id)
+            .where(TrainingSessionDB.status == "active")
+            .order_by(TrainingSessionDB.created_at.desc())
+        ).all()
+    )
+    for row in rows:
+        if (row.planned_snapshot().get("session_type") or "strength") == "basketball":
+            return row
+    return None
+
+
+@router.get("/sessions/basketball/active")
+def get_active_basketball_session(
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    active = _find_active_basketball_session(session, user.id)
+    if not active:
+        return {"has_active": False, "session": None}
+    attempts = _session_drill_results(session, user.id, active.id)
+    return {
+        "has_active": True,
+        "session": _serialize_session(active, [], drill_results=attempts),
+    }
+
+
+@router.post("/sessions/{session_id}/cancel")
+def cancel_training_session(
+    session_id: str,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    row = _owned_session(session, user, session_id)
+    if row.status != "active":
+        raise HTTPException(status_code=409, detail="Można anulować tylko aktywną sesję")
+    is_basketball = (row.planned_snapshot().get("session_type") or "strength") == "basketball"
+    if is_basketball:
+        attempts = _session_drill_results(session, user.id, row.id)
+        if attempts:
+            raise HTTPException(
+                status_code=409,
+                detail="Sesja ma już zapisane wyniki — zakończ ją zamiast anulować, aby nie utracić danych.",
+            )
+    else:
+        sets = list(
+            session.exec(
+                select(TrainingSetResultDB)
+                .where(TrainingSetResultDB.session_id == row.id)
+                .where(TrainingSetResultDB.user_id == user.id)
+            ).all()
+        )
+        if sets:
+            raise HTTPException(
+                status_code=409,
+                detail="Sesja ma już zapisane serie — zakończ ją zamiast anulować.",
+            )
+    row.status = "cancelled"
+    row.updated_at = datetime.now()
+    session.add(row)
+    try:
+        session.commit()
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się anulować sesji") from exc
+    return {"status": "cancelled", "session_id": row.id}
+
+
 @router.post("/sessions/basketball/start")
 def start_basketball_session(
     payload: BasketballSessionStartRequest,
@@ -1271,6 +1343,8 @@ def start_basketball_session(
         .where(TrainingSessionDB.session_date == target_date)
         .where(TrainingSessionDB.status == "active")
     ).first()
+    if not active:
+        active = _find_active_basketball_session(session, user.id)
     if active:
         active_planned = active.planned_snapshot()
         if (active_planned.get("session_type") or "strength") != "basketball":

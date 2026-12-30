@@ -94,10 +94,11 @@ RESULT_SCHEMAS: dict[str, dict] = {
     },
     "ball_handling": {
         "result_type": "ball_handling",
-        "label": "Prowadzenie piłki (czas i błędy kontroli)",
+        "label": "Prowadzenie piłki (powtórzenia, błędy, opcj. czas)",
         "fields": [
-            {"name": "time_seconds", "label": "Czas", "type": "float", "unit": "s", "required": True, "min": 0.1, "max": 36000, "step": "0.1", "placeholder": "np. 24.5"},
-            {"name": "errors", "label": "Błędy kontroli", "type": "int", "unit": "szt.", "required": False, "min": 0, "max": 1000, "step": "1", "placeholder": "opcjonalnie"},
+            {"name": "attempts", "label": "Powtórzenia", "type": "int", "unit": "szt.", "required": False, "min": 1, "max": 5000, "step": "1", "placeholder": "np. 30"},
+            {"name": "errors", "label": "Błędy kontroli", "type": "int", "unit": "szt.", "required": False, "min": 0, "max": 1000, "step": "1", "placeholder": "np. 2"},
+            {"name": "time_seconds", "label": "Czas (opcj.)", "type": "float", "unit": "s", "required": False, "min": 0.1, "max": 36000, "step": "0.1", "placeholder": "np. 24.5"},
         ],
     },
     "distance_handling": {

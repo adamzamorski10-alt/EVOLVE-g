@@ -12820,6 +12820,9 @@
           startBtn.style.cursor = blocked ? 'not-allowed' : '';
         }
       });
+      if (typeof window.evolveRenderActiveBasketballBanner === 'function') {
+        void window.evolveRenderActiveBasketballBanner();
+      }
 
       const days = Array.isArray(state.days) && state.days.length > 0 ? state.days : ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz'];
       const dayIndex = Number.isInteger(state.currentDay) ? state.currentDay : 0;
@@ -14036,6 +14039,7 @@
             setTimeout(() => {
               if (typeof renderSportSelector === 'function') renderSportSelector();
               if (typeof renderSportDrills === 'function') renderSportDrills();
+              if (typeof window.evolveRenderActiveBasketballBanner === 'function') window.evolveRenderActiveBasketballBanner();
               state._sport_rendered = true;
             }, 50);
           }
@@ -37348,6 +37352,8 @@
         } else if (r.attempts != null) {
           bits.push('—/' + r.attempts + ' poprawnych reakcji/obrotów');
         }
+      } else if (r.result_type === 'ball_handling') {
+        if (r.attempts != null) bits.push(r.attempts + ' powt.');
       } else if (r.made != null || r.attempts != null) {
         var unitWord = (r.result_type === 'passing' || r.result_type === 'passing_with_decisions')
           ? 'celnych podań'
@@ -37367,6 +37373,103 @@
       return bits.join(' · ') || 'Zapisano wynik';
     };
 
+    window.evolveFetchActiveBasketballSession = async function () {
+      var token = localStorage.getItem('fitai_token');
+      if (!token) return null;
+      try {
+        var data = await api('/app/training/sessions/basketball/active');
+        return data && data.has_active && data.session ? data.session : null;
+      } catch (e) {
+        return null;
+      }
+    };
+
+    window.evolveCancelBasketballSession = async function (sessionId) {
+      if (!sessionId) return;
+      try {
+        await api('/app/training/sessions/' + encodeURIComponent(sessionId) + '/cancel', { method: 'POST' });
+        document.getElementById('evolveBasketballExecutionModal')?.remove();
+        await window.evolveRenderActiveBasketballBanner();
+        if (typeof window.loadBasketballDevelopmentPlan === 'function') await window.loadBasketballDevelopmentPlan();
+        notify('✓ Pusta sesja koszykarska została anulowana', 'success');
+      } catch (err) {
+        notify(err.message || 'Nie udało się anulować sesji.', 'error');
+      }
+    };
+
+    window.evolveCompleteBasketballSession = async function (sessionId) {
+      if (!sessionId) return;
+      try {
+        await api('/app/training/sessions/' + encodeURIComponent(sessionId) + '/complete', {
+          method: 'POST',
+          body: JSON.stringify({ final_rpe: null, notes: '' })
+        });
+        document.getElementById('evolveBasketballExecutionModal')?.remove();
+        await window.evolveRenderActiveBasketballBanner();
+        if (typeof _pcRenderTrainingSessionHistory === 'function') await _pcRenderTrainingSessionHistory();
+        if (typeof loadTodayData === 'function') await loadTodayData();
+        if (typeof window.loadBasketballDevelopmentPlan === 'function') await window.loadBasketballDevelopmentPlan();
+        if (typeof window.syncSportHistory === 'function') await window.syncSportHistory(true);
+        if (typeof window.syncSportRatings === 'function') await window.syncSportRatings(true);
+        if (typeof window.loadSportGoalsList === 'function') await window.loadSportGoalsList();
+        notify('✓ Sesja koszykarska zakończona', 'success');
+      } catch (err) {
+        notify(err.message || 'Nie udało się zakończyć sesji.', 'error');
+      }
+    };
+
+    window.evolveRenderActiveBasketballBanner = async function () {
+      document.querySelectorAll('[data-bball-active-banner]').forEach(function (el) { el.remove(); });
+      var active = await window.evolveFetchActiveBasketballSession();
+      if (!active) return null;
+
+      var planned = active.planned || {};
+      var drill = planned.drill || {};
+      var results = Array.isArray(active.drill_results) ? active.drill_results : [];
+      var planLink = planned.development_plan_link;
+      var linkNote = (planLink && (planLink.scheduled_day || planLink.scheduled_title))
+        ? ' · Plan rozwoju: ' + [planLink.scheduled_day, planLink.scheduled_title].filter(Boolean).join(' — ')
+        : '';
+      var countLabel = results.length > 0
+        ? ('Zapisano wyników: ' + results.length + ' (zakończ sesję, aby zachować je w historii)')
+        : 'Brak zapisanych wyników — możesz wznowić albo anulować pustą sesję';
+
+      var targets = [
+        document.getElementById('planTrainingContainer'),
+        document.getElementById('sportDrillsContainer'),
+      ].filter(Boolean);
+
+      targets.forEach(function (container) {
+        var banner = document.createElement('div');
+        banner.setAttribute('data-bball-active-banner', '1');
+        banner.className = 'rounded-2xl p-4 mb-4 flex items-center justify-between gap-3 flex-wrap';
+        banner.style.cssText = 'background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.32);';
+        banner.innerHTML =
+          '<div class="min-w-0 flex-1">' +
+          '<div class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">🏀 Aktywna sesja koszykarska' + esc(linkNote) + '</div>' +
+          '<div class="text-sm font-bold text-white mt-0.5">' + esc(drill.name || 'Drill koszykarski') + '</div>' +
+          '<div class="text-xs text-gray-300 mt-0.5">' + esc(countLabel) + '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+          '<button type="button" data-bball-resume-btn class="btn-neon px-3.5 py-2 rounded-xl text-xs font-bold">▶ Wznów sesję</button>' +
+          (results.length > 0
+            ? '<button type="button" data-bball-finish-btn class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-300">✓ Zakończ sesję</button>'
+            : '<button type="button" data-bball-cancel-btn class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold text-red-300">✕ Anuluj pustą sesję</button>') +
+          '</div>';
+        banner.querySelector('[data-bball-resume-btn]')?.addEventListener('click', function () {
+          if (drill.id) window.evolveStartBasketballDrill(drill.id);
+        });
+        banner.querySelector('[data-bball-finish-btn]')?.addEventListener('click', function () {
+          window.evolveCompleteBasketballSession(active.id);
+        });
+        banner.querySelector('[data-bball-cancel-btn]')?.addEventListener('click', function () {
+          window.evolveCancelBasketballSession(active.id);
+        });
+        container.parentNode.insertBefore(banner, container);
+      });
+      return active;
+    };
+
     window.evolveStartBasketballDrill = async function (drillId, activityCtx) {
       if (!drillId) return;
       try {
@@ -37378,11 +37481,21 @@
           if (activityCtx.scheduled_day) startPayload.scheduled_day = String(activityCtx.scheduled_day);
           if (activityCtx.scheduled_title) startPayload.scheduled_title = String(activityCtx.scheduled_title);
         }
-        var started = await api('/app/training/sessions/basketball/start', {
-          method: 'POST',
-          body: JSON.stringify(startPayload)
-        });
+        var started;
+        try {
+          started = await api('/app/training/sessions/basketball/start', {
+            method: 'POST',
+            body: JSON.stringify(startPayload)
+          });
+        } catch (startErr) {
+          await window.evolveRenderActiveBasketballBanner();
+          notify(startErr.message || 'Masz już aktywną sesję koszykarską.', 'error');
+          return;
+        }
         var bballSession = started.session;
+        if (typeof window.evolveRenderActiveBasketballBanner === 'function') {
+          window.evolveRenderActiveBasketballBanner();
+        }
         if (typeof window.loadBasketballDevelopmentPlan === 'function') {
           window.loadBasketballDevelopmentPlan();
         }
@@ -37452,7 +37565,11 @@
             '<h3 style="margin:4px 0 0;color:#fff;font-size:18px;font-weight:800;">' + esc(drill.name || 'Drill koszykarski') + '</h3>' +
             '<div style="font-size:12px;color:#94a3b8;margin-top:4px;">' + esc(drill.sets || '') + (drill.repetitions ? ' · ' + esc(drill.repetitions) : '') + (drill.duration ? ' · ' + esc(drill.duration) : '') + '</div>' +
             planLinkHtml + '</div>' +
-            '<button type="button" id="bballCloseBtn" style="padding:6px 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cbd5e1;cursor:pointer;font-size:12px;">Zamknij</button></div>' +
+            '<div style="display:flex;gap:8px;align-items:center;">' +
+            ((!isCompleted && results.length === 0)
+              ? '<button type="button" id="bballCancelBtn" style="padding:6px 12px;border-radius:10px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#fca5a5;cursor:pointer;font-size:12px;font-weight:700;">✕ Anuluj sesję</button>'
+              : '') +
+            '<button type="button" id="bballCloseBtn" style="padding:6px 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cbd5e1;cursor:pointer;font-size:12px;">Zamknij</button></div></div>' +
             '<div style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
             '<div style="font-size:12px;color:#f8fafc;"><strong>Cel:</strong> ' + esc(drill.goal || '—') + '</div>' +
             '<div style="font-size:11px;color:#94a3b8;margin-top:4px;"><strong>Sprzęt:</strong> ' + esc((drill.equipment || []).join(', ') || 'brak') + ' · <strong>Pomiar:</strong> ' + esc(drill.measurement || '—') + '</div>' +
@@ -37475,7 +37592,18 @@
             loggedHtml + '</div>';
 
           document.body.appendChild(modal);
-          document.getElementById('bballCloseBtn')?.addEventListener('click', function () { modal.remove(); });
+          document.getElementById('bballCancelBtn')?.addEventListener('click', function () {
+            window.evolveCancelBasketballSession(bballSession.id);
+          });
+          document.getElementById('bballCloseBtn')?.addEventListener('click', function () {
+            modal.remove();
+            if (typeof window.evolveRenderActiveBasketballBanner === 'function') {
+              window.evolveRenderActiveBasketballBanner();
+            }
+            if (bballSession.status === 'active') {
+              notify('Sesja drilla pozostaje aktywna — możesz ją wznowić lub zakończyć powyżej.', 'info');
+            }
+          });
           var form = document.getElementById('bballResultForm');
           if (form) {
             form.addEventListener('submit', async function (ev) {
@@ -37519,6 +37647,7 @@
                 bballSession = refreshed.session;
                 bballClientId = 'bball_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
                 renderBballModal();
+                if (typeof window.evolveRenderActiveBasketballBanner === 'function') await window.evolveRenderActiveBasketballBanner();
                 if (typeof window.syncSportHistory === 'function') await window.syncSportHistory(true);
                 if (typeof window.syncSportRatings === 'function') await window.syncSportRatings(true);
                 if (typeof window.loadSportGoalsList === 'function') await window.loadSportGoalsList();
@@ -37541,6 +37670,7 @@
               });
               bballSession = done.session;
               renderBballModal();
+              if (typeof window.evolveRenderActiveBasketballBanner === 'function') await window.evolveRenderActiveBasketballBanner();
               if (typeof _pcRenderTrainingSessionHistory === 'function') await _pcRenderTrainingSessionHistory();
               if (typeof loadTodayData === 'function') await loadTodayData();
               if (typeof window.loadBasketballDevelopmentPlan === 'function') await window.loadBasketballDevelopmentPlan();
@@ -40477,19 +40607,30 @@
       if (!entry) return;
 
       var isMeasurement = entry.value != null;
-      var isHandle = entry.errors != null || String(entry.drill_category || '').toLowerCase() === 'handle';
-      var hasPct = !isMeasurement && entry.accuracy_pct != null;
+      var isHandle = entry.result_type === 'ball_handling' || entry.errors != null || String(entry.drill_category || '').toLowerCase() === 'handle';
+      var hasPct = !isMeasurement && !isHandle && entry.accuracy_pct != null && entry.total_attempts > 0;
       var sourceLabel = entry.source === 'test'
         ? 'Test diagnostyczny'
         : (entry.source === 'training_basketball' ? 'Sesja z biblioteki drilli' : 'Wpis własny');
       var mainValue = isMeasurement
         ? (entry.value + ' ' + (entry.unit === 'seconds' ? 's' : (entry.unit || 'cm')))
-        : (hasPct ? (entry.accuracy_pct + '%') : 'Zapisano');
-      var subValue = isMeasurement
-        ? (entry.unit === 'seconds' ? 'Czas' : 'Pomiar')
         : isHandle
-          ? ((entry.errors || 0) + ' bł. / ' + (entry.total_attempts || 0) + ' prób')
-          : (entry.total_attempts ? ((entry.success_count || 0) + ' / ' + entry.total_attempts + ' trafień') : 'Nie podano');
+          ? (entry.total_attempts > 0 ? (entry.total_attempts + ' powt.') : (entry.errors != null ? (entry.errors + ' bł.') : 'Zapisano'))
+          : (hasPct ? (entry.accuracy_pct + '%') : 'Brak %');
+      var subValue = isMeasurement
+        ? ([
+            entry.unit === 'seconds' ? 'Czas' : 'Pomiar',
+            entry.errors != null ? (entry.errors + ' bł.') : null,
+            entry.total_attempts > 0 ? (entry.total_attempts + ' powt.') : null,
+          ].filter(Boolean).join(' · '))
+        : isHandle
+          ? ([
+              entry.errors != null ? (entry.errors + ' bł.') : null,
+              entry.total_attempts > 0 ? (entry.total_attempts + ' powt.') : 'brak liczby prób (brak podstawy do %)',
+            ].filter(Boolean).join(' · '))
+          : (entry.total_attempts > 0
+              ? ((entry.success_count || 0) + ' / ' + entry.total_attempts + ' trafień')
+              : 'Brak liczby prób — brak danych do skuteczności');
 
       var historySummaryHtml = '<p class="text-xs text-gray-500">Brak wystarczającej historii tego ćwiczenia do wyliczenia wiarygodnego trendu.</p>';
       if (hasPct) {
@@ -40587,10 +40728,10 @@
       container.innerHTML = filtered.map(function (r, i) {
         var rowId = String(r.id || ('idx_' + i));
         var isMeasurement = r.value != null;
-        var isHandle = r.errors != null || String(r.drill_category || '').toLowerCase() === 'handle';
-        var hasPct = !isMeasurement && r.accuracy_pct != null;
+        var isHandle = r.result_type === 'ball_handling' || r.errors != null || String(r.drill_category || '').toLowerCase() === 'handle';
+        var hasPct = !isMeasurement && !isHandle && r.accuracy_pct != null && r.total_attempts > 0;
         var acc = hasPct ? r.accuracy_pct : 0;
-        var c = isMeasurement ? '#38bdf8' : (!hasPct ? '#c4b5fd' : (acc >= 75 ? '#34d399' : acc >= 55 ? '#fbbf24' : '#f87171'));
+        var c = isMeasurement ? '#38bdf8' : (isHandle ? '#a78bfa' : (!hasPct ? '#94a3b8' : (acc >= 75 ? '#34d399' : acc >= 55 ? '#fbbf24' : '#f87171')));
         var type = isMeasurement
           ? (r.unit === 'seconds' ? '⚡ Czas' : (r.unit === 'm' ? '📏 Dystans' : '🦘 Pomiar'))
           : isHandle
@@ -40598,12 +40739,21 @@
             : (r.source === 'test' ? '🧪 Test' : (r.source === 'training_basketball' ? '🏀 Drill' : ((r.drill_name || '').toLowerCase().includes('seria') ? '🎯 Rzuty' : '🏋️ Drill')));
         var mainStat = isMeasurement
           ? escapeAthlete(r.value + ' ' + (r.unit === 'seconds' ? 's' : (r.unit || 'cm')))
-          : (hasPct ? (acc + '%') : 'Zapisano');
-        var subStat = isMeasurement
-          ? (r.unit === 'seconds' ? 'Czas' : 'Pomiar')
           : isHandle
-            ? ((r.errors || 0) + ' bł. / ' + (r.total_attempts || 0))
-            : (r.total_attempts ? ((r.success_count || 0) + '/' + r.total_attempts) : (r.notes ? 'Notatka' : 'Sesja'));
+            ? (r.total_attempts > 0 ? (r.total_attempts + ' powt.') : (r.errors != null ? (r.errors + ' bł.') : 'Zapisano'))
+            : (hasPct ? (acc + '%') : 'Brak %');
+        var subStat = isMeasurement
+          ? ([
+              r.unit === 'seconds' ? 'Czas' : 'Pomiar',
+              r.errors != null ? (r.errors + ' bł.') : null,
+              r.total_attempts > 0 ? (r.total_attempts + ' powt.') : null,
+            ].filter(Boolean).join(' · '))
+          : isHandle
+            ? ([
+                r.errors != null ? (r.errors + ' bł.') : null,
+                r.total_attempts > 0 ? (r.total_attempts + ' powt.') : 'brak prób',
+              ].filter(Boolean).join(' · '))
+            : (r.total_attempts > 0 ? ((r.success_count || 0) + '/' + r.total_attempts) : (r.notes ? 'Notatka' : 'Brak prób'));
         var checkedAttr = _selectedSportLogIds[rowId] ? ' checked' : '';
         return '<div role="button" tabindex="0" onclick="openSportLogDetailModal(\'' + escapeAthlete(rowId) + '\')" class="glass rounded-2xl p-3.5 min-h-[155px] flex flex-col justify-between gap-2 cursor-pointer hover:border-cyan-400/40 transition-all" style="border:1px solid rgba(255,255,255,.08);" data-log-id="' + escapeAthlete(rowId) + '">'
           + '<div class="flex items-center justify-between gap-1.5">'
@@ -40981,6 +41131,7 @@
               source: attempt.source,
               drill_id: attempt.drill_id || null,
               session_id: attempt.session_id || null,
+              result_type: attempt.result_type || null,
               drill_name: attempt.drill_name || attempt.category,
               drill_category: attempt.category,
               drill_sport: 'koszykówka',
@@ -40991,26 +41142,34 @@
               notes: attempt.notes,
               logged_at: attempt.created_at,
             };
-            if (attempt.made != null) {
-              remote.push(Object.assign(base, {
-                success_count: attempt.made,
-                total_attempts: attempt.attempts || 0,
-                accuracy_pct: attempt.attempts ? Math.round(attempt.made / attempt.attempts * 100) : 0,
-              }));
-            } else if (attempt.errors != null || attempt.category === 'handle') {
-              var errs = attempt.errors || 0;
-              var atts = attempt.attempts || 0;
+            var hasValidDenom = attempt.attempts != null && Number(attempt.attempts) > 0;
+            var isHandleAttempt = attempt.result_type === 'ball_handling' || attempt.category === 'handle';
+            if (isHandleAttempt || (attempt.errors != null && attempt.made == null)) {
+              var errs = attempt.errors != null ? Number(attempt.errors) : null;
+              var atts = hasValidDenom ? Number(attempt.attempts) : null;
               remote.push(Object.assign(base, {
                 errors: errs,
-                success_count: Math.max(0, atts - errs),
                 total_attempts: atts,
-                accuracy_pct: atts ? Math.round((1 - errs / atts) * 100) : 0,
+                value: attempt.time_seconds != null ? attempt.time_seconds : (attempt.distance_meters != null ? attempt.distance_meters : null),
+                unit: attempt.time_seconds != null ? 'seconds' : (attempt.distance_meters != null ? 'm' : null),
+                time_seconds: attempt.time_seconds != null ? attempt.time_seconds : null,
+                accuracy_pct: null,
+              }));
+            } else if (attempt.made != null) {
+              remote.push(Object.assign(base, {
+                success_count: attempt.made,
+                total_attempts: hasValidDenom ? Number(attempt.attempts) : null,
+                accuracy_pct: hasValidDenom ? Math.round(attempt.made / attempt.attempts * 100) : null,
+                errors: attempt.errors != null ? attempt.errors : null,
+                time_seconds: attempt.time_seconds != null ? attempt.time_seconds : null,
               }));
             } else if (attempt.time_seconds != null) {
               remote.push(Object.assign(base, {
                 value: attempt.time_seconds,
                 unit: 'seconds',
-                total_attempts: attempt.attempts || 0,
+                time_seconds: attempt.time_seconds,
+                total_attempts: hasValidDenom ? Number(attempt.attempts) : null,
+                errors: attempt.errors != null ? attempt.errors : null,
                 accuracy_pct: null,
               }));
             } else if (attempt.distance_meters != null) {

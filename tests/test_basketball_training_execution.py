@@ -448,6 +448,8 @@ def test_basketball_result_summary_formatter_labels():
     assert match is not None, "_formatBasketballAttemptSummary not found in index.html"
     fn_src = match.group(0)
 
+    import shutil
+    import subprocess
     node_bin = shutil.which("node")
     assert node_bin is not None, "node is required to test JS formatter"
 
@@ -525,4 +527,200 @@ def test_basketball_result_summary_formatter_labels():
     proc = subprocess.run([node_bin, "-e", script], capture_output=True, text=True, check=False)
     assert proc.returncode == 0, f"JS formatter mismatch: {proc.stdout} {proc.stderr}"
     assert f"OK {len(cases)}" in proc.stdout
+
+
+def test_basketball_session_lifecycle_active_resume_cancel_and_plan_link():
+    """Verify active basketball session discovery, resume, empty-session cancel, data-loss guard, and dev-plan link."""
+    _, headers = _seed_user("Lifecycle")
+    drills = list_basketball_drills()
+    drill_a = next(d for d in drills if d["result_type"] == "ball_handling")
+    drill_b = next(d for d in drills if d["result_type"] == "shooting")
+
+    # 1. Initially no active basketball session
+    empty_active = client.get("/app/training/sessions/basketball/active", headers=headers)
+    assert empty_active.status_code == 200
+    assert empty_active.json() == {"has_active": False, "session": None}
+
+    # 2. Start drill A (e.g. user closes modal without logging) -> active endpoint exposes it
+    start_a = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": drill_a["id"]},
+    )
+    assert start_a.status_code == 200
+    sess_a_id = start_a.json()["session"]["id"]
+
+    active_res = client.get("/app/training/sessions/basketball/active", headers=headers)
+    assert active_res.status_code == 200
+    assert active_res.json()["has_active"] is True
+    assert active_res.json()["session"]["id"] == sess_a_id
+    assert active_res.json()["session"]["drill_results"] == []
+
+    # Starting another drill B while A is active is blocked, but resuming A works
+    blocked_b = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": drill_b["id"]},
+    )
+    assert blocked_b.status_code == 409
+
+    resumed_a = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": drill_a["id"]},
+    )
+    assert resumed_a.status_code == 200
+    assert resumed_a.json()["status"] == "resumed"
+    assert resumed_a.json()["session"]["id"] == sess_a_id
+
+    # 3. Cancel empty session A -> succeeds and allows starting drill B linked to development plan
+    cancel_a = client.post(f"/app/training/sessions/{sess_a_id}/cancel", headers=headers)
+    assert cancel_a.status_code == 200
+    assert cancel_a.json()["status"] == "cancelled"
+
+    assert client.get("/app/training/sessions/basketball/active", headers=headers).json()["has_active"] is False
+
+    plan_res = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert plan_res.status_code == 200
+    dev_plan = plan_res.json()["development_plan"]
+    planned_item = next(it for it in dev_plan["plan"]["weekly_schedule"] if it.get("drills"))
+    planned_drill = planned_item["drills"][0]
+
+    start_b = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={
+            "drill_id": planned_drill["drill_id"],
+            "development_plan_id": dev_plan["id"],
+            "scheduled_activity_id": planned_item["activity_id"],
+            "scheduled_day": planned_item["day"],
+            "scheduled_title": planned_item["title"],
+        },
+    )
+    assert start_b.status_code == 200
+    sess_b_id = start_b.json()["session"]["id"]
+
+    # Log a valid result on session B -> cancel must now be blocked (409) to preserve data
+    b_drill = next(d for d in drills if d["id"] == planned_drill["drill_id"])
+    b_fields = (b_drill.get("result_schema") or {}).get("fields") or []
+    metrics_b = {}
+    for f in b_fields:
+        if f["name"] == "attempts":
+            metrics_b["attempts"] = 20
+        elif f["name"] == "made":
+            metrics_b["made"] = 14
+        elif f.get("type") == "int":
+            metrics_b[f["name"]] = int(f.get("min") or 5)
+        elif f.get("type") == "float":
+            metrics_b[f["name"]] = float(f.get("min") or 12.0)
+    if not metrics_b:
+        metrics_b = {"duration_seconds": 120}
+
+    logged_b = client.post(
+        f"/app/training/sessions/{sess_b_id}/basketball-results",
+        headers=headers,
+        json={"drill_id": planned_drill["drill_id"], "client_id": "life-b-1", "metrics": metrics_b},
+    )
+    assert logged_b.status_code == 200
+
+    cancel_blocked = client.post(f"/app/training/sessions/{sess_b_id}/cancel", headers=headers)
+    assert cancel_blocked.status_code == 409
+
+    # Completing B preserves results, clears active banner, and updates development plan execution
+    comp_b = client.post(
+        f"/app/training/sessions/{sess_b_id}/complete",
+        headers=headers,
+        json={"final_rpe": 7, "notes": "Ukończono po wznowieniu"},
+    )
+    assert comp_b.status_code == 200
+    assert client.get("/app/training/sessions/basketball/active", headers=headers).json()["has_active"] is False
+
+    after_plan = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]
+    assert planned_item["activity_id"] in after_plan["execution"]["completed_activity_ids"]
+    assert after_plan["execution"]["completed_sessions"] == 1
+
+
+def test_ball_handling_reps_errors_time_and_no_artificial_accuracy():
+    """Ball handling supports reps+errors+time, and never fabricates 0% or 0-attempt denominators."""
+    _, headers = _seed_user("CrossoverMetrics")
+    crossover = next(d for d in list_basketball_drills() if d["id"] == "bball_stationary_crossover")
+    assert crossover["result_type"] == "ball_handling"
+    field_names = [f["name"] for f in crossover["result_schema"]["fields"]]
+    assert field_names == ["attempts", "errors", "time_seconds"]
+
+    # Case 1: Crossover logged with 24.5s and 2 errors (no attempts) -> no artificial 0% in analytics or UI
+    s1 = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": crossover["id"]},
+    ).json()["session"]["id"]
+    r1 = client.post(
+        f"/app/training/sessions/{s1}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": crossover["id"],
+            "client_id": "cross-time-err",
+            "metrics": {"time_seconds": 24.5, "errors": 2},
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.json()["result"]["time_seconds"] == 24.5
+    assert r1.json()["result"]["errors"] == 2
+    assert r1.json()["result"]["attempts"] is None
+    client.post(f"/app/training/sessions/{s1}/complete", headers=headers, json={"final_rpe": 6, "notes": ""})
+
+    # Case 2: Ball handling logged with reps + errors + time
+    s2 = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={"drill_id": crossover["id"]},
+    ).json()["session"]["id"]
+    r2 = client.post(
+        f"/app/training/sessions/{s2}/basketball-results",
+        headers=headers,
+        json={
+            "drill_id": crossover["id"],
+            "client_id": "cross-reps-err-time",
+            "metrics": {"attempts": 30, "errors": 2, "time_seconds": 21.0},
+        },
+    )
+    assert r2.status_code == 200
+    assert r2.json()["result"]["attempts"] == 30
+    assert r2.json()["result"]["errors"] == 2
+    assert r2.json()["result"]["time_seconds"] == 21.0
+    client.post(f"/app/training/sessions/{s2}/complete", headers=headers, json={"final_rpe": 6, "notes": ""})
+
+    analytics = client.get("/app/basketball/analytics", headers=headers).json()
+    drills_list = analytics["drills"].get("drills", []) if isinstance(analytics["drills"], dict) else analytics["drills"]
+    cross_group = next(d for d in drills_list if d["drill_id"] == crossover["id"])
+    for hist_item in cross_group["history"]:
+        assert hist_item["accuracy_pct"] is None
+
+    # Verify JS formatter and history/logs rendering never show "0%" or "/ 0" for time+errors ball handling
+    html = Path("index.html").read_text(encoding="utf-8")
+    assert "evolveRenderActiveBasketballBanner" in html
+    assert "/app/training/sessions/basketball/active" in html
+    assert "/cancel" in html
+    assert "brak podstawy do %" in html
+
+    import shutil
+    import subprocess
+    node_bin = shutil.which("node")
+    if node_bin:
+        start_marker = "window._formatBasketballAttemptSummary = function (r) {"
+        start = html.index(start_marker)
+        end = html.index("    window.evolveFetchActiveBasketballSession", start)
+        fn_src = html[start:end].strip()
+        script = (
+            "const window = {};\n"
+            + fn_src
+            + "\nconst s = window._formatBasketballAttemptSummary({result_type:'ball_handling', time_seconds:24.5, errors:2});"
+            + "\nif (s.includes('0%') || s.includes('/0') || !s.includes('24.5 s') || !s.includes('2 błędów')) { console.error(s); process.exit(1); }"
+            + "\nconst s2 = window._formatBasketballAttemptSummary({result_type:'ball_handling', attempts:30, errors:2, time_seconds:21.0});"
+            + "\nif (!s2.includes('30 powt.') || !s2.includes('21 s') || !s2.includes('2 błędów')) { console.error(s2); process.exit(1); }"
+            + "\nconsole.log('OK');\n"
+        )
+        proc = subprocess.run([node_bin, "-e", script], capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, f"JS formatter failed: {proc.stdout} {proc.stderr}"
+
 
