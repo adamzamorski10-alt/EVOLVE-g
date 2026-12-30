@@ -515,6 +515,21 @@ def test_trening_tab_navigation_with_stale_and_valid_plan(live_session_ui_server
         ))
         page.route(re.compile(r".*/app/plan/current"), handle_plan_current)
         page.route(re.compile(r".*/app/training/sessions/start"), handle_session_start)
+        page.route(re.compile(r".*/app/training/today"), lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"active_session_id": None, "plan_stale": plan_state["stale"], "exercises": []}),
+        ))
+        page.route(re.compile(r".*/app/basketball/development-plan$"), lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"has_plan": False, "development_plan": None}),
+        ))
+        page.route(re.compile(r".*/app/training/sessions/basketball/active"), lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"has_active": False, "session": None}),
+        ))
 
         page.goto(f"{live_session_ui_server}/", wait_until="load")
         page.wait_for_function("() => typeof window.evolveOpenTrainingTab === 'function'", timeout=10000)
@@ -531,14 +546,14 @@ def test_trening_tab_navigation_with_stale_and_valid_plan(live_session_ui_server
         }}""")
         page.wait_for_selector('a[data-tab="live-workout"]', state="visible", timeout=10000)
 
-        # 1. With stale plan: clicking sidebar Trening enters Trening view and shows warning + CTA
+        # 1. With stale plan: clicking sidebar Trening enters Trening view (#tab-live-workout) and shows warning + CTA
         page.locator('a[data-tab="live-workout"]').click()
-        page.wait_for_selector("#panel-trening-plan.active", timeout=10000)
-        page.wait_for_selector("#planStatusBanner", timeout=10000)
+        page.wait_for_selector("#tab-live-workout:not(.hidden)", timeout=10000)
+        page.wait_for_selector("#treningPlanStatusBannerBox", timeout=10000)
 
-        banner_text = page.locator("#planStatusBanner").inner_text()
+        banner_text = page.locator("#treningPlanStatusBannerBox").inner_text()
         assert "nieaktualny" in banner_text.lower()
-        assert page.locator("#planStatusRegenerateBtn").is_visible()
+        assert page.locator("#treningPlanRegenerateBtn").is_visible()
 
         # 2. Starting workout on stale plan is still blocked
         page.evaluate("async () => { await window.evolveStartTraining(); }")
@@ -547,11 +562,11 @@ def test_trening_tab_navigation_with_stale_and_valid_plan(live_session_ui_server
 
         # 3. With valid (non-stale) plan: banner clears and workout start works
         plan_state["stale"] = False
-        page.evaluate("async () => { await refreshPlanStatus(); renderPlanStatusBanner(); renderPlanTraining(); }")
-        assert page.locator("#planStatusBanner").count() == 0
+        page.evaluate("async () => { await window.renderTreningHub(true); }")
+        assert page.locator("#treningPlanStatusBannerBox").count() == 0
 
         page.locator('a[data-tab="live-workout"]').click()
-        page.wait_for_selector("#panel-trening-plan.active", timeout=10000)
+        page.wait_for_selector("#tab-live-workout:not(.hidden)", timeout=10000)
         page.evaluate("async () => { await window.evolveStartTraining(); }")
         assert len(start_calls) == 1
         page.wait_for_selector("#liveWorkoutModal", timeout=10000)

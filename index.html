@@ -4203,14 +4203,14 @@
                 onmouseout="this.style.background='rgba(0,229,255,0.08)'">
                 🛒 Lista Zakupów
               </button>
-              <button id="heroStartTrainingBtn" onclick="window.evolveStartTraining()"
+              <button id="heroStartTrainingBtn" onclick="window.evolveOpenTrainingTab()"
                 style="
                 display:flex;align-items:center;gap:6px;
                 font-size:12px;font-weight:800;padding:8px 16px;border-radius:12px;
                 background:linear-gradient(135deg,rgba(0,229,255,0.2),rgba(124,58,237,0.25));border:1px solid rgba(0,229,255,0.4);color:#00e5ff;cursor:pointer;transition:all .2s;"
                 onmouseover="this.style.background='linear-gradient(135deg,rgba(0,229,255,0.3),rgba(124,58,237,0.35))'"
                 onmouseout="this.style.background='linear-gradient(135deg,rgba(0,229,255,0.2),rgba(124,58,237,0.25))'">
-                ▶ Rozpocznij Trening
+                🏋️ Przejdź do Treningu
               </button>
               <div
                 style="display:flex;align-items:center;gap:4px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:4px;">
@@ -4736,11 +4736,11 @@
                         </div>
                       </div>
                       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <button id="planStartWorkoutBtn" type="button" onclick="window.evolveStartTraining()"
+                        <button id="planStartWorkoutBtn" type="button" onclick="window.evolveOpenTrainingTab()"
                           class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all"
                           style="background:linear-gradient(135deg,rgba(0,229,255,0.22),rgba(124,58,237,0.22));border:1px solid rgba(0,229,255,0.45);color:#00e5ff;box-shadow:0 0 16px rgba(0,229,255,0.15);"
-                          title="Uruchom Live Workout Runner do notowania serii, powtórzeń i ciężarów">
-                          ▶ Rozpocznij trening
+                          title="Przejdź do zakładki Trening, aby wykonać zaplanowaną sesję">
+                          🏋️ Wykonaj w Treningu
                         </button>
                         <button type="button" onclick="openAddExerciseToDay()"
                           class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all"
@@ -4818,6 +4818,30 @@
                           </p>
                         </div>
                       </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Plan > Plan sportowy (kanoniczne zarządzanie planem rozwoju koszykówki) -->
+              <div class="plan-tab-panel" id="panel-trening-sport">
+                <div class="space-y-5" id="basketballDevPlanRoot">
+                  <div class="flex items-start justify-between gap-4 flex-wrap">
+                    <div>
+                      <p class="text-[11px] font-bold uppercase tracking-[0.18em]" style="color:var(--cyan);">Koszykówka · Cykl 4–8 tygodni</p>
+                      <h2 class="text-2xl font-extrabold text-white mt-1" style="font-family:'Syne',sans-serif;">Plan rozwoju zawodnika</h2>
+                      <p class="text-xs mt-1" style="color:var(--muted);">Indywidualny kierunek, priorytety, tygodniowy harmonogram i adaptacja na podstawie wyników.</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <button type="button" onclick="showTab('sport')" class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold">← Wróć do Sportu</button>
+                      <button type="button" id="bballDevPlanWizardBtn" onclick="openBasketballDevPlanWizard()" class="btn-neon px-4 py-2 rounded-xl text-xs font-bold">Kreator planu</button>
+                      <button type="button" id="bballDevPlanReviewBtn" onclick="runBasketballWeeklyReview()" class="btn-ghost px-4 py-2 rounded-xl text-xs font-bold hidden">Przegląd tygodniowy</button>
+                    </div>
+                  </div>
+                  <div id="basketballDevPlanStatus" class="text-xs text-gray-400"></div>
+                  <div id="basketballDevPlanContent" class="space-y-4">
+                    <div class="glass rounded-2xl p-6 text-center">
+                      <p class="text-sm text-gray-300">Ładowanie planu rozwoju...</p>
                     </div>
                   </div>
                 </div>
@@ -5018,29 +5042,6 @@
 
                   <div id="sportGoalsFullContainer" class="space-y-4">
                     <div class="glass rounded-3xl p-6 text-xs text-gray-400">Ładowanie celów…</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Sport > Plan rozwoju -->
-              <div class="plan-tab-panel" id="panel-sport-rozwoj">
-                <div class="space-y-5" id="basketballDevPlanRoot">
-                  <div class="flex items-start justify-between gap-4 flex-wrap">
-                    <div>
-                      <p class="text-[11px] font-bold uppercase tracking-[0.18em]" style="color:var(--cyan);">Koszykówka · Cykl 4–8 tygodni</p>
-                      <h2 class="text-2xl font-extrabold text-white mt-1" style="font-family:'Syne',sans-serif;">Plan rozwoju zawodnika</h2>
-                      <p class="text-xs mt-1" style="color:var(--muted);">Indywidualny kierunek, priorytety, tygodniowy harmonogram i adaptacja na podstawie wyników.</p>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <button type="button" id="bballDevPlanWizardBtn" onclick="openBasketballDevPlanWizard()" class="btn-neon px-4 py-2 rounded-xl text-xs font-bold">Kreator planu</button>
-                      <button type="button" id="bballDevPlanReviewBtn" onclick="runBasketballWeeklyReview()" class="btn-ghost px-4 py-2 rounded-xl text-xs font-bold hidden">Przegląd tygodniowy</button>
-                    </div>
-                  </div>
-                  <div id="basketballDevPlanStatus" class="text-xs text-gray-400"></div>
-                  <div id="basketballDevPlanContent" class="space-y-4">
-                    <div class="glass rounded-2xl p-6 text-center">
-                      <p class="text-sm text-gray-300">Ładowanie planu rozwoju...</p>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -5627,6 +5628,38 @@
         </div>
 
       </section>
+
+      <!-- ======= TRENING (WYKONYWANIE PLANÓW) ======= -->
+      <section id="tab-live-workout" class="hidden space-y-5">
+        <div class="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-[0.15em] mb-1" style="color:var(--cyan);">Centrum realizacji</p>
+            <h2 class="text-2xl md:text-3xl font-extrabold text-white" style="font-family:'Syne',sans-serif;">🏋️ Trening</h2>
+            <p class="text-xs mt-1" style="color:var(--muted);">Wykonywanie zaplanowanych treningów siłowych i sportowych, harmonogram tygodnia oraz aktywne sesje.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="showTab('training')" class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold">📅 Plan siłowy</button>
+            <button type="button" onclick="showTab('plan'); switchPlanTab('trening', 'sport');" class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold">🏀 Plan sportowy</button>
+            <button type="button" onclick="showTab('sport'); switchPlanTab('sport', 'drille');" class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold">🎯 Drille</button>
+          </div>
+        </div>
+
+        <div id="treningActiveSessionsContainer" class="space-y-3"></div>
+        <div id="treningPlanStatusBanner"></div>
+
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Harmonogram tygodnia</span>
+            <button type="button" onclick="window.treningSelectToday && window.treningSelectToday()" class="btn-ghost px-3 py-1 rounded-lg text-[11px] font-bold text-cyan-300">📍 Dzisiaj</button>
+          </div>
+          <div id="treningWeekStrip" class="grid grid-cols-7 gap-2"></div>
+        </div>
+
+        <div id="treningDayContent" class="space-y-4">
+          <div class="glass rounded-2xl p-6 text-center text-sm text-gray-400">Ładowanie harmonogramu treningów…</div>
+        </div>
+      </section>
+
       <section id="tab-profile" class="hidden space-y-8">
 
         <!-- ── PAGE HEADER ── -->
@@ -13817,6 +13850,9 @@
       if (tabId === 'kuchnia') { kitchenInit(); }
       if (tabId === 'assessment') { if (typeof window.loadEvolveAssessment === 'function') window.loadEvolveAssessment(); }
       if (tabId === 'recovery') { if (typeof window.loadEvolveRecoveryTab === 'function') window.loadEvolveRecoveryTab(); }
+      if (tabId === 'live-workout' || tabId === 'trening-exec') {
+        if (typeof window.renderTreningHub === 'function') window.renderTreningHub();
+      }
       if (tabId === 'my-day') {
         // Jeśli profil nie ma planu — najpierw zsynchronizuj z backendu
         var _p = (typeof getCurrentProfile === 'function') ? getCurrentProfile() : null;
@@ -13844,7 +13880,8 @@
         { id: 'biblioteka', icon: '📚', label: 'Biblioteka Posiłków' },
       ],
       trening: [
-        { id: 'plan', icon: '📅', label: 'Mój Plan' },
+        { id: 'plan', icon: '💪', label: 'Plan siłowy' },
+        { id: 'sport', icon: '🏀', label: 'Plan sportowy' },
         { id: 'atlas', icon: '📖', label: 'Atlas Ćwiczeń' },
       ],
       sport: [
@@ -13923,7 +13960,9 @@
         if (sub === 'drills') sub = 'drille';
         if (sub === 'info' || sub === 'court' || sub === 'boisko') sub = 'informacje';
         if (sub === 'goals' || sub === 'goal') sub = 'cele';
-        if (sub === 'plan' || sub === 'development' || sub === 'dev') sub = 'rozwoj';
+        if (sub === 'plan' || sub === 'development' || sub === 'dev' || sub === 'rozwoj') {
+          return switchPlanTab('trening', 'sport');
+        }
         if (sub === 'games' || sub === 'matches') sub = 'mecze';
         if (sub === 'stats') sub = 'statystyki';
         if (sub === 'logs' || sub === 'log') sub = 'logi';
@@ -14058,11 +14097,11 @@
               if (typeof window.loadBasketballGames === 'function') window.loadBasketballGames();
             }, 50);
           }
-          if (sub === 'rozwoj') {
-            setTimeout(() => {
-              if (typeof window.loadBasketballDevelopmentPlan === 'function') window.loadBasketballDevelopmentPlan();
-            }, 50);
-          }
+        }
+        if (cat === 'trening' && sub === 'sport') {
+          setTimeout(() => {
+            if (typeof window.loadBasketballDevelopmentPlan === 'function') window.loadBasketballDevelopmentPlan();
+          }, 50);
         }
         if (cat === 'dieta') {
           if (sub === 'biblioteka') {
@@ -37045,6 +37084,8 @@
         return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
       });
     }
+    window.esc = esc;
+    window.api = api;
     function num(value, fallback) {
       var n = Number(value);
       return Number.isFinite(n) ? n : fallback;
@@ -37391,6 +37432,9 @@
         document.getElementById('evolveBasketballExecutionModal')?.remove();
         await window.evolveRenderActiveBasketballBanner();
         if (typeof window.loadBasketballDevelopmentPlan === 'function') await window.loadBasketballDevelopmentPlan();
+        if (typeof window.renderTreningHub === 'function' && !document.getElementById('tab-live-workout')?.classList.contains('hidden')) {
+          await window.renderTreningHub();
+        }
         notify('✓ Pusta sesja koszykarska została anulowana', 'success');
       } catch (err) {
         notify(err.message || 'Nie udało się anulować sesji.', 'error');
@@ -37409,6 +37453,9 @@
         if (typeof _pcRenderTrainingSessionHistory === 'function') await _pcRenderTrainingSessionHistory();
         if (typeof loadTodayData === 'function') await loadTodayData();
         if (typeof window.loadBasketballDevelopmentPlan === 'function') await window.loadBasketballDevelopmentPlan();
+        if (typeof window.renderTreningHub === 'function' && !document.getElementById('tab-live-workout')?.classList.contains('hidden')) {
+          await window.renderTreningHub();
+        }
         if (typeof window.syncSportHistory === 'function') await window.syncSportHistory(true);
         if (typeof window.syncSportRatings === 'function') await window.syncSportRatings(true);
         if (typeof window.loadSportGoalsList === 'function') await window.loadSportGoalsList();
@@ -37434,12 +37481,7 @@
         ? ('Zapisano wyników: ' + results.length + ' (zakończ sesję, aby zachować je w historii)')
         : 'Brak zapisanych wyników — możesz wznowić albo anulować pustą sesję';
 
-      var targets = [
-        document.getElementById('planTrainingContainer'),
-        document.getElementById('sportDrillsContainer'),
-      ].filter(Boolean);
-
-      targets.forEach(function (container) {
+      function _buildBballBanner() {
         var banner = document.createElement('div');
         banner.setAttribute('data-bball-active-banner', '1');
         banner.className = 'rounded-2xl p-4 mb-4 flex items-center justify-between gap-3 flex-wrap';
@@ -37457,7 +37499,7 @@
             : '<button type="button" data-bball-cancel-btn class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold text-red-300">✕ Anuluj pustą sesję</button>') +
           '</div>';
         banner.querySelector('[data-bball-resume-btn]')?.addEventListener('click', function () {
-          if (drill.id) window.evolveStartBasketballDrill(drill.id);
+          if (drill.id) window.evolveStartBasketballDrill(drill.id, planLink || undefined);
         });
         banner.querySelector('[data-bball-finish-btn]')?.addEventListener('click', function () {
           window.evolveCompleteBasketballSession(active.id);
@@ -37465,15 +37507,24 @@
         banner.querySelector('[data-bball-cancel-btn]')?.addEventListener('click', function () {
           window.evolveCancelBasketballSession(active.id);
         });
-        container.parentNode.insertBefore(banner, container);
-      });
+        return banner;
+      }
+
+      // Nigdy nie renderuj karty sesji koszykarskiej w zakładce Plan siłowy (#planTrainingContainer).
+      var drillsTarget = document.getElementById('sportDrillsContainer');
+      if (drillsTarget && drillsTarget.parentNode) {
+        drillsTarget.parentNode.insertBefore(_buildBballBanner(), drillsTarget);
+      }
+      var treningTarget = document.getElementById('treningActiveSessionsContainer');
+      if (treningTarget) {
+        treningTarget.appendChild(_buildBballBanner());
+      }
       return active;
     };
 
     window.evolveStartBasketballDrill = async function (drillId, activityCtx) {
       if (!drillId) return;
       try {
-        if (typeof showTab === 'function') showTab('training');
         var startPayload = { drill_id: drillId };
         if (activityCtx && typeof activityCtx === 'object') {
           if (activityCtx.development_plan_id) startPayload.development_plan_id = String(activityCtx.development_plan_id);
@@ -37600,6 +37651,9 @@
             if (typeof window.evolveRenderActiveBasketballBanner === 'function') {
               window.evolveRenderActiveBasketballBanner();
             }
+            if (typeof window.renderTreningHub === 'function' && !document.getElementById('tab-live-workout')?.classList.contains('hidden')) {
+              window.renderTreningHub();
+            }
             if (bballSession.status === 'active') {
               notify('Sesja drilla pozostaje aktywna — możesz ją wznowić lub zakończyć powyżej.', 'info');
             }
@@ -37674,6 +37728,9 @@
               if (typeof _pcRenderTrainingSessionHistory === 'function') await _pcRenderTrainingSessionHistory();
               if (typeof loadTodayData === 'function') await loadTodayData();
               if (typeof window.loadBasketballDevelopmentPlan === 'function') await window.loadBasketballDevelopmentPlan();
+              if (typeof window.renderTreningHub === 'function' && !document.getElementById('tab-live-workout')?.classList.contains('hidden')) {
+                await window.renderTreningHub();
+              }
               if (typeof window.syncSportHistory === 'function') await window.syncSportHistory(true);
               if (typeof window.syncSportRatings === 'function') await window.syncSportRatings(true);
               if (typeof window.loadSportGoalsList === 'function') await window.loadSportGoalsList();
@@ -38488,14 +38545,244 @@
       };
     })();
 
-    window.evolveOpenTrainingTab = function () {
-      if (typeof showTab === 'function') showTab('training');
-      if (typeof getPlanStatus === 'function') {
-        getPlanStatus().then(function () {
-          if (typeof renderPlanStatusBanner === 'function') renderPlanStatusBanner();
-          if (typeof renderPlanTraining === 'function') renderPlanTraining();
-        });
+    var _treningHubState = {
+      selectedDayIndex: (new Date().getDay() + 6) % 7,
+      todayData: null,
+      devPlan: null,
+      planStatusResult: null,
+    };
+
+    window.treningSelectToday = function () {
+      _treningHubState.selectedDayIndex = (new Date().getDay() + 6) % 7;
+      if (typeof window._renderTreningHubBody === 'function') window._renderTreningHubBody();
+    };
+
+    window.treningSelectDay = function (idx) {
+      _treningHubState.selectedDayIndex = idx;
+      if (typeof window._renderTreningHubBody === 'function') window._renderTreningHubBody();
+    };
+
+    window.evolveResumeActiveStrengthSession = async function (sessionId) {
+      if (!sessionId) return;
+      try {
+        var res = await api('/app/training/sessions/' + encodeURIComponent(sessionId));
+        if (res && res.session && typeof window.openLiveWorkoutModal === 'function') {
+          window.openLiveWorkoutModal(res.session);
+        }
+      } catch (err) {
+        notify(err.message || 'Nie udało się wznowić sesji.', 'error');
       }
+    };
+
+    window._renderTreningHubBody = function () {
+      var weekStrip = document.getElementById('treningWeekStrip');
+      var dayContent = document.getElementById('treningDayContent');
+      var statusBanner = document.getElementById('treningPlanStatusBanner');
+      if (!weekStrip || !dayContent) return;
+
+      var shortDays = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz'];
+      var fullDays = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
+      var todayIdx = (new Date().getDay() + 6) % 7;
+      var selIdx = _treningHubState.selectedDayIndex;
+      if (selIdx < 0 || selIdx > 6) selIdx = todayIdx;
+
+      var p = (typeof getCurrentProfile === 'function') ? getCurrentProfile() : null;
+      var strengthPlanMap = (p && (p.trainingPlan || p.training_plan)) || {};
+      var backendDays = (_treningHubState.planStatusResult && _treningHubState.planStatusResult.plan && _treningHubState.planStatusResult.plan.plan && Array.isArray(_treningHubState.planStatusResult.plan.plan.days))
+        ? _treningHubState.planStatusResult.plan.plan.days
+        : [];
+      var devPlan = _treningHubState.devPlan;
+      var sportSchedule = (devPlan && devPlan.plan && Array.isArray(devPlan.plan.weekly_schedule)) ? devPlan.plan.weekly_schedule : [];
+      var exec = (devPlan && devPlan.execution) || {};
+      var completedActIds = Array.isArray(exec.completed_activity_ids) ? exec.completed_activity_ids : [];
+      var activeActIds = Array.isArray(exec.active_activity_ids) ? exec.active_activity_ids : [];
+
+      function _getStrengthExercisesForIdx(idx) {
+        var sKey = shortDays[idx];
+        var fKey = fullDays[idx];
+        if (Array.isArray(strengthPlanMap[sKey]) && strengthPlanMap[sKey].length > 0) return strengthPlanMap[sKey];
+        if (Array.isArray(strengthPlanMap[fKey]) && strengthPlanMap[fKey].length > 0) return strengthPlanMap[fKey];
+        var bDay = backendDays.find(function (d) { return d && (d.day === fKey || d.day === sKey); });
+        if (bDay && bDay.workout && Array.isArray(bDay.workout.exercises)) return bDay.workout.exercises;
+        return [];
+      }
+
+      function _getSportActivitiesForIdx(idx) {
+        var fKey = fullDays[idx];
+        var sKey = shortDays[idx];
+        return sportSchedule.filter(function (item) { return item && (item.day === fKey || item.day === sKey); });
+      }
+
+      // Status banner for strength plan (never blocks entering Trening)
+      if (statusBanner) {
+        var reason = (typeof planStatusBlockReason === 'function') ? planStatusBlockReason() : { blocked: false };
+        if (reason.blocked && reason.kind !== 'loading') {
+          var isErr = reason.kind === 'error';
+          statusBanner.innerHTML =
+            '<div id="treningPlanStatusBannerBox" class="rounded-xl p-4 flex items-start gap-3 flex-wrap ' +
+            (isErr ? 'bg-red-500/10 border border-red-500/30 text-red-200' : 'bg-amber-500/10 border border-amber-500/30 text-amber-200') + '">' +
+            '<span class="text-xl mt-0.5">' + (isErr ? '🚫' : '⚠️') + '</span>' +
+            '<div class="flex-1 min-w-0"><p class="text-sm font-semibold text-white">' + esc(reason.message) + '</p></div>' +
+            (reason.retry ? '<button type="button" onclick="window.renderTreningHub && window.renderTreningHub(true)" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-current">Ponów</button>' : '') +
+            ((reason.kind === 'stale' || reason.kind === 'equipment' || reason.kind === 'validation')
+              ? '<button type="button" id="treningPlanRegenerateBtn" onclick="showTab(\'training\'); if (typeof handleCreatePlanClick === \'function\') handleCreatePlanClick();" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-400/20 border border-amber-400/40 text-amber-100">✨ Wygeneruj plan ponownie</button>'
+              : '') +
+            '</div>';
+        } else {
+          statusBanner.innerHTML = '';
+        }
+      }
+
+      // Week strip
+      weekStrip.innerHTML = shortDays.map(function (sd, idx) {
+        var hasStrength = _getStrengthExercisesForIdx(idx).length > 0;
+        var hasSport = _getSportActivitiesForIdx(idx).length > 0;
+        var isSelected = idx === selIdx;
+        var isToday = idx === todayIdx;
+        var icons = (hasStrength ? '💪' : '') + (hasSport ? '🏀' : '') + (!hasStrength && !hasSport ? '🛌' : '');
+        return '<button type="button" data-trening-day="' + idx + '" onclick="window.treningSelectDay(' + idx + ')" class="rounded-xl p-2.5 text-center transition-all border ' +
+          (isSelected ? 'bg-cyan-500/15 border-cyan-400/50 text-white' : 'bg-white/[0.02] border-white/[0.06] text-gray-400 hover:text-white') + '">' +
+          '<div class="text-xs font-extrabold">' + esc(sd) + (isToday ? ' <span class="text-cyan-400">•</span>' : '') + '</div>' +
+          '<div class="text-xs mt-1">' + icons + '</div>' +
+          '</button>';
+      }).join('');
+
+      // Selected day content
+      var dayExercises = _getStrengthExercisesForIdx(selIdx);
+      var daySportActs = _getSportActivitiesForIdx(selIdx);
+      var hasAnyStrengthPlan = shortDays.some(function (_, idx) { return _getStrengthExercisesForIdx(idx).length > 0; });
+      var strengthReason = (typeof planStatusBlockReason === 'function') ? planStatusBlockReason() : { blocked: false };
+      var startBlocked = !!strengthReason.blocked;
+
+      var strengthCardHtml = '';
+      if (dayExercises.length > 0) {
+        var exRows = dayExercises.map(function (ex, i) {
+          var name = ex.name || ex.exercise_name || 'Ćwiczenie';
+          var sets = ex.sets != null ? ex.sets + ' serie' : '';
+          var reps = ex.reps != null ? ex.reps + ' powt.' : '';
+          var weight = (ex.weight_kg != null && Number(ex.weight_kg) > 0) ? ex.weight_kg + ' kg' : '';
+          var meta = [sets, reps, weight].filter(Boolean).join(' · ');
+          return '<div class="rounded-xl p-3 flex items-center justify-between gap-3" style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
+            '<div class="min-w-0"><p class="text-sm font-bold text-white truncate">' + (i + 1) + '. ' + esc(name) + '</p>' +
+            (meta ? '<p class="text-xs text-gray-400 mt-0.5">' + esc(meta) + '</p>' : '') + '</div>' +
+            '</div>';
+        }).join('');
+        strengthCardHtml =
+          '<section class="glass rounded-2xl p-5 space-y-4">' +
+          '<div class="flex items-center justify-between gap-3 flex-wrap">' +
+          '<div><p class="text-[11px] font-bold uppercase tracking-wider text-violet-300">💪 Trening siłowy · ' + esc(fullDays[selIdx]) + '</p>' +
+          '<h3 class="text-lg font-extrabold text-white mt-0.5">' + dayExercises.length + ' ćwiczeń zaplanowanych</h3></div>' +
+          '<button id="treningStartStrengthBtn" type="button" onclick="window.evolveStartTraining()" ' + (startBlocked ? 'disabled style="opacity:0.45;cursor:not-allowed;" ' : '') +
+          'class="btn-neon px-4 py-2.5 rounded-xl text-xs font-bold">▶ Rozpocznij trening</button>' +
+          '</div>' +
+          '<div class="space-y-2">' + exRows + '</div>' +
+          '</section>';
+      } else {
+        strengthCardHtml =
+          '<section class="glass rounded-2xl p-5 space-y-3">' +
+          '<p class="text-[11px] font-bold uppercase tracking-wider text-violet-300">💪 Trening siłowy · ' + esc(fullDays[selIdx]) + '</p>' +
+          (hasAnyStrengthPlan
+            ? '<p class="text-sm text-gray-300">🛌 Brak treningu siłowego na ten dzień (dzień regeneracji).</p>'
+            : '<p class="text-sm text-gray-300">Nie masz jeszcze aktywnego planu siłowego.</p>' +
+              '<div><button type="button" onclick="showTab(\'training\'); if (typeof handleCreatePlanClick === \'function\') handleCreatePlanClick();" class="btn-neon px-4 py-2 rounded-xl text-xs font-bold">✨ Stwórz plan siłowy</button></div>') +
+          '</section>';
+      }
+
+      var sportCardHtml = '';
+      if (daySportActs.length > 0) {
+        var actCards = daySportActs.map(function (dayItem) {
+          var drillsList = Array.isArray(dayItem.drills) ? dayItem.drills : [];
+          var firstDrill = drillsList[0];
+          var actCtxJson = JSON.stringify({
+            development_plan_id: (devPlan && devPlan.id) || '',
+            scheduled_activity_id: dayItem.activity_id || '',
+            scheduled_day: dayItem.day || '',
+            scheduled_title: dayItem.title || '',
+          }).replace(/"/g, '&quot;');
+          var isCompleted = dayItem.activity_id && completedActIds.indexOf(dayItem.activity_id) !== -1;
+          var isActive = !isCompleted && dayItem.activity_id && activeActIds.indexOf(dayItem.activity_id) !== -1;
+          var statusPill = isCompleted
+            ? '<span class="rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-300">✓ Ukończono</span>'
+            : (isActive ? '<span class="rounded-full px-2 py-0.5 text-[10px] font-bold bg-cyan-500/20 text-cyan-300">● W trakcie</span>' : '');
+          var win = dayItem.time_window;
+          var timeLabel = (win && win.start && win.end) ? (win.start + '–' + win.end + ' · ') : '';
+          var drillsHtml = drillsList.map(function (d) {
+            return '<div class="rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap" style="background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.06);">' +
+              '<div><p class="text-xs font-bold text-white">' + esc(d.name) + '</p>' +
+              '<p class="text-[11px] text-cyan-300">' + esc([d.sets, d.repetitions, d.duration].filter(Boolean).join(' · ')) + '</p></div>' +
+              '<button type="button" onclick="window.evolveStartBasketballDrill(\'' + esc(d.drill_id) + '\', ' + actCtxJson + ')" class="btn-ghost px-3 py-1.5 rounded-lg text-[11px] font-bold">▶ Rozpocznij drill</button>' +
+              '</div>';
+          }).join('');
+          return '<div class="rounded-xl p-4 space-y-2.5" style="background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);">' +
+            '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+            '<div class="flex items-center gap-2 flex-wrap"><span class="text-sm font-bold text-white">' + esc(dayItem.title || 'Aktywność sportowa') + '</span>' + statusPill + '</div>' +
+            '<div class="flex items-center gap-2 flex-wrap">' +
+            '<span class="text-xs text-gray-400">' + esc(timeLabel) + (dayItem.duration_minutes ? esc(dayItem.duration_minutes) + ' min' : '') + '</span>' +
+            (firstDrill ? '<button type="button" onclick="window.evolveStartBasketballDrill(\'' + esc(firstDrill.drill_id) + '\', ' + actCtxJson + ')" class="btn-neon px-3.5 py-1.5 rounded-xl text-xs font-bold">▶ Rozpocznij sesję sportową</button>' : '') +
+            '</div></div>' +
+            (dayItem.notes ? '<p class="text-xs text-gray-400">' + esc(dayItem.notes) + '</p>' : '') +
+            (drillsHtml ? '<div class="space-y-2 pt-1">' + drillsHtml + '</div>' : '') +
+            '</div>';
+        }).join('');
+        sportCardHtml =
+          '<section class="glass rounded-2xl p-5 space-y-3">' +
+          '<p class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">🏀 Trening sportowy · ' + esc(fullDays[selIdx]) + '</p>' +
+          '<div class="space-y-3">' + actCards + '</div>' +
+          '</section>';
+      } else {
+        sportCardHtml =
+          '<section class="glass rounded-2xl p-5 space-y-3">' +
+          '<p class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">🏀 Trening sportowy · ' + esc(fullDays[selIdx]) + '</p>' +
+          (devPlan && devPlan.plan
+            ? '<p class="text-sm text-gray-300">Brak zaplanowanej aktywności koszykarskiej na ten dzień.</p>'
+            : '<p class="text-sm text-gray-300">Nie masz jeszcze aktywnego planu sportowego.</p>' +
+              '<div><button type="button" onclick="showTab(\'plan\'); switchPlanTab(\'trening\', \'sport\');" class="btn-ghost px-4 py-2 rounded-xl text-xs font-bold">🏀 Skonfiguruj plan sportowy</button></div>') +
+          '</section>';
+      }
+
+      dayContent.innerHTML = strengthCardHtml + sportCardHtml;
+    };
+
+    window.renderTreningHub = async function (forceStatus) {
+      var activeWrap = document.getElementById('treningActiveSessionsContainer');
+      var token = localStorage.getItem('fitai_token');
+      if (!token) return;
+
+      var statusPromise = (typeof getPlanStatus === 'function') ? getPlanStatus(!!forceStatus) : Promise.resolve(null);
+      var todayPromise = api('/app/training/today').catch(function () { return null; });
+      var devPlanPromise = api('/app/basketball/development-plan').catch(function () { return null; });
+
+      var results = await Promise.all([statusPromise, todayPromise, devPlanPromise]);
+      _treningHubState.planStatusResult = results[0];
+      _treningHubState.todayData = results[1];
+      _treningHubState.devPlan = results[2] && results[2].development_plan ? results[2].development_plan : null;
+
+      if (activeWrap) {
+        activeWrap.innerHTML = '';
+        var td = _treningHubState.todayData;
+        if (td && td.active_session_id) {
+          var sCard = document.createElement('div');
+          sCard.className = 'rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap';
+          sCard.style.cssText = 'background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.35);';
+          var pct = td.session && td.session.completion_pct != null ? td.session.completion_pct + '%' : '';
+          sCard.innerHTML =
+            '<div class="min-w-0 flex-1">' +
+            '<div class="text-[11px] font-extrabold uppercase tracking-wider text-violet-300">💪 Aktywna sesja siłowa</div>' +
+            '<div class="text-sm font-bold text-white mt-0.5">' + esc(td.day_label || 'Dzisiejszy trening') + (pct ? ' · ' + esc(pct) : '') + '</div>' +
+            '</div>' +
+            '<button type="button" onclick="window.evolveResumeActiveStrengthSession(\'' + esc(td.active_session_id) + '\')" class="btn-neon px-4 py-2 rounded-xl text-xs font-bold">▶ Wznów sesję</button>';
+          activeWrap.appendChild(sCard);
+        }
+      }
+
+      if (typeof window.evolveRenderActiveBasketballBanner === 'function') {
+        await window.evolveRenderActiveBasketballBanner();
+      }
+      window._renderTreningHubBody();
+    };
+
+    window.evolveOpenTrainingTab = function () {
+      if (typeof showTab === 'function') showTab('live-workout');
     };
 
     window.evolveStartTraining = async function () {

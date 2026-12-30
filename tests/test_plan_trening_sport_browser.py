@@ -1,0 +1,260 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from pathlib import Path
+
+import pytest
+import uvicorn
+
+from main import app
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def browser_e2e_server():
+    """Start uvicorn on an isolated SQLite DB migrated to alembic head."""
+    tmpdir = Path(tempfile.mkdtemp(prefix="evolve_pts_e2e_"))
+    db_path = tmpdir / "e2e.db"
+    db_url = f"sqlite:///{db_path.as_posix()}"
+    env = os.environ.copy()
+    env["DATABASE_URL"] = db_url
+    env["ENV"] = "development"
+
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        env=env,
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+    port = _free_port()
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        import urllib.request
+
+        deadline = time.time() + 20.0
+        while time.time() < deadline:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1.0) as resp:
+                    if resp.status == 200:
+                        break
+            except Exception:
+                time.sleep(0.2)
+        else:
+            raise RuntimeError("Timed out waiting for uvicorn test server")
+
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def pw_browser():
+    playwright_sync = pytest.importorskip("playwright.sync_api")
+    with playwright_sync.sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        yield browser
+        browser.close()
+
+
+def _register_and_seed(base_url: str) -> tuple[str, dict]:
+    import urllib.request
+
+    email = f"e2e_{uuid.uuid4().hex[:8]}@example.com"
+    req = urllib.request.Request(
+        f"{base_url}/auth/register",
+        data=json.dumps({"email": email, "password": "TestPassword123!", "name": "Tester E2E"}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    token = data["access_token"]
+
+    # Fetch profile
+    prof_req = urllib.request.Request(
+        f"{base_url}/app/profile",
+        headers={"Authorization": f"Bearer {token}"},
+        method="GET",
+    )
+    with urllib.request.urlopen(prof_req, timeout=15) as resp:
+        prof = json.loads(resp.read().decode("utf-8")).get("profile", {})
+
+    return token, prof
+
+
+def _open_authenticated_page(pw_browser, base_url: str, token: str, profile: dict):
+    context = pw_browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = context.new_page()
+    page.add_init_script(
+        f"""
+        localStorage.setItem('fitai_token', {json.dumps(token)});
+        localStorage.setItem('fitai_profile', {json.dumps(json.dumps(profile))});
+        localStorage.setItem('fitai_profiles', {json.dumps(json.dumps([profile]))});
+        localStorage.setItem('fitai_active_profile_id', {json.dumps(profile.get('id', ''))});
+        """
+    )
+    page.goto(f"{base_url}/", wait_until="load")
+    page.wait_for_function("() => typeof window.showTab === 'function' && typeof window.evolveStartBasketballDrill === 'function'", timeout=15000)
+    page.evaluate(
+        """async () => {
+            document.documentElement.classList.remove('auth-out', 'auth-loading');
+            document.documentElement.classList.add('auth-in');
+            document.getElementById('landingPage')?.classList.add('hidden');
+            document.getElementById('dashboardPage')?.classList.remove('hidden');
+            if (typeof syncProfileFromBackend === 'function') await syncProfileFromBackend();
+        }"""
+    )
+    return context, page
+
+
+def test_sport_drills_stay_in_sport_and_session_lifecycle(browser_e2e_server, pw_browser):
+    """Flows 1, 2, 3:
+    1. Sport -> Drille -> Trenuj stays in Sport, logs result into history without redirecting.
+    2. Closing modal keeps active session banner in Sport -> Drille; resume & cancel empty session work.
+    3. Active basketball session card NEVER appears in Plan siłowy (#panel-trening-plan).
+    """
+    token, prof = _register_and_seed(browser_e2e_server)
+    context, page = _open_authenticated_page(pw_browser, browser_e2e_server, token, prof)
+    try:
+        # Navigate to Sport -> Drille and select Koszykówka
+        page.locator('a[data-tab="basketball"]').click()
+        page.wait_for_selector("#panel-sport-informacje.active", timeout=10000)
+        page.evaluate("() => { window._selectedSportDrill = 'Koszykówka'; switchPlanTab('sport', 'drille'); }")
+        page.wait_for_selector("#panel-sport-drille.active", timeout=10000)
+        page.wait_for_selector('[data-basketball-action="start"]', timeout=10000)
+
+        # Click "Trenuj" on first drill -> modal opens, STILL in Sport -> Drille!
+        page.locator('[data-basketball-action="start"]').first.click()
+        page.wait_for_selector("#evolveBasketballExecutionModal", timeout=10000)
+        assert page.locator("#panel-sport-drille.active").is_visible()
+        assert not page.locator("#panel-trening-plan.active").is_visible()
+        assert page.locator("#tab-live-workout").is_hidden()
+
+        # Close modal without logging -> active banner appears in Sport -> Drille
+        page.locator("#bballCloseBtn").click()
+        page.wait_for_selector("#evolveBasketballExecutionModal", state="detached", timeout=10000)
+        page.wait_for_selector('#panel-sport-drille [data-bball-active-banner="1"]', timeout=10000)
+
+        # Check Plan siłowy: NO basketball active banner!
+        page.locator('a[data-tab="training"]').click()
+        page.wait_for_selector("#panel-trening-plan.active", timeout=10000)
+        page.wait_for_timeout(300)
+        assert page.locator('#panel-trening-plan [data-bball-active-banner="1"]').count() == 0
+
+        # Return to Sport -> Drille, resume, and cancel empty session
+        page.locator('a[data-tab="basketball"]').click()
+        page.evaluate("() => switchPlanTab('sport', 'drille')")
+        page.wait_for_selector('#panel-sport-drille [data-bball-active-banner="1"]', timeout=10000)
+        page.locator('#panel-sport-drille [data-bball-cancel-btn]').click()
+        page.wait_for_selector('#panel-sport-drille [data-bball-active-banner="1"]', state="detached", timeout=10000)
+
+        # Start again, log a result, complete session, and stay in Sport
+        page.locator('[data-basketball-action="start"]').first.click()
+        page.wait_for_selector("#evolveBasketballExecutionModal", timeout=10000)
+        # Fill all required number/text fields in the dynamic schema form
+        page.evaluate(
+            """() => {
+                const inputs = document.querySelectorAll('#bballResultForm [data-bball-field]');
+                inputs.forEach(inp => {
+                    const name = inp.getAttribute('data-bball-field');
+                    const t = inp.getAttribute('data-bball-type');
+                    if (t === 'str') inp.value = 'test';
+                    else if (name === 'attempts') inp.value = '20';
+                    else if (name === 'made') inp.value = '14';
+                    else inp.value = '10';
+                });
+            }"""
+        )
+        page.locator("#bballSaveResultBtn").click()
+        page.wait_for_selector("text=Zapisane wyniki w tej sesji (1)", timeout=10000)
+        page.locator("#bballCompleteBtn").click()
+        page.wait_for_selector("text=Sesja koszykarska zakończona i zapisana w historii", timeout=10000)
+        assert page.locator("#panel-sport-drille.active").is_visible()
+        page.locator("#bballCloseBtn").click()
+    finally:
+        context.close()
+
+
+def test_trening_no_plan_sport_plan_routing_and_linked_session(browser_e2e_server, pw_browser):
+    """Flows 4, 5, 6, 7:
+    4. Entering Trening works with NO plan (does not auto-start).
+    6. Sport -> Plan rozwoju routes to Plan -> Plan sportowy (#panel-trening-sport.active).
+    5 & 7. Generating a basketball plan displays schedule in Trening, and starting a sport activity
+           from Trening preserves development_plan_link and stays in Trening.
+    """
+    token, prof = _register_and_seed(browser_e2e_server)
+    context, page = _open_authenticated_page(pw_browser, browser_e2e_server, token, prof)
+    try:
+        # 4. Enter Trening with no plans (ensure no seeded local trainingPlan)
+        page.evaluate("""() => {
+            const p = typeof getCurrentProfile === 'function' ? getCurrentProfile() : null;
+            if (p) { p.trainingPlan = {}; p.training_plan = {}; }
+        }""")
+        page.locator('a[data-tab="live-workout"]').click()
+        page.wait_for_selector("#tab-live-workout:not(.hidden)", timeout=10000)
+        page.wait_for_selector("#treningWeekStrip button", timeout=10000)
+        page.wait_for_selector("#treningDayContent section", timeout=10000)
+        assert page.locator("#liveWorkoutModal").count() == 0
+        assert page.locator("#evolveBasketballExecutionModal").count() == 0
+
+        # 6. Sport -> Plan rozwoju routes to Plan -> Plan sportowy (single UI)
+        page.locator('a[data-tab="basketball"]').click()
+        page.wait_for_selector("#panel-sport-informacje.active", timeout=10000)
+        page.locator('#planTopTabBar button:has-text("Plan rozwoju")').click()
+        page.wait_for_selector("#panel-trening-sport.active", timeout=10000)
+        assert page.locator("#basketballDevPlanRoot").count() == 1
+
+        # Generate basketball development plan via wizard
+        page.locator("#bballDevPlanStartWizardBtn").click()
+        page.wait_for_selector("#bballDevPlanConfirmGenerateBtn", timeout=10000)
+        page.locator("#bballDevPlanConfirmGenerateBtn").click()
+        page.wait_for_selector("text=Struktura tygodnia i konkretne drille", timeout=15000)
+
+        # 5 & 7. Go to Trening -> see scheduled sport activities, select a day with sport activity, start it
+        page.locator('a[data-tab="live-workout"]').click()
+        page.wait_for_selector("#tab-live-workout:not(.hidden)", timeout=10000)
+        page.wait_for_selector("#treningWeekStrip button", timeout=10000)
+
+        # Find a day button with basketball icon and click it
+        sport_day_btn = page.locator('#treningWeekStrip button:has-text("🏀")').first
+        sport_day_btn.click()
+        page.wait_for_selector('#treningDayContent button:has-text("Rozpocznij sesję sportową")', timeout=10000)
+        page.locator('#treningDayContent button:has-text("Rozpocznij sesję sportową")').first.click()
+
+        # Execution modal opens in Trening context and shows Plan rozwoju badge
+        page.wait_for_selector("#evolveBasketballExecutionModal", timeout=10000)
+        assert page.locator('#evolveBasketballExecutionModal:has-text("Plan rozwoju:")').is_visible()
+        assert page.locator("#tab-live-workout").is_visible()
+
+        # Cancel empty session cleanly
+        page.locator("#bballCancelBtn").click()
+        page.wait_for_selector("#evolveBasketballExecutionModal", state="detached", timeout=10000)
+    finally:
+        context.close()
