@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import uuid
 from copy import deepcopy
+from datetime import date, datetime
 
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
 from app.auth.jwt_utils import create_access_token
 from app.database import engine
-from app.models import UserDB
+from app.models import TrainingSessionDB, TrainingSetResultDB, UserDB
 from main import app
 
 
@@ -181,6 +183,106 @@ def test_smart_plan_validation_error_preserves_previous_plan():
     res_400 = client.post("/app/plan/generate", headers=headers, json=bad_equip_payload)
     assert res_400.status_code == 400
 
+    with Session(engine) as session:
+        user = session.get(UserDB, user_id)
+        assert user is not None
+        assert user.weekly_plan_json == previous_plan
+
+
+def test_smart_plan_with_completed_session_today_serializes_started_at_iso8601():
+    """Reproduce production 500: completed session inside rolling window has datetime started_at/completed_at."""
+    user_id, headers = _seed_home_user()
+    today = datetime.now().date()
+    started = datetime(today.year, today.month, today.day, 10, 15, 30)
+    completed = datetime(today.year, today.month, today.day, 11, 5, 45)
+
+    with Session(engine) as session:
+        ts = TrainingSessionDB(
+            id=f"sess_{uuid.uuid4().hex[:8]}",
+            user_id=user_id,
+            session_date=today,
+            status="completed",
+            started_at=started,
+            completed_at=completed,
+            final_rpe=8,
+            planned_snapshot_json='{"exercises":[{"exercise_key":"incline_dumbbell_press","name":"Wyciskanie hantli","sets":3,"reps":"8-12"}]}',
+        )
+        session.add(ts)
+        session.add(
+            TrainingSetResultDB(
+                user_id=user_id,
+                session_id=ts.id,
+                exercise_key="incline_dumbbell_press",
+                exercise_name="Wyciskanie hantli",
+                set_number=1,
+                actual_reps=10,
+                actual_weight_kg=12.0,
+                actual_rpe=8.0,
+                completed=True,
+            )
+        )
+        session.commit()
+
+    # 1. Preview without activation must succeed and expose ISO 8601 started_at
+    preview_res = client.post(
+        "/app/plan/generate",
+        headers=headers,
+        json=_repro_payload(preview=True),
+    )
+    assert preview_res.status_code == 200, preview_res.text
+    preview_completed = preview_res.json()["plan"]["rolling_plan"]["completed_sessions"]
+    assert len(preview_completed) == 1
+    assert preview_completed[0]["started_at"] == started.isoformat()
+    assert preview_completed[0]["completed_at"] == completed.isoformat()
+
+    with Session(engine) as session:
+        user = session.get(UserDB, user_id)
+        assert user is not None
+        assert user.weekly_plan_json is None
+
+    # 2. Activation (preview=False) must persist weekly_plan_json without TypeError/500
+    activate_res = client.post(
+        "/app/plan/generate",
+        headers=headers,
+        json=_repro_payload(preview=False),
+    )
+    assert activate_res.status_code == 200, activate_res.text
+
+    # 3. Re-read via GET /app/plan/current and DB and verify started_at round-trip
+    current_res = client.get("/app/plan/current", headers=headers)
+    assert current_res.status_code == 200, current_res.text
+    current_completed = current_res.json()["rolling_plan"]["completed_sessions"]
+    assert len(current_completed) == 1
+    assert datetime.fromisoformat(current_completed[0]["started_at"]) == started
+    assert datetime.fromisoformat(current_completed[0]["completed_at"]) == completed
+    assert date.fromisoformat(current_completed[0]["session_date"]) == today
+
+
+def test_smart_plan_db_commit_error_preserves_previous_plan(monkeypatch):
+    """If DB commit fails during activation, previous weekly_plan_json must remain intact."""
+    previous_plan = '{"plan_name":"Zachowany Plan","days":[{"day":"Poniedziałek","day_type":"moderate","workout":{"exercises":[{"name":"Pompki","sets":3,"reps":"10"}]}}]}'
+    user_id, headers = _seed_home_user(weekly_plan_json=previous_plan)
+
+    original_commit = Session.commit
+
+    def _failing_commit(self, *args, **kwargs):
+        # Fail only on the final user commit that writes weekly_plan_json
+        for obj in getattr(self, "dirty", ()):
+            if isinstance(obj, UserDB):
+                raise SQLAlchemyError("simulated DB failure")
+        return original_commit(self, *args, **kwargs)
+
+    monkeypatch.setattr(Session, "commit", _failing_commit)
+
+    res = client.post(
+        "/app/plan/generate",
+        headers=headers,
+        json=_repro_payload(preview=False),
+    )
+    assert res.status_code == 500
+    assert res.json()["detail"] == "Database error - please try again later"
+
+    monkeypatch.undo()
     with Session(engine) as session:
         user = session.get(UserDB, user_id)
         assert user is not None

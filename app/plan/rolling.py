@@ -6,7 +6,7 @@ or decide whether training may start.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 ROLLING_PLAN_VERSION = "rolling-v1"
@@ -37,6 +37,17 @@ def _safe_horizon_days(value: int) -> int:
     return max(MIN_HORIZON_DAYS, min(MAX_HORIZON_DAYS, requested))
 
 
+def _serialize_temporal(value: Any) -> Any:
+    """Convert date/datetime values in nested structures to ISO 8601 strings."""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {k: _serialize_temporal(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_serialize_temporal(v) for v in value]
+    return value
+
+
 def _day_key(value: Any) -> str:
     normalized = str(value or "").strip().casefold().rstrip(".")
     return _WEEKDAY_ALIASES_PL.get(normalized, normalized)
@@ -62,11 +73,16 @@ def build_rolling_plan_contract(
             continue
         raw_date = item.get("session_date")
         try:
-            session_date = raw_date if isinstance(raw_date, date) else date.fromisoformat(str(raw_date))
+            if isinstance(raw_date, datetime):
+                session_date = raw_date.date()
+            elif isinstance(raw_date, date):
+                session_date = raw_date
+            else:
+                session_date = date.fromisoformat(str(raw_date))
         except (TypeError, ValueError):
             continue
         if horizon_start <= session_date <= end:
-            normalized = {**item, "session_date": session_date.isoformat()}
+            normalized = _serialize_temporal({**item, "session_date": session_date.isoformat()})
             completed.append(normalized)
             completed_by_date.setdefault(session_date, []).append(normalized)
 
