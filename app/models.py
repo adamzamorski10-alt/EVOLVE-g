@@ -141,7 +141,13 @@ class UserDB(SQLModel, table=True):
 
     # Helpers
     def get_list(self, field: str) -> list:
-        return json.loads(getattr(self, field, "[]") or "[]")
+        """Read a JSON array defensively; corrupt persisted JSON must not crash requests."""
+        raw = getattr(self, field, "[]")
+        try:
+            value = json.loads(raw or "[]") if isinstance(raw, str) else raw
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return []
+        return value if isinstance(value, list) else []
 
     def set_list(self, field: str, value: list):
         setattr(self, field, json.dumps(value, ensure_ascii=False))

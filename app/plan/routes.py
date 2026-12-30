@@ -510,35 +510,36 @@ def app_generate_plan(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        # Zbierz zdarzenia z kontekstu i zbuduj GenerationTrace
-        _events = [e for e in (_diag_ctx.events or [])]
-        _gen_trace = build_generation_trace(
-            trace_id=_trace_id,
-            user_id=user.id,
-            run_id=_run_id,
-            git_sha=_get_git_sha(),
-            generator_variant=os.environ.get("PLAN_GENERATOR", "v2"),
-            planner_version=plan.get("_planner", {}).get("version") if isinstance(plan.get("_planner"), dict) else None,
-        )
-        _gen_trace.status = TraceStatus("completed")
-        _gen_trace.decisions = _events
-        _gen_trace.output_summary = {
-            "days_count": len(plan.get("days", [])),
-            "weekly_summary": plan.get("_planner", {}).get("weekly_summary", {}),
-            "volume_budget": plan.get("_planner", {}).get("volume_budget", {}),
-            "schedule_diagnostics": plan.get("_planner", {}).get("schedule_diagnostics", {}),
-            "diagnostics_count": len(plan.get("_planner", {}).get("notes", []) or []),
-            "group_day_count": plan.get("_planner", {}).get("group_day_count", {}),
-        }
-        # Snapshot danych wejściowych
-        _gen_trace.inputs.profile_fingerprint = _fingerprint(profile_inputs)
-        _gen_trace.inputs.assessment_fingerprint = _fingerprint(assessment_inputs) if assessment_inputs else None
-        _gen_trace.inputs.progress_fingerprint = progress_fingerprint
-        _gen_trace.inputs.profile = profile_inputs
-        _gen_trace.inputs.assessment = assessment_inputs
-
-        # Zapisz trace (błędy zapisywania nie przerywają odpowiedzi)
+        # Zbierz zdarzenia z kontekstu, zbuduj i zapisz GenerationTrace.
+        # Błędy diagnostyki nie mogą przerywać generowania ani zapisu planu.
         try:
+            _planner_meta = plan.get("_planner") if isinstance(plan, dict) else None
+            _planner_dict = _planner_meta if isinstance(_planner_meta, dict) else {}
+            _events = [e for e in (_diag_ctx.events or [])]
+            _gen_trace = build_generation_trace(
+                trace_id=_trace_id,
+                user_id=user.id,
+                run_id=_run_id,
+                git_sha=_get_git_sha(),
+                generator_variant=os.environ.get("PLAN_GENERATOR", "v2"),
+                planner_version=_planner_dict.get("version"),
+            )
+            _gen_trace.status = TraceStatus("completed")
+            _gen_trace.decisions = _events
+            _gen_trace.output_summary = {
+                "days_count": len(plan.get("days", [])),
+                "weekly_summary": _planner_dict.get("weekly_summary", {}),
+                "volume_budget": _planner_dict.get("volume_budget", {}),
+                "schedule_diagnostics": _planner_dict.get("schedule_diagnostics", {}),
+                "diagnostics_count": len(_planner_dict.get("notes", []) or []),
+                "group_day_count": _planner_dict.get("group_day_count", {}),
+            }
+            _gen_trace.inputs.profile_fingerprint = _fingerprint(profile_inputs)
+            _gen_trace.inputs.assessment_fingerprint = _fingerprint(assessment_inputs) if assessment_inputs else None
+            _gen_trace.inputs.progress_fingerprint = progress_fingerprint
+            _gen_trace.inputs.profile = profile_inputs
+            _gen_trace.inputs.assessment = assessment_inputs
+
             _diag_save_trace(
                 session,
                 user_id=user.id,
@@ -577,7 +578,8 @@ def app_generate_plan(
         # brak ciągnięcia mimo dostępnego sprzętu, brak wzorców ruchowych,
         # posturalne jako ciągające). Stare plany bez metadanych walidacji
         # (passed niewystępujące) nie są blokowane wstecznie.
-        plan_validation = plan.get("_planner", {}).get("plan_validation", {})
+        _planner_block = plan.get("_planner") if isinstance(plan, dict) else None
+        plan_validation = _planner_block.get("plan_validation", {}) if isinstance(_planner_block, dict) else {}
         if plan_validation.get("passed") is False:
             blocking_errors = plan_validation.get("errors", [])
             detail = "Plan nie przeszedł walidacji końcowej: " + "; ".join(blocking_errors)
