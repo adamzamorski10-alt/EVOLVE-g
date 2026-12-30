@@ -439,3 +439,121 @@ def test_rendered_ui_scripts_parse_with_node():
                     ["node", "--check", str(target)], capture_output=True, text=True
                 )
                 assert result.returncode == 0, f"{path} rendered invalid JavaScript: {result.stderr}"
+
+
+def test_trening_tab_navigation_with_stale_and_valid_plan(live_session_ui_server, playwright_browser):
+    """Clicking Trening must always open the Trening view, show stale warning + CTA, and still block workout start."""
+    import re
+    context = playwright_browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = context.new_page()
+    try:
+        user_profile = {
+            "id": "u-stale-1",
+            "email": "stale@example.com",
+            "name": "Tester",
+            "age": 24,
+            "weight": 80,
+            "height": 182,
+            "goal": "siła",
+            "training_plan": {
+                "Pon": [{"name": "Wyciskanie sztangi", "sets": 3, "reps": "8-10"}],
+            },
+            "trainingPlan": {
+                "Pon": [{"name": "Wyciskanie sztangi", "sets": 3, "reps": "8-10"}],
+            },
+        }
+        page.add_init_script(
+            f"""
+            localStorage.setItem('fitai_token', 'browser-test-token');
+            localStorage.setItem('fitai_profile', {json.dumps(json.dumps(user_profile))});
+            localStorage.setItem('fitai_profiles', {json.dumps(json.dumps([user_profile]))});
+            localStorage.setItem('fitai_active_profile_id', 'u-stale-1');
+            """
+        )
+
+        plan_state = {"stale": True}
+        start_calls = []
+
+        def handle_plan_current(route):
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "plan_stale": plan_state["stale"],
+                    "equipment_compatible": True,
+                    "validation": {"passed": True, "errors": []},
+                    "plan": {"days": [{"day": "Poniedziałek", "workout": {"exercises": [{"name": "Wyciskanie sztangi", "sets": 3, "reps": 8}]}}]},
+                }),
+            )
+
+        def handle_session_start(route):
+            start_calls.append(True)
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps({
+                    "status": "started",
+                    "session": {
+                        "id": "sess-1",
+                        "session_date": "2026-12-30",
+                        "status": "active",
+                        "planned": {"exercises": [{"exercise_key": "bench", "exercise_name": "Wyciskanie sztangi", "sets": 3, "reps": 8}]},
+                        "sets": [],
+                    },
+                }),
+            )
+
+        page.route(re.compile(r".*/auth/me"), lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"id": "u-stale-1", "email": "stale@example.com", "name": "Tester"}),
+        ))
+        page.route(re.compile(r".*/app/profile"), lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"profile": user_profile}),
+        ))
+        page.route(re.compile(r".*/app/plan/current"), handle_plan_current)
+        page.route(re.compile(r".*/app/training/sessions/start"), handle_session_start)
+
+        page.goto(f"{live_session_ui_server}/", wait_until="load")
+        page.wait_for_function("() => typeof window.evolveOpenTrainingTab === 'function'", timeout=10000)
+        page.evaluate(f"""async () => {{
+            localStorage.setItem('fitai_token', 'browser-test-token');
+            localStorage.setItem('fitai_profile', {json.dumps(json.dumps(user_profile))});
+            localStorage.setItem('fitai_profiles', {json.dumps(json.dumps([user_profile]))});
+            localStorage.setItem('fitai_active_profile_id', 'u-stale-1');
+            document.documentElement.classList.remove('auth-out', 'auth-loading');
+            document.documentElement.classList.add('auth-in');
+            document.getElementById('landingPage')?.classList.add('hidden');
+            document.getElementById('dashboardPage')?.classList.remove('hidden');
+            await refreshPlanStatus();
+        }}""")
+        page.wait_for_selector('a[data-tab="live-workout"]', state="visible", timeout=10000)
+
+        # 1. With stale plan: clicking sidebar Trening enters Trening view and shows warning + CTA
+        page.locator('a[data-tab="live-workout"]').click()
+        page.wait_for_selector("#panel-trening-plan.active", timeout=10000)
+        page.wait_for_selector("#planStatusBanner", timeout=10000)
+
+        banner_text = page.locator("#planStatusBanner").inner_text()
+        assert "nieaktualny" in banner_text.lower()
+        assert page.locator("#planStatusRegenerateBtn").is_visible()
+
+        # 2. Starting workout on stale plan is still blocked
+        page.evaluate("async () => { await window.evolveStartTraining(); }")
+        assert len(start_calls) == 0
+        assert page.locator("#liveWorkoutModal").count() == 0
+
+        # 3. With valid (non-stale) plan: banner clears and workout start works
+        plan_state["stale"] = False
+        page.evaluate("async () => { await refreshPlanStatus(); renderPlanStatusBanner(); renderPlanTraining(); }")
+        assert page.locator("#planStatusBanner").count() == 0
+
+        page.locator('a[data-tab="live-workout"]').click()
+        page.wait_for_selector("#panel-trening-plan.active", timeout=10000)
+        page.evaluate("async () => { await window.evolveStartTraining(); }")
+        assert len(start_calls) == 1
+        page.wait_for_selector("#liveWorkoutModal", timeout=10000)
+    finally:
+        context.close()
