@@ -380,5 +380,40 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         # Close cleanly
         page.locator("#bballDevPlanModalCloseBtn").click()
         modal.wait_for(state="hidden", timeout=10000)
+
+        # 4. Drill detail modal opens on click from schedule without leaving Plan -> Plan sportowy
+        first_drill_card = page.locator("[data-bball-drill-card]").first
+        assert first_drill_card.is_visible()
+        first_drill_card.click()
+        detail_modal = page.locator("#bballPlanDrillDetailModal")
+        detail_modal.wait_for(state="visible", timeout=10000)
+        detail_text = detail_modal.inner_text().upper()
+        assert "CEL ĆWICZENIA I ROZWIJANE UMIEJĘTNOŚCI" in detail_text
+        assert "INSTRUKCJA WYKONANIA KROK PO KROKU" in detail_text
+        assert "POMIAR I KRYTERIUM JAKOŚCI" in detail_text
+        detail_modal.locator("button:has-text('Zamknij')").first.click()
+        detail_modal.wait_for(state="hidden", timeout=10000)
+
+        # 5. Diagnostic export JSON & TXT buttons are visible and download valid files
+        export_json_btn = page.locator("#bballDevPlanExportJsonBtn")
+        export_txt_btn = page.locator("#bballDevPlanExportTxtBtn")
+        assert export_json_btn.is_visible()
+        assert export_txt_btn.is_visible()
+
+        with page.expect_download() as dl_json_info:
+            export_json_btn.click()
+        dl_json = dl_json_info.value
+        assert dl_json.suggested_filename.endswith(".json")
+        json_content = json.loads(Path(dl_json.path()).read_text(encoding="utf-8"))
+        assert "plan_info" in json_content
+        assert "generator_diagnostics" in json_content
+        assert len(json_content["priorities"]["all_categories"]) == 10
+
+        with page.expect_download() as dl_txt_info:
+            export_txt_btn.click()
+        dl_txt = dl_txt_info.value
+        assert dl_txt.suggested_filename.endswith(".txt")
+        txt_content = Path(dl_txt.path()).read_text(encoding="utf-8")
+        assert "EVOLVE — RAPORT DIAGNOSTYCZNY PLANU KOSZYKARSKIEGO" in txt_content
     finally:
         context.close()

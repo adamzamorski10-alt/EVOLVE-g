@@ -4834,6 +4834,8 @@
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                       <button type="button" onclick="showTab('sport'); switchPlanTab('sport', 'rozwoj');" class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold">📈 Dashboard rozwoju</button>
+                      <button type="button" id="bballDevPlanExportJsonBtn" onclick="exportBasketballDevPlan('json')" class="btn-ghost px-3.5 py-2 rounded-xl text-xs font-bold hidden" title="Pobierz pełny raport diagnostyczny planu w formacie JSON">⬇ Eksportuj JSON</button>
+                      <button type="button" id="bballDevPlanExportTxtBtn" onclick="exportBasketballDevPlan('txt')" class="btn-ghost px-3 py-2 rounded-xl text-xs font-bold hidden" title="Pobierz czytelny raport diagnostyczny planu w formacie TXT">TXT</button>
                       <button type="button" id="bballDevPlanWizardBtn" onclick="openBasketballDevPlanWizard()" class="btn-neon px-4 py-2 rounded-xl text-xs font-bold">Kreator planu</button>
                       <button type="button" id="bballDevPlanReviewBtn" onclick="runBasketballWeeklyReview()" class="btn-ghost px-4 py-2 rounded-xl text-xs font-bold hidden">Przegląd tygodniowy</button>
                     </div>
@@ -43976,11 +43978,15 @@
   function _renderBasketballDevPlan(devPlan) {
     var root = document.getElementById('basketballDevPlanContent');
     var reviewBtn = document.getElementById('bballDevPlanReviewBtn');
+    var exportJsonBtn = document.getElementById('bballDevPlanExportJsonBtn');
+    var exportTxtBtn = document.getElementById('bballDevPlanExportTxtBtn');
     var wizBtn = document.getElementById('bballDevPlanWizardBtn');
     _bballActiveDevPlan = devPlan || null;
     if (!root) return;
     if (!devPlan || !devPlan.plan) {
       if (reviewBtn) reviewBtn.classList.add('hidden');
+      if (exportJsonBtn) exportJsonBtn.classList.add('hidden');
+      if (exportTxtBtn) exportTxtBtn.classList.add('hidden');
       if (wizBtn) wizBtn.textContent = 'Kreator planu';
       root.innerHTML =
         '<div class="glass rounded-3xl p-6 space-y-3">' +
@@ -43992,6 +43998,8 @@
     }
 
     if (reviewBtn) reviewBtn.classList.remove('hidden');
+    if (exportJsonBtn) exportJsonBtn.classList.remove('hidden');
+    if (exportTxtBtn) exportTxtBtn.classList.remove('hidden');
     if (wizBtn) wizBtn.textContent = 'Kreator / nowy plan';
 
     var plan = devPlan.plan;
@@ -44104,12 +44112,16 @@
             : '';
 
           var drillsHtml = drillsList.map(function (d) {
-            return '<div class="rounded-xl p-3 mt-2" style="background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.06);">' +
+            var didAttr = _basketballEscape(d.drill_id || '');
+            var dayAttr = _basketballEscape(dayItem.day || '');
+            var actIdAttr = _basketballEscape(dayItem.activity_id || '');
+            return '<div role="button" tabindex="0" data-bball-drill-card="' + didAttr + '" onclick="openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\');}" class="rounded-xl p-3 mt-2 cursor-pointer transition-colors hover:border-cyan-400/40" style="background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.06);">' +
               '<div class="flex items-center justify-between gap-2 flex-wrap">' +
-              '<p class="text-xs font-bold text-white">' + _basketballEscape(d.name) + '</p>' +
+              '<p class="text-xs font-bold text-white hover:text-cyan-300 transition-colors">' + _basketballEscape(d.name) + ' <span class="text-[10px] font-normal text-cyan-300/80 ml-1">· szczegóły</span></p>' +
               '<div class="flex items-center gap-2">' +
               '<span class="text-[10px] text-cyan-300">' + _basketballEscape(d.sets) + ' · ' + _basketballEscape(d.repetitions) + ' · ' + _basketballEscape(d.duration) + '</span>' +
-              '<button type="button" onclick="window.evolveStartBasketballDrill(\'' + _basketballEscape(d.drill_id) + '\', ' + actCtxAttr + ')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold">▶ Wykonaj w Treningu</button>' +
+              '<button type="button" onclick="event.stopPropagation(); openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold">Szczegóły</button>' +
+              '<button type="button" onclick="event.stopPropagation(); window.evolveStartBasketballDrill(\'' + didAttr + '\', ' + actCtxAttr + ')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold">▶ Wykonaj w Treningu</button>' +
               '</div></div>' +
               '<p class="text-[11px] text-gray-300 mt-1">' + _basketballEscape(d.target_criteria) + '</p>' +
               (d.variant_note ? '<p class="text-[11px] text-amber-300 mt-1">' + _basketballEscape(d.variant_note) + '</p>' : '') +
@@ -44579,6 +44591,291 @@
     } catch (error) {
       if (status) status.textContent = error.message;
     }
+  };
+
+  window.exportBasketballDevPlan = async function (format) {
+    var fmt = format === 'txt' ? 'txt' : 'json';
+    var token = localStorage.getItem('fitai_token');
+    if (!token) {
+      if (typeof showToast === 'function') showToast('Zaloguj się, aby eksportować plan.', 'warning');
+      return;
+    }
+    if (!_bballActiveDevPlan || !_bballActiveDevPlan.plan) {
+      if (typeof showToast === 'function') showToast('Najpierw wygeneruj plan sportowy.', 'warning');
+      return;
+    }
+    var status = document.getElementById('basketballDevPlanStatus');
+    if (status) status.textContent = 'Przygotowywanie raportu diagnostycznego (' + fmt.toUpperCase() + ')...';
+    var base = (typeof window.API_BASE === 'string') ? window.API_BASE : '';
+    try {
+      var res = await fetch(base + '/app/basketball/development-plan/export?format=' + encodeURIComponent(fmt), {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!res.ok) {
+        var errData = await res.json().catch(function () { return {}; });
+        throw new Error(errData.detail || 'Nie udało się wyeksportować planu.');
+      }
+      var blob = await res.blob();
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      var cd = res.headers.get('content-disposition') || '';
+      var m = cd.match(/filename="?([^";]+)"?/);
+      a.download = m ? m[1] : ('EVOLVE_Basketball_Plan_Diagnostic.' + fmt);
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      if (status) status.textContent = 'Raport diagnostyczny (' + fmt.toUpperCase() + ') został pobrany.';
+      if (typeof showToast === 'function') showToast('✅ Raport planu sportowego wyeksportowany (' + fmt.toUpperCase() + ').', 'success');
+    } catch (error) {
+      if (status) {
+        status.textContent = error.message;
+        status.className = 'text-xs text-red-300 font-semibold';
+      }
+      if (typeof showToast === 'function') showToast('⚠️ ' + String(error.message || error), 'warning');
+    }
+  };
+
+  var _bballDrillCatalogCache = {};
+
+  function _ensureBasketballDrillModal() {
+    var modal = document.getElementById('bballPlanDrillDetailModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'bballPlanDrillDetailModal';
+    modal.className = 'fixed inset-0 z-50 hidden items-center justify-center p-4';
+    modal.style.background = 'rgba(2, 6, 23, 0.78)';
+    modal.style.backdropFilter = 'blur(6px)';
+    modal.innerHTML =
+      '<div class="glass rounded-3xl w-full max-w-2xl max-h-[88vh] overflow-y-auto p-6 space-y-5 relative" style="border:1px solid rgba(0,229,255,.22);background:rgba(15,23,42,.96);" onclick="event.stopPropagation()">' +
+      '<div id="bballPlanDrillDetailBody"></div>' +
+      '</div>';
+    modal.addEventListener('click', function () {
+      window.closeBasketballPlanDrillDetail();
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+        window.closeBasketballPlanDrillDetail();
+      }
+    });
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.closeBasketballPlanDrillDetail = function () {
+    var modal = document.getElementById('bballPlanDrillDetailModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  };
+
+  function _findScheduledDrillContext(drillId, dayName, activityId) {
+    var plan = _bballActiveDevPlan && _bballActiveDevPlan.plan ? _bballActiveDevPlan.plan : null;
+    if (!plan || !Array.isArray(plan.weekly_schedule)) return { dayItem: null, drillEntry: null };
+    for (var i = 0; i < plan.weekly_schedule.length; i++) {
+      var act = plan.weekly_schedule[i];
+      if (!act) continue;
+      if (activityId && act.activity_id && act.activity_id !== activityId) continue;
+      if (dayName && act.day && act.day !== dayName) continue;
+      var drills = Array.isArray(act.drills) ? act.drills : [];
+      for (var j = 0; j < drills.length; j++) {
+        if (drills[j] && drills[j].drill_id === drillId) {
+          return { dayItem: act, drillEntry: drills[j] };
+        }
+      }
+    }
+    for (var k = 0; k < plan.weekly_schedule.length; k++) {
+      var fallbackAct = plan.weekly_schedule[k];
+      var fallbackDrills = Array.isArray(fallbackAct && fallbackAct.drills) ? fallbackAct.drills : [];
+      for (var m = 0; m < fallbackDrills.length; m++) {
+        if (fallbackDrills[m] && fallbackDrills[m].drill_id === drillId) {
+          return { dayItem: fallbackAct, drillEntry: fallbackDrills[m] };
+        }
+      }
+    }
+    return { dayItem: null, drillEntry: null };
+  }
+
+  function _bballVariantLabel(variantCode) {
+    if (variantCode === 'solo') return 'Wariant solo (samodzielnie)';
+    if (variantCode === 'partner') return 'Wariant z partnerem';
+    if (variantCode === 'group') return 'Wariant grupowy';
+    return 'Wariant standardowy';
+  }
+
+  window.openBasketballPlanDrillDetail = async function (drillId, dayName, activityId) {
+    if (!drillId) return;
+    var modal = _ensureBasketballDrillModal();
+    var body = document.getElementById('bballPlanDrillDetailBody');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (body) {
+      body.innerHTML = '<div class="py-8 text-center text-xs text-gray-300">Ładowanie szczegółów drilla...</div>';
+    }
+
+    var ctx = _findScheduledDrillContext(drillId, dayName, activityId);
+    var scheduled = ctx.drillEntry || {};
+    var dayItem = ctx.dayItem || null;
+
+    var canonical = _bballDrillCatalogCache[drillId] || null;
+    if (!canonical) {
+      try {
+        canonical = await _basketballRequest('/app/drills/catalog/' + encodeURIComponent(drillId), { cache: 'no-store' });
+        if (canonical && canonical.id) _bballDrillCatalogCache[drillId] = canonical;
+      } catch (err) {
+        if (body) {
+          body.innerHTML =
+            '<div class="space-y-3">' +
+            '<div class="flex items-center justify-between gap-2"><h3 class="text-base font-extrabold text-white">Nie udało się pobrać szczegółów drilla</h3>' +
+            '<button type="button" onclick="closeBasketballPlanDrillDetail()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Zamknij</button></div>' +
+            '<p class="text-xs text-red-300">' + _basketballEscape(err.message || String(err)) + '</p>' +
+            '</div>';
+        }
+        return;
+      }
+    }
+
+    var name = canonical.name || scheduled.name || drillId;
+    var category = canonical.category || scheduled.category || '';
+    var level = canonical.level || scheduled.level || '';
+    var skills = Array.isArray(canonical.skills) ? canonical.skills : [];
+    var goal = canonical.goal || scheduled.expected_outcome || '';
+    var equipment = Array.isArray(canonical.equipment) ? canonical.equipment : [];
+    var location = canonical.location || scheduled.location_hint || '';
+    var pMode = canonical.participant_mode || scheduled.participant_mode || 'unknown';
+    var recParticipants = canonical.recommended_participants || scheduled.recommended_participants || '';
+    var canSolo = (pMode === 'solo' || pMode === 'solo_or_partner');
+    var soloText = canSolo ? 'Tak — można wykonać samodzielnie' : (pMode === 'partner' || pMode === 'group' ? 'Nie — wymaga partnera lub grupy' : '');
+    var appliedVariant = scheduled.participant_variant_applied || (pMode === 'solo' ? 'solo' : (pMode === 'partner' ? 'partner' : (pMode === 'group' ? 'group' : 'standard')));
+    var soloInstruction = (canonical.solo_variant || '').trim();
+    var isSoloApplied = appliedVariant === 'solo' || (dayItem && Number(dayItem.participants_count || 0) === 1 && pMode === 'solo_or_partner');
+    var executionSteps = Array.isArray(canonical.execution) ? canonical.execution : [];
+
+    var setsVal = scheduled.sets || canonical.sets || '';
+    var repsVal = scheduled.repetitions || canonical.repetitions || '';
+    var durVal = scheduled.duration || canonical.duration || '';
+    var measurementVal = scheduled.measurement || canonical.measurement || '';
+    var targetCriteriaVal = scheduled.target_criteria || (canonical.target_pct !== null && canonical.target_pct !== undefined ? ('Cel kontrolny: min. ' + canonical.target_pct + '%') : '');
+    var schemaLabel = canonical.result_schema && canonical.result_schema.label ? canonical.result_schema.label : '';
+    var commonMistakes = Array.isArray(canonical.common_mistakes) ? canonical.common_mistakes.filter(Boolean) : [];
+    var easierVar = (canonical.easier_variant || '').trim();
+    var harderVar = (canonical.harder_variant || '').trim();
+    var progressionVal = scheduled.progression_rule || canonical.progression || '';
+    var variantNote = (scheduled.variant_note || '').trim();
+
+    var instructionHtml = '';
+    if (isSoloApplied && soloInstruction) {
+      instructionHtml += '<div class="rounded-xl p-3.5 space-y-1.5" style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.28);">' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Instrukcja zastosowanego wariantu solo</p>' +
+        '<p class="text-xs text-gray-100 leading-relaxed">' + _basketballEscape(soloInstruction) + '</p>' +
+        '</div>';
+      if (executionSteps.length) {
+        instructionHtml += '<details class="rounded-xl p-3" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);">' +
+          '<summary class="text-[11px] font-semibold text-gray-300 cursor-pointer">Ogólne kroki bazowe z katalogu (w tym dla wariantu z partnerem)</summary>' +
+          '<ol class="list-decimal list-inside space-y-1 mt-2 text-xs text-gray-300">' +
+          executionSteps.map(function (st) { return '<li>' + _basketballEscape(st) + '</li>'; }).join('') +
+          '</ol></details>';
+      }
+    } else if (executionSteps.length) {
+      instructionHtml += '<ol class="list-decimal list-inside space-y-1.5 text-xs text-gray-200 leading-relaxed">' +
+        executionSteps.map(function (st) { return '<li>' + _basketballEscape(st) + '</li>'; }).join('') +
+        '</ol>';
+    }
+
+    var startBtnHtml = '';
+    if (dayItem && _bballActiveDevPlan) {
+      var actAttr = _bballActivityContextAttr(_bballActiveDevPlan.id, dayItem);
+      startBtnHtml = '<button type="button" onclick="closeBasketballPlanDrillDetail(); window.evolveStartBasketballDrill(\'' + _basketballEscape(drillId) + '\', ' + actAttr + ')" class="btn-neon px-4 py-2 rounded-xl text-xs font-bold">▶ Wykonaj w Treningu</button>';
+    }
+
+    var html = '';
+    // Header
+    html += '<div class="flex items-start justify-between gap-3">' +
+      '<div class="space-y-1">' +
+      '<div class="flex items-center gap-2 flex-wrap">' +
+      (category ? '<span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider" style="background:rgba(0,229,255,.12);color:#22d3ee;">' + _basketballEscape(category) + '</span>' : '') +
+      (level ? '<span class="rounded-full px-2.5 py-0.5 text-[10px] font-semibold" style="background:rgba(255,255,255,.08);color:#e2e8f0;">Poziom: ' + _basketballEscape(level) + '</span>' : '') +
+      '<span class="rounded-full px-2.5 py-0.5 text-[10px] font-semibold" style="background:rgba(245,158,11,.14);color:#fbbf24;">' + _basketballEscape(_bballVariantLabel(appliedVariant)) + '</span>' +
+      '</div>' +
+      '<h3 class="text-xl font-extrabold text-white" style="font-family:\'Syne\',sans-serif;">' + _basketballEscape(name) + '</h3>' +
+      '</div>' +
+      '<button type="button" onclick="closeBasketballPlanDrillDetail()" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">✕ Zamknij</button>' +
+      '</div>';
+
+    // Goal & skills
+    if (goal || skills.length) {
+      html += '<section class="rounded-2xl p-4 space-y-2" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Cel ćwiczenia i rozwijane umiejętności</p>' +
+        (goal ? '<p class="text-xs text-gray-100 leading-relaxed">' + _basketballEscape(goal) + '</p>' : '') +
+        (skills.length ? '<div class="flex flex-wrap gap-1.5 pt-1">' + skills.map(function (sk) {
+          return '<span class="rounded-full px-2 py-0.5 text-[10px]" style="background:rgba(255,255,255,.06);color:#cbd5e1;">' + _basketballEscape(sk) + '</span>';
+        }).join('') + '</div>' : '') +
+        '</section>';
+    }
+
+    // Key metrics grid (sets/reps, time, participants, equipment/location)
+    html += '<section class="grid sm:grid-cols-2 gap-3">' +
+      '<div class="rounded-2xl p-3.5 space-y-1" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
+      '<p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Objętość i szacowany czas</p>' +
+      (setsVal || repsVal ? '<p class="text-xs font-semibold text-white">' + _basketballEscape([setsVal, repsVal].filter(Boolean).join(' · ')) + '</p>' : '') +
+      (durVal ? '<p class="text-xs text-cyan-300">Szacowany czas: ' + _basketballEscape(durVal) + '</p>' : '') +
+      '</div>' +
+      '<div class="rounded-2xl p-3.5 space-y-1" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
+      '<p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Uczestnicy i samodzielność</p>' +
+      (recParticipants ? '<p class="text-xs font-semibold text-white">' + _basketballEscape(recParticipants) + '</p>' : '') +
+      (soloText ? '<p class="text-xs ' + (canSolo ? 'text-emerald-300' : 'text-amber-300') + '">' + _basketballEscape(soloText) + '</p>' : '') +
+      '</div>' +
+      '<div class="rounded-2xl p-3.5 space-y-1" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
+      '<p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Sprzęt i miejsce</p>' +
+      (equipment.length ? '<p class="text-xs text-gray-200">Sprzęt: ' + _basketballEscape(equipment.join(', ')) + '</p>' : '') +
+      (location ? '<p class="text-xs text-gray-300">Miejsce: ' + _basketballEscape(location) + '</p>' : '') +
+      '</div>' +
+      '<div class="rounded-2xl p-3.5 space-y-1" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
+      '<p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Pomiar i kryterium jakości</p>' +
+      (measurementVal ? '<p class="text-xs font-semibold text-white">' + _basketballEscape(measurementVal) + '</p>' : '') +
+      (schemaLabel ? '<p class="text-[11px] text-gray-400">' + _basketballEscape(schemaLabel) + '</p>' : '') +
+      (targetCriteriaVal ? '<p class="text-xs text-cyan-300">' + _basketballEscape(targetCriteriaVal) + '</p>' : '') +
+      '</div>' +
+      '</section>';
+
+    // Execution instructions
+    if (instructionHtml) {
+      html += '<section class="rounded-2xl p-4 space-y-2.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Instrukcja wykonania krok po kroku</p>' +
+        instructionHtml +
+        (variantNote && (!isSoloApplied || variantNote.indexOf(soloInstruction) === -1)
+          ? '<p class="text-xs text-amber-300 pt-1">' + _basketballEscape(variantNote) + '</p>' : '') +
+        '</section>';
+    }
+
+    // Common mistakes
+    if (commonMistakes.length) {
+      html += '<section class="rounded-2xl p-4 space-y-2" style="background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.2);">' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-red-300">Najczęstsze błędy</p>' +
+        '<ul class="space-y-1 text-xs text-gray-200">' +
+        commonMistakes.map(function (m) { return '<li>• ' + _basketballEscape(m) + '</li>'; }).join('') +
+        '</ul></section>';
+    }
+
+    // Easier / Harder variants & Progression
+    if (easierVar || harderVar || progressionVal) {
+      html += '<section class="rounded-2xl p-4 space-y-2.5" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Warianty i zasady progresji</p>' +
+        (easierVar ? '<p class="text-xs text-gray-200"><strong class="text-emerald-300">Łatwiejszy wariant:</strong> ' + _basketballEscape(easierVar) + '</p>' : '') +
+        (harderVar ? '<p class="text-xs text-gray-200"><strong class="text-amber-300">Trudniejszy wariant:</strong> ' + _basketballEscape(harderVar) + '</p>' : '') +
+        (progressionVal ? '<p class="text-xs text-gray-200"><strong class="text-cyan-300">Zasady progresji:</strong> ' + _basketballEscape(progressionVal) + '</p>' : '') +
+        '</section>';
+    }
+
+    // Footer actions
+    html += '<div class="flex items-center justify-end gap-2 pt-2">' +
+      startBtnHtml +
+      '<button type="button" onclick="closeBasketballPlanDrillDetail()" class="btn-ghost px-4 py-2 rounded-xl text-xs font-bold">Zamknij</button>' +
+      '</div>';
+
+    if (body) body.innerHTML = html;
   };
 
 

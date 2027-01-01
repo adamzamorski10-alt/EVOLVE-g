@@ -1520,3 +1520,274 @@ def test_participant_catalog_classification_and_legacy_plan_compatibility():
     assert client.get("/app/basketball/development-plan", headers=headers).status_code == 200
     assert client.get("/app/basketball/development-plan/wizard-context", headers=headers).status_code == 200
 
+
+def test_drill_details_catalog_solo_and_partner_variants():
+    """Verify canonical drill details endpoint and solo vs partner variant selection in generated plans."""
+    _, headers = _seed_user(
+        position="SG",
+        locations=[{"name": "Boisko", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+
+    # Catalog detail endpoint returns full canonical fields for solo_or_partner and partner drills
+    res_corner = client.get("/app/drills/catalog/bball_catch_shoot_corner", headers=headers)
+    assert res_corner.status_code == 200
+    corner = res_corner.json()
+    assert corner["id"] == "bball_catch_shoot_corner"
+    assert corner["participant_mode"] == "solo_or_partner"
+    assert "Wariant solo" in corner["solo_variant"]
+    assert corner["execution"] and corner["equipment"] and corner["location"]
+    assert corner["measurement"] and corner["progression"]
+    assert corner["easier_variant"] and corner["harder_variant"]
+
+    res_partner = client.get("/app/drills/catalog/bball_catch_shoot_left_right", headers=headers)
+    assert res_partner.status_code == 200
+    partner_drill = res_partner.json()
+    assert partner_drill["participant_mode"] == "partner"
+    assert partner_drill["min_participants"] >= 2
+    assert partner_drill["solo_variant"] == ""
+
+    # Generate with 1 person on Monday and 2 people on Wednesday
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {
+                "three_point": 10,
+                "free_throw": 4,
+                "midrange": 4,
+                "pullup": 4,
+                "finishing": 4,
+                "ball_handling": 4,
+                "passing_playmaking": 4,
+                "defense": 4,
+                "athleticism": 4,
+                "decision_pressure": 4,
+            },
+            "day_participants": {"Poniedziałek": 1, "Środa": 2},
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+                "Środa": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    sched = gen_res.json()["development_plan"]["plan"]["weekly_schedule"]
+    mon = next(d for d in sched if d["day"] == "Poniedziałek")
+    wed = next(d for d in sched if d["day"] == "Środa")
+
+    assert all(d["participant_mode"] in {"solo", "solo_or_partner"} for d in mon["drills"])
+    for d in mon["drills"]:
+        if d["drill_id"] == "bball_catch_shoot_corner":
+            assert d["participant_variant_applied"] == "solo"
+            assert "Wariant solo" in d["variant_note"]
+    for d in wed["drills"]:
+        if d["participant_mode"] == "solo_or_partner":
+            assert d["participant_variant_applied"] == "partner"
+
+
+def test_diagnostic_export_json_txt_full_and_non_mutating():
+    """Verify JSON and TXT diagnostic export contain sections A-E and do not mutate plan or history."""
+    import json as _json
+    from app.models import BasketballDevelopmentPlanDB
+    from sqlmodel import select
+
+    user_id, headers = _seed_user(
+        position="PG",
+        availability={"days": ["Poniedziałek", "Środa"], "session_duration_minutes": 45},
+        locations=[{"name": "Boisko", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {"three_point": 10, "ball_handling": 8},
+            "day_participants": {"Poniedziałek": 1, "Środa": 2},
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+                "Środa": [{"mode": "individual", "start": "18:00", "end": "18:45"}],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+
+    with Session(engine) as session:
+        before_row = session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.user_id == user_id)
+            .where(BasketballDevelopmentPlanDB.status == "active")
+        ).first()
+        assert before_row is not None
+        before_snapshot = (
+            before_row.version,
+            before_row.plan_json,
+            before_row.adaptation_history_json,
+            before_row.updated_at.isoformat(),
+        )
+
+    res_json = client.get("/app/basketball/development-plan/export?format=json", headers=headers)
+    assert res_json.status_code == 200
+    assert "attachment" in res_json.headers.get("content-disposition", "")
+    report = res_json.json()
+
+    # A. Informacje o planie
+    assert report["plan_info"]["status"] == "active"
+    assert 4 <= report["plan_info"]["horizon_weeks"] <= 8
+    assert len(report["plan_info"]["weekly_schedule"]) >= 2
+
+    # B. Dane wejściowe generatora
+    assert report["generator_inputs"]["saved_in_plan"]["day_participants"]["Poniedziałek"] == 1
+    assert report["generator_inputs"]["current_user_profile_context"]["basketball_position"] == "PG"
+
+    # C. Priorytety (wszystkie 10 kategorii)
+    assert report["priorities"]["has_full_10_category_profile"] is True
+    assert len(report["priorities"]["all_categories"]) == 10
+    tp_prio = next(p for p in report["priorities"]["all_categories"] if p["skill_key"] == "three_point")
+    assert tp_prio["effective_priority"] == 10
+    assert tp_prio["is_manual_override"] is True
+
+    # D. Wybrane drille (kanoniczne + wystąpienia)
+    assert report["selected_drills"]["unique_drills_count"] >= 1
+    first_drill = report["selected_drills"]["drills"][0]
+    assert first_drill["catalog_data_origin"] == "enriched_from_current_catalog"
+    assert first_drill["canonical_catalog_entry"]["goal"]
+    assert first_drill["scheduled_occurrences"][0]["data_origin"] == "saved_in_plan"
+
+    # E. Diagnostyka generatora
+    diag = report["generator_diagnostics"]
+    assert len(diag["priority_coverage"]) == 10
+    assert len(diag["skill_distribution_by_week"]) == 1
+    assert "saved_in_plan" in diag["provenance"]
+    assert "enriched_from_current_catalog" in diag["provenance"]
+
+    # TXT format works cleanly too
+    res_txt = client.get("/app/basketball/development-plan/export?format=txt", headers=headers)
+    assert res_txt.status_code == 200
+    assert "EVOLVE — RAPORT DIAGNOSTYCZNY PLANU KOSZYKARSKIEGO" in res_txt.text
+    assert "C. PRIORYTETY (10 KATEGORII)" in res_txt.text
+
+    # Export must NOT mutate plan or history
+    with Session(engine) as session:
+        after_row = session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.user_id == user_id)
+            .where(BasketballDevelopmentPlanDB.status == "active")
+        ).first()
+        assert after_row is not None
+        after_snapshot = (
+            after_row.version,
+            after_row.plan_json,
+            after_row.adaptation_history_json,
+            after_row.updated_at.isoformat(),
+        )
+        assert after_snapshot == before_snapshot
+
+
+def test_diagnostic_export_legacy_plan_and_missing_data():
+    """Verify diagnostic export handles older plans with missing fields without crashing or inventing data."""
+    import json as _json
+    from app.models import BasketballDevelopmentPlanDB
+    from sqlmodel import select
+
+    user_id, headers = _seed_user(position=None)
+    # 404 when no plan exists
+    assert client.get("/app/basketball/development-plan/export", headers=headers).status_code == 404
+
+    gen_res = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert gen_res.status_code == 200
+
+    with Session(engine) as session:
+        row = session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.user_id == user_id)
+            .where(BasketballDevelopmentPlanDB.status == "active")
+        ).first()
+        assert row is not None
+        raw = _json.loads(row.plan_json)
+        for legacy_removed in ("priority_profile", "day_activities", "day_participants", "data_sources"):
+            raw.pop(legacy_removed, None)
+        row.plan_json = _json.dumps(raw, ensure_ascii=False)
+        session.add(row)
+        session.commit()
+
+    res_export = client.get("/app/basketball/development-plan/export?format=json", headers=headers)
+    assert res_export.status_code == 200
+    report = res_export.json()
+    assert report["priorities"]["has_full_10_category_profile"] is False
+    assert len(report["priorities"]["all_categories"]) == 10
+    assert any(c["data_status"] == "missing_in_legacy_plan" for c in report["priorities"]["all_categories"])
+    assert any("day_participants" in m for m in report["generator_inputs"]["missing_inputs"])
+
+
+def test_three_point_priority_coverage_control():
+    """Verify three_point coverage diagnostics across covered, home-only, and budget/rotation cases."""
+    # Case A: three_point is top priority on court -> covered
+    _, headers_a = _seed_user(
+        position="SG",
+        locations=[{"name": "Boisko", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    res_a = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers_a,
+        json={
+            "priority_ratings": {"three_point": 10},
+            "day_activities": {"Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:45"}]},
+        },
+    )
+    assert res_a.status_code == 200
+    exp_a = client.get("/app/basketball/development-plan/export?format=json", headers=headers_a).json()
+    cov_a = next(c for c in exp_a["generator_diagnostics"]["priority_coverage"] if c["skill_key"] == "three_point")
+    assert cov_a["covered_in_weekly_schedule"] is True
+    assert cov_a["coverage_status"] == "covered"
+    assert cov_a["scheduled_drill_count"] >= 1
+
+    # Case B: home-only condition (dom) -> no hoop -> three_point not covered with explicit reason
+    _, headers_b = _seed_user(
+        position="SG",
+        locations=[{"name": "Dom", "equipment": ["Piłka do koszykówki"]}],
+    )
+    res_b = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers_b,
+        json={
+            "preferred_locations": ["dom"],
+            "priority_ratings": {"three_point": 9, "ball_handling": 8},
+            "day_activities": {"Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:45"}]},
+        },
+    )
+    assert res_b.status_code == 200
+    exp_b = client.get("/app/basketball/development-plan/export?format=json", headers=headers_b).json()
+    cov_b = next(c for c in exp_b["generator_diagnostics"]["priority_coverage"] if c["skill_key"] == "three_point")
+    assert cov_b["covered_in_weekly_schedule"] is False
+    assert cov_b["coverage_status"] == "not_covered_no_matching_drills_for_conditions"
+
+    # Case C: three_point high (7), but 4 higher priorities (10,10,10,9) & single 20-min session -> budget/rotation
+    _, headers_c = _seed_user(
+        position="PF",
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    res_c = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers_c,
+        json={
+            "priority_ratings": {
+                "finishing": 10,
+                "defense": 10,
+                "ball_handling": 10,
+                "free_throw": 9,
+                "three_point": 7,
+                "midrange": 4,
+                "pullup": 4,
+                "passing_playmaking": 4,
+                "athleticism": 4,
+                "decision_pressure": 4,
+            },
+            "day_activities": {"Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:20"}]},
+        },
+    )
+    assert res_c.status_code == 200
+    exp_c = client.get("/app/basketball/development-plan/export?format=json", headers=headers_c).json()
+    cov_c = next(c for c in exp_c["generator_diagnostics"]["priority_coverage"] if c["skill_key"] == "three_point")
+    assert cov_c["covered_in_weekly_schedule"] is False
+    assert cov_c["coverage_status"] == "not_covered_budget_or_rotation"
+

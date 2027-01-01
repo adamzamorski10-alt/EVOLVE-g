@@ -35,7 +35,13 @@ from app.models import (
 )
 from app.recovery.routes import evaluate_recovery, recovery_for_date
 from app.sports.basketball_analytics import build_basketball_analytics
-from app.sports.drills import LEVEL_ADVANCED, LEVEL_BEGINNER, LEVEL_INTERMEDIATE, list_basketball_drills
+from app.sports.drills import (
+    LEVEL_ADVANCED,
+    LEVEL_BEGINNER,
+    LEVEL_INTERMEDIATE,
+    get_basketball_drill,
+    list_basketball_drills,
+)
 
 WEEKDAYS_PL = [
     "Poniedziałek",
@@ -2786,3 +2792,487 @@ def build_wizard_context(
         "data_gaps": data_gaps,
         "reliability_warnings": reliability_warnings,
     }
+
+
+def _skill_keys_for_category(category: Any) -> list[str]:
+    """Map a drill category name to matching canonical _SKILL_META keys."""
+    cat_str = str(category or "").strip()
+    if not cat_str:
+        return []
+    return [
+        sk
+        for sk, meta in _SKILL_META.items()
+        if cat_str in (meta.get("categories") or ())
+    ]
+
+
+def build_basketball_plan_diagnostic_export(
+    session: Session,
+    user: UserDB,
+    row: BasketballDevelopmentPlanDB,
+) -> dict[str, Any]:
+    """Build a read-only diagnostic JSON report for an active basketball plan.
+
+    Strictly separates data stored in row.plan_json at generation time from
+    metadata enriched from the current canonical drill catalog or read from
+    current database tables, and marks missing fields explicitly.
+    """
+    raw_plan = _safe_json_loads(row.plan_json, {})
+    if not isinstance(raw_plan, dict):
+        raw_plan = {}
+    reconciled_plan = reconcile_development_plan_view(session, user.id, raw_plan)
+    execution_summary = compute_execution_summary(session, user.id, reconciled_plan)
+    catalog = list_basketball_drills()
+    today = _today_warsaw()
+
+    weekly_schedule = reconciled_plan.get("weekly_schedule")
+    if not isinstance(weekly_schedule, list):
+        weekly_schedule = []
+
+    phases = reconciled_plan.get("phases")
+    if not isinstance(phases, list):
+        phases = []
+
+    saved_conditions = reconciled_plan.get("conditions")
+    if not isinstance(saved_conditions, list):
+        saved_conditions = []
+
+    saved_priorities = reconciled_plan.get("priorities")
+    if not isinstance(saved_priorities, list):
+        saved_priorities = []
+
+    saved_priority_profile = reconciled_plan.get("priority_profile")
+    has_full_priority_profile = isinstance(saved_priority_profile, list) and len(saved_priority_profile) > 0
+
+    # A. Informacje o planie
+    plan_info = {
+        "data_origin": "saved_in_plan",
+        "plan_id": row.id,
+        "version": row.version,
+        "status": row.status,
+        "horizon_weeks": row.horizon_weeks,
+        "current_week": row.current_week,
+        "primary_goal": row.primary_goal or reconciled_plan.get("primary_goal"),
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "last_reviewed_at": row.last_reviewed_at.isoformat() if row.last_reviewed_at else None,
+        "source_fingerprint": row.source_fingerprint,
+        "horizon_reason": reconciled_plan.get("horizon_reason"),
+        "phases": phases,
+        "weekly_schedule": weekly_schedule,
+        "schedule_horizon_note": (
+            f"Harmonogram szczegółowy obejmuje bieżący tydzień (tydzień {row.current_week} z {row.horizon_weeks}); "
+            "kolejne tygodnie cyklu są zdefiniowane przez etapy (phases) i aktualizowane podczas przeglądu tygodniowego."
+        ),
+        "execution_summary": {
+            "data_origin": "current_db_state",
+            **execution_summary,
+        },
+    }
+
+    # B. Dane wejściowe generatora (zapisane w planie vs bieżący kontekst użytkownika)
+    bball_profile = user.get_dict("basketball_profile_json")
+    availability = user.get_dict("training_availability_json")
+    team_days = user.get_list("sport_training_days_json")
+    team_schedule = user.get_dict("sport_training_schedule_json")
+    locations_list = user.get_list("training_locations_json")
+    upcoming_games = list(
+        session.exec(
+            select(BasketballGameDB)
+            .where(BasketballGameDB.user_id == user.id)
+            .where(BasketballGameDB.status == "scheduled")
+            .where(BasketballGameDB.game_date >= datetime.combine(today, datetime.min.time()))
+            .order_by(BasketballGameDB.game_date.asc())
+        ).all()
+    )
+
+    missing_inputs: list[str] = []
+    if not saved_conditions:
+        missing_inputs.append("conditions (saved_in_plan)")
+    if not reconciled_plan.get("day_activities"):
+        missing_inputs.append("day_activities (saved_in_plan — brak lub plan sprzed wprowadzenia pola)")
+    if not reconciled_plan.get("day_participants"):
+        missing_inputs.append("day_participants (saved_in_plan — brak lub plan sprzed wprowadzenia pola)")
+    if not availability.get("days"):
+        missing_inputs.append("training_availability_json.days (current_user_profile)")
+    if not locations_list:
+        missing_inputs.append("training_locations_json (current_user_profile)")
+    if not (bball_profile.get("primary_position") or user.basketball_position):
+        missing_inputs.append("basketball_position (current_user_profile)")
+
+    generator_inputs = {
+        "saved_in_plan": {
+            "data_origin": "saved_in_plan",
+            "conditions": saved_conditions or None,
+            "day_modes": reconciled_plan.get("day_modes") if isinstance(reconciled_plan.get("day_modes"), dict) else None,
+            "day_activities": reconciled_plan.get("day_activities") if isinstance(reconciled_plan.get("day_activities"), dict) else None,
+            "day_participants": reconciled_plan.get("day_participants") if isinstance(reconciled_plan.get("day_participants"), dict) else None,
+            "user_priority_overrides": reconciled_plan.get("user_priority_overrides") if isinstance(reconciled_plan.get("user_priority_overrides"), dict) else None,
+            "recovery_snapshot": reconciled_plan.get("recovery_snapshot") if isinstance(reconciled_plan.get("recovery_snapshot"), dict) else None,
+            "data_sources": reconciled_plan.get("data_sources") if isinstance(reconciled_plan.get("data_sources"), list) else None,
+        },
+        "current_user_profile_context": {
+            "data_origin": "current_db_state",
+            "note": "Odczytane z bieżącego profilu i harmonogramu użytkownika w bazie; mogą różnić się od stanu w chwili generowania, jeśli profil był później zmieniany.",
+            "basketball_position": bball_profile.get("primary_position") or user.basketball_position,
+            "age": user.age,
+            "training_experience": user.training_experience,
+            "availability": availability or None,
+            "locations": locations_list or None,
+            "team_training_days": team_days or None,
+            "team_training_schedule": team_schedule or None,
+            "upcoming_games": [
+                {
+                    "id": g.id,
+                    "opponent": g.opponent,
+                    "game_date": g.game_date.isoformat() if g.game_date else None,
+                    "venue": g.venue,
+                }
+                for g in upcoming_games
+            ],
+        },
+        "missing_inputs": missing_inputs,
+    }
+
+    # C. Priorytety (wszystkie 10 kategorii)
+    profile_by_key: dict[str, dict[str, Any]] = {}
+    if has_full_priority_profile:
+        for entry in saved_priority_profile:
+            if isinstance(entry, dict):
+                sk = _normalize_skill_key(entry.get("skill_key")) or str(entry.get("skill_key") or "")
+                if sk:
+                    profile_by_key[sk] = entry
+    top_by_key: dict[str, dict[str, Any]] = {}
+    for p in saved_priorities:
+        if isinstance(p, dict):
+            sk = _normalize_skill_key(p.get("skill_key")) or str(p.get("skill_key") or "")
+            if sk:
+                top_by_key[sk] = p
+
+    all_priorities_report: list[dict[str, Any]] = []
+    for sk, meta in _SKILL_META.items():
+        saved_entry = profile_by_key.get(sk)
+        top_entry = top_by_key.get(sk)
+        if saved_entry is not None:
+            all_priorities_report.append({
+                "skill_key": sk,
+                "label": saved_entry.get("label") or meta["label"],
+                "recommended_priority": saved_entry.get("recommended_priority"),
+                "user_priority": saved_entry.get("user_priority"),
+                "effective_priority": saved_entry.get("effective_priority"),
+                "is_manual_override": bool(saved_entry.get("is_manual_override")),
+                "is_unassessed": saved_entry.get("is_unassessed"),
+                "confidence": saved_entry.get("confidence"),
+                "sources": saved_entry.get("sources") if isinstance(saved_entry.get("sources"), list) else [],
+                "rationale": saved_entry.get("rationale"),
+                "available_drills_count": saved_entry.get("available_drills_count"),
+                "total_catalog_drills_count": saved_entry.get("total_catalog_drills_count"),
+                "is_top_3": sk in top_by_key,
+                "top_rank": top_entry.get("rank") if top_entry else None,
+                "data_origin": "saved_in_plan",
+                "data_status": "present",
+            })
+        elif top_entry is not None:
+            all_priorities_report.append({
+                "skill_key": sk,
+                "label": top_entry.get("label") or meta["label"],
+                "recommended_priority": top_entry.get("recommended_priority"),
+                "user_priority": top_entry.get("user_priority"),
+                "effective_priority": top_entry.get("effective_priority"),
+                "is_manual_override": bool(top_entry.get("is_manual_override")),
+                "is_unassessed": top_entry.get("is_unassessed"),
+                "confidence": top_entry.get("confidence"),
+                "sources": top_entry.get("sources") if isinstance(top_entry.get("sources"), list) else [],
+                "rationale": top_entry.get("rationale"),
+                "available_drills_count": None,
+                "total_catalog_drills_count": None,
+                "is_top_3": True,
+                "top_rank": top_entry.get("rank"),
+                "data_origin": "saved_in_plan",
+                "data_status": "partial_legacy_top_only",
+            })
+        else:
+            all_priorities_report.append({
+                "skill_key": sk,
+                "label": meta["label"],
+                "recommended_priority": None,
+                "user_priority": None,
+                "effective_priority": None,
+                "is_manual_override": False,
+                "is_unassessed": None,
+                "confidence": None,
+                "sources": [],
+                "rationale": None,
+                "available_drills_count": None,
+                "total_catalog_drills_count": None,
+                "is_top_3": False,
+                "top_rank": None,
+                "data_origin": "missing_in_plan",
+                "data_status": "missing_in_legacy_plan",
+            })
+
+    priorities_section = {
+        "has_full_10_category_profile": has_full_priority_profile,
+        "top_priorities": saved_priorities,
+        "all_categories": all_priorities_report,
+    }
+
+    # D. Wybrane drille (zapisane wystąpienia + pełne dane kanoniczne z katalogu)
+    drills_map: dict[str, dict[str, Any]] = {}
+    skill_to_scheduled_drills: dict[str, list[dict[str, Any]]] = {sk: [] for sk in _SKILL_META}
+    skill_counts_week: dict[str, int] = {}
+
+    for act in weekly_schedule:
+        if not isinstance(act, dict):
+            continue
+        day_name = act.get("day")
+        act_title = act.get("title")
+        act_type = act.get("activity_type")
+        act_loc = act.get("location_type")
+        act_participants = act.get("participants_count")
+        for d in (act.get("drills") or []):
+            if not isinstance(d, dict):
+                continue
+            did = str(d.get("drill_id") or "")
+            if not did:
+                continue
+            canonical = get_basketball_drill(did)
+            cat_name = (canonical or {}).get("category") or d.get("category") or ""
+            matched_skills = _skill_keys_for_category(cat_name)
+            for sk in matched_skills:
+                skill_to_scheduled_drills[sk].append({
+                    "drill_id": did,
+                    "name": d.get("name") or (canonical or {}).get("name"),
+                    "day": day_name,
+                    "activity_type": act_type,
+                })
+                skill_counts_week[sk] = skill_counts_week.get(sk, 0) + 1
+
+            occ = {
+                "day": day_name,
+                "activity_id": act.get("activity_id"),
+                "activity_type": act_type,
+                "activity_title": act_title,
+                "location_type": act_loc,
+                "participants_count": act_participants,
+                "saved_parameters": {
+                    "sets": d.get("sets"),
+                    "repetitions": d.get("repetitions"),
+                    "duration": d.get("duration"),
+                    "estimated_duration_minutes": d.get("estimated_duration_minutes"),
+                    "participant_variant_applied": d.get("participant_variant_applied"),
+                    "variant_note": d.get("variant_note"),
+                    "measurement": d.get("measurement"),
+                    "target_criteria": d.get("target_criteria"),
+                    "progression_rule": d.get("progression_rule"),
+                },
+                "data_origin": "saved_in_plan",
+            }
+            if did not in drills_map:
+                drills_map[did] = {
+                    "drill_id": did,
+                    "matched_skill_keys": matched_skills,
+                    "scheduled_occurrences": [occ],
+                    "canonical_catalog_entry": canonical,
+                    "catalog_status": "present" if canonical is not None else "missing_from_catalog",
+                    "catalog_data_origin": "enriched_from_current_catalog" if canonical is not None else "missing",
+                }
+            else:
+                drills_map[did]["scheduled_occurrences"].append(occ)
+
+    selected_drills_section = {
+        "unique_drills_count": len(drills_map),
+        "total_scheduled_drill_slots": sum(len(v["scheduled_occurrences"]) for v in drills_map.values()),
+        "drills": list(drills_map.values()),
+    }
+
+    # E. Diagnostyka generatora + kontrola pokrycia priorytetów (w tym three_point)
+    active_conds = saved_conditions or _detect_available_conditions(user, None)
+    categories_without_drills: list[dict[str, Any]] = []
+    priority_coverage: list[dict[str, Any]] = []
+
+    for p_entry in all_priorities_report:
+        sk = p_entry["skill_key"]
+        eff = p_entry.get("effective_priority")
+        is_top = bool(p_entry.get("is_top_3"))
+        is_high = eff is not None and int(eff) >= 6
+        scheduled_items = skill_to_scheduled_drills.get(sk, [])
+        cat_set = set(_SKILL_META[sk]["categories"])
+        matching_catalog = [d for d in catalog if d.get("category") in cat_set]
+        compat_catalog = [
+            d for d in matching_catalog
+            if any(_drill_compatible_with_condition(d, c) for c in active_conds)
+        ]
+
+        if len(compat_catalog) == 0:
+            categories_without_drills.append({
+                "skill_key": sk,
+                "label": p_entry["label"],
+                "conditions_checked": active_conds,
+                "total_catalog_drills": len(matching_catalog),
+            })
+
+        if scheduled_items:
+            cov_status = "covered"
+            cov_reason = f"Pokryte w bieżącym tygodniu ({len(scheduled_items)} przypisanych wystąpień)."
+        elif len(compat_catalog) == 0:
+            cov_status = "not_covered_no_matching_drills_for_conditions"
+            cov_reason = (
+                f"Brak drillów dla tej kategorii zgodnych z warunkami ({', '.join(active_conds)}) "
+                f"w katalogu (łącznie w katalogu: {len(matching_catalog)})."
+            )
+        elif is_top or is_high:
+            cov_status = "not_covered_budget_or_rotation"
+            cov_reason = (
+                "Kategoria ma wysoki priorytet, ale nie zmieściła się w budżecie czasu lub liczbie sesji "
+                "bieżącego tygodnia (rotacja priorytetów zaczyna od najwyżej ocenionych kategorii)."
+            )
+        else:
+            cov_status = "low_priority_not_scheduled"
+            cov_reason = (
+                "Priorytet poniżej progu aktywnej puli (>= 6) lub poza top 3 — pominięty na rzecz wyższych priorytetów."
+                if eff is not None
+                else "Brak zapisanej wartości priorytetu w starszym planie."
+            )
+
+        priority_coverage.append({
+            "skill_key": sk,
+            "label": p_entry["label"],
+            "effective_priority": eff,
+            "is_top_3": is_top,
+            "is_high_priority": is_high,
+            "covered_in_weekly_schedule": bool(scheduled_items),
+            "scheduled_drill_count": len(scheduled_items),
+            "scheduled_drill_ids": [item["drill_id"] for item in scheduled_items],
+            "available_catalog_drills_for_conditions": len(compat_catalog),
+            "coverage_status": cov_status,
+            "explanation": cov_reason,
+        })
+
+    skill_distribution_by_week = [
+        {
+            "week": int(row.current_week or 1),
+            "data_origin": "saved_in_plan",
+            "total_drills": sum(skill_counts_week.values()),
+            "by_skill_key": {
+                sk: {
+                    "label": _SKILL_META[sk]["label"],
+                    "count": skill_counts_week.get(sk, 0),
+                }
+                for sk in _SKILL_META
+                if skill_counts_week.get(sk, 0) > 0
+            },
+        }
+    ]
+
+    generator_diagnostics = {
+        "confidence": reconciled_plan.get("confidence"),
+        "confidence_explanation": reconciled_plan.get("confidence_explanation"),
+        "reliability_warnings": reconciled_plan.get("reliability_warnings") if isinstance(reconciled_plan.get("reliability_warnings"), list) else [],
+        "data_gaps": reconciled_plan.get("data_gaps") if isinstance(reconciled_plan.get("data_gaps"), list) else [],
+        "data_sources": reconciled_plan.get("data_sources") if isinstance(reconciled_plan.get("data_sources"), list) else [],
+        "categories_without_matching_drills": categories_without_drills,
+        "priority_coverage": priority_coverage,
+        "skill_distribution_by_week": skill_distribution_by_week,
+        "skill_assignment_note": (
+            "Generator nie zapisuje osobnego pola matched_skill_key przy każdym drillu w plan_json; "
+            "powiązanie drill -> kategoria umiejętności w raporcie jest odtwarzane deterministycznie z kanonicznej kategorii drilla i _SKILL_META."
+        ),
+        "provenance": {
+            "saved_in_plan": "Pola plan_info, generator_inputs.saved_in_plan, priorities i scheduled_occurrences pochodzą z zapisanego rekordu planu (plan_json).",
+            "enriched_from_current_catalog": "Pełne opisy, instrukcje, sprzęt, błędy i warianty w selected_drills pochodzą z aktualnego katalogu app/sports/drills.py.",
+            "current_db_state": "execution_summary i current_user_profile_context odczytano z aktualnego stanu bazy (bez modyfikacji danych).",
+        },
+    }
+
+    return {
+        "export_schema_version": "1.0",
+        "exported_at": datetime.now(_TZ_WARSAW).isoformat(),
+        "plan_info": plan_info,
+        "generator_inputs": generator_inputs,
+        "priorities": priorities_section,
+        "selected_drills": selected_drills_section,
+        "generator_diagnostics": generator_diagnostics,
+    }
+
+
+def build_basketball_plan_diagnostic_txt(report: dict[str, Any]) -> str:
+    """Format the diagnostic basketball plan export as human-readable UTF-8 text."""
+    lines: list[str] = []
+    pi = report.get("plan_info") or {}
+    gi = report.get("generator_inputs") or {}
+    pr = report.get("priorities") or {}
+    sd = report.get("selected_drills") or {}
+    dg = report.get("generator_diagnostics") or {}
+
+    lines.append("EVOLVE — RAPORT DIAGNOSTYCZNY PLANU KOSZYKARSKIEGO")
+    lines.append("=" * 56)
+    lines.append(f"Wyeksportowano: {report.get('exported_at') or 'brak'}")
+    lines.append("")
+
+    lines.append("A. INFORMACJE O PLANIE (zapisane w planie)")
+    lines.append("-" * 56)
+    lines.append(f"ID planu: {pi.get('plan_id')} | Wersja: {pi.get('version')} | Status: {pi.get('status')}")
+    lines.append(f"Horyzont: tydzień {pi.get('current_week')} z {pi.get('horizon_weeks')} | Cel: {pi.get('primary_goal') or 'brak'}")
+    lines.append(f"Data wygenerowania: {pi.get('created_at') or 'brak'} | Ostatnia aktualizacja: {pi.get('updated_at') or 'brak'}")
+    lines.append("")
+    for act in (pi.get("weekly_schedule") or []):
+        win = act.get("time_window") or {}
+        win_str = f"{win.get('start')}–{win.get('end')}" if isinstance(win, dict) and win.get("start") else "brak godzin"
+        lines.append(
+            f"  • {act.get('day')} | {act.get('activity_type')} | {act.get('title')} "
+            f"[{win_str}, {act.get('duration_minutes') or 0} min, miejsce: {act.get('location_type') or 'brak'}]"
+        )
+        for d in (act.get("drills") or []):
+            lines.append(
+                f"      - {d.get('name')} ({d.get('drill_id')}) | {d.get('sets')} x {d.get('repetitions')} "
+                f"| {d.get('duration')} | wariant: {d.get('participant_variant_applied') or 'standard'}"
+            )
+    lines.append("")
+
+    lines.append("B. DANE WEJŚCIOWE GENERATORA")
+    lines.append("-" * 56)
+    saved_in = gi.get("saved_in_plan") or {}
+    cur_ctx = gi.get("current_user_profile_context") or {}
+    lines.append(f"[Zapisane w planie] Warunki: {', '.join(saved_in.get('conditions') or []) or 'brak'}")
+    lines.append(f"[Zapisane w planie] Osoby wg dni: {saved_in.get('day_participants') or 'brak'}")
+    lines.append(f"[Bieżący profil DB] Pozycja: {cur_ctx.get('basketball_position') or 'brak'} | Wiek: {cur_ctx.get('age') or 'brak'}")
+    if gi.get("missing_inputs"):
+        lines.append(f"Brakujące dane wejściowe: {', '.join(gi['missing_inputs'])}")
+    lines.append("")
+
+    lines.append("C. PRIORYTETY (10 KATEGORII)")
+    lines.append("-" * 56)
+    for item in (pr.get("all_categories") or []):
+        lines.append(
+            f"  • {item.get('label')} ({item.get('skill_key')}): "
+            f"efektywny={item.get('effective_priority')} (rek={item.get('recommended_priority')}, "
+            f"ręczny={item.get('user_priority') if item.get('is_manual_override') else 'nie'}) | "
+            f"pewność={item.get('confidence') or 'brak'} | status={item.get('data_status')}"
+        )
+    lines.append("")
+
+    lines.append("D. WYBRANE DRILLE (kanoniczne dane z katalogu + parametry planu)")
+    lines.append("-" * 56)
+    for entry in (sd.get("drills") or []):
+        cat_e = entry.get("canonical_catalog_entry") or {}
+        lines.append(f"  • {cat_e.get('name') or entry.get('drill_id')} [{cat_e.get('category') or 'brak kategorii'}]")
+        lines.append(f"      Cel: {cat_e.get('goal') or 'brak'}")
+        lines.append(f"      Uczestnicy: {cat_e.get('recommended_participants') or 'brak'} | Pomiar: {cat_e.get('measurement') or 'brak'}")
+    lines.append("")
+
+    lines.append("E. DIAGNOSTYKA GENERATORA I POKRYCIE PRIORYTETÓW")
+    lines.append("-" * 56)
+    lines.append(f"Pewność planu: {dg.get('confidence') or 'brak'} — {dg.get('confidence_explanation') or ''}")
+    for warn in (dg.get("reliability_warnings") or []):
+        lines.append(f"  [Ostrzeżenie] {warn}")
+    lines.append("Pokrycie kategorii priorytetów w bieżącym tygodniu:")
+    for cov in (dg.get("priority_coverage") or []):
+        lines.append(
+            f"  • {cov.get('label')} ({cov.get('skill_key')}): prio={cov.get('effective_priority')} | "
+            f"status={cov.get('coverage_status')} | drille={cov.get('scheduled_drill_count')} — {cov.get('explanation')}"
+        )
+    lines.append("")
+    lines.append("Koniec raportu diagnostycznego EVOLVE.")
+    return "\n".join(lines)
+

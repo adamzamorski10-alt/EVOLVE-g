@@ -5,7 +5,7 @@ import json
 from datetime import datetime
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session, select
 
@@ -26,6 +26,8 @@ from app.schemas import (
 )
 from app.sports.basketball_analytics import build_basketball_analytics
 from app.sports.development_plan import (
+    build_basketball_plan_diagnostic_export,
+    build_basketball_plan_diagnostic_txt,
     build_weekly_adaptation_proposal,
     build_wizard_context,
     compute_execution_summary,
@@ -831,6 +833,42 @@ def get_basketball_development_plan(
     if row is None:
         return {"has_plan": False, "development_plan": None}
     return {"has_plan": True, "development_plan": _serialize_dev_plan(row, session, user.id)}
+
+
+@router.get("/development-plan/export")
+def export_basketball_development_plan(
+    format: str = Query("json", pattern="^(json|txt)$"),
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Eksportuje kompletny, niemodyfikujący raport diagnostyczny aktualnego planu koszykarskiego."""
+    row = _active_dev_plan(session, user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Brak aktywnego planu rozwoju do eksportu.")
+
+    report = build_basketball_plan_diagnostic_export(session, user, row)
+    today_str = datetime.now().date().isoformat()
+    if format == "txt":
+        txt_content = build_basketball_plan_diagnostic_txt(report)
+        filename = f"EVOLVE_Basketball_Plan_Diagnostic_{today_str}.txt"
+        return Response(
+            content=txt_content.encode("utf-8"),
+            media_type="text/plain; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Access-Control-Expose-Headers": "Content-Disposition",
+            },
+        )
+
+    filename = f"EVOLVE_Basketball_Plan_Diagnostic_{today_str}.json"
+    return Response(
+        content=json.dumps(report, ensure_ascii=False, indent=2).encode("utf-8"),
+        media_type="application/json; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Access-Control-Expose-Headers": "Content-Disposition",
+        },
+    )
 
 
 @router.post("/development-plan/generate")

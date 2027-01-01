@@ -111,6 +111,13 @@ Wskaźniki mają mieć krótkie objaśnienia w UI (opis/tooltip/szczegóły). Ni
 - Nie logować metryk nieobsługiwanych przez typ drilla.
 - Przy brakujących lub sprzecznych danych wstrzymać konkretną rekomendację i wyjaśnić powód.
 
+## 8a. Szczegółowy podgląd drillów, eksport diagnostyczny i kontrola pokrycia priorytetów
+
+- **Szczegółowy podgląd każdego drilla w `Plan → Plan sportowy`:** kliknięcie dowolnego drilla w harmonogramie otwiera modal szczegółów bez opuszczania widoku planu. Dane pochodzą wyłącznie z kanonicznego katalogu (`app/sports/drills.py`) połączonego z zapisanym wariantem i parametrami sesji w planie (bez duplikowania opisów w UI i bez wymyślania brakujących pól). Jeżeli generator zastosował wariant `solo` dla drilla `solo_or_partner`, widok prezentuje instrukcję wariantu solo jako instrukcję główną przed ogólnymi krokami bazowymi.
+- **Eksport diagnostyczny planu:** w `Plan → Plan sportowy` dostępny jest przycisk pobrania pełnego raportu diagnostycznego (kanoniczny **JSON** oraz czytelny **TXT**) obejmującego: informacje o planie i harmonogramie, dane wejściowe generatora, wszystkie 10 kategorii priorytetów, pełne dane kanoniczne wybranych drillów oraz diagnostykę generatora. Eksport jest operacją wyłącznie do odczytu i nie modyfikuje planu ani historii.
+- **Rozróżnienie danych zapisanych od odtworzonych w eksporcie:** raport jawnie rozgranicza dane zapisane w `plan_json` w chwili generowania (`saved_in_plan`), dane uzupełnione z aktualnego katalogu drillów (`enriched_from_current_catalog`) oraz bieżący kontekst odczytany z bazy (`current_db_state`), a brakujące pola (np. w starszych planach) oznacza wprost jako brakujące.
+- **Kontrola pokrycia priorytetów w harmonogramie i cyklu:** raport diagnostyczny weryfikuje pokrycie wszystkich 10 kategorii priorytetów (w tym `three_point` — Catch & Shoot i rzut za trzy) w harmonogramie bieżącego tygodnia oraz rozkład drillów według kategorii umiejętności. Brak pokrycia priorytetu jest raportowany z konkretnym powodem (np. brak pasujących drillów dla warunków/liczby osób lub ograniczenie budżetu czasu/rotacji sesji), bez sztucznego wymuszania kategorii wbrew priorytetom.
+
 ## 9. Kolejność wdrażania
 
 Po krótkiej inspekcji aktualnego repozytorium i potwierdzeniu istniejących fundamentów realizować zakres etapami:
