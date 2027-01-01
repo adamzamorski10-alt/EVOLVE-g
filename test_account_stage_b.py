@@ -12,12 +12,26 @@ from app.auth import routes as auth_routes
 from app.auth import create_access_token, hash_password, verify_password
 from app.database import engine
 from app.models import (
+    AdaptivePlanRevisionDB,
+    AssessmentDB,
+    BasketballBoxScoreDB,
+    BasketballDevelopmentPlanDB,
+    BasketballGameDB,
+    BasketballMeasurementDB,
     DailyLogDB,
+    DiagnosticTraceDB,
+    DiagnosticTraceEventDB,
+    DiagnosticTraceInputSnapshotDB,
+    DrillResultDB,
+    ExerciseProgressionDB,
+    ExerciseResultDB,
     GoalDB,
+    NutritionAdaptationDB,
     NutritionEntryDB,
     RefreshTokenDB,
     SportAttemptDB,
     TrainingSessionDB,
+    TrainingSetResultDB,
     UserDB,
     UserNumberSequenceDB,
 )
@@ -473,3 +487,231 @@ def test_b6_register_duplicate_email_rejected_and_no_hash_in_response():
     # Druga rejestracja z tym samym adresem
     res2 = client.post("/auth/register", json=payload)
     assert res2.status_code in {400, 409}, f"Duplicate registration expected 400/409, got {res2.status_code}"
+
+
+def test_b7_export_and_delete_account_cover_all_new_modules_with_fk_and_isolation():
+    """
+    Użytkownik z danymi ze wszystkich nowych modułów (mecze koszykarskie, Box Score,
+    pomiary, plany rozwoju, próby sportowe, drille, progresja, rewizje adaptacji,
+    adaptacje żywieniowe, diagnostic traces):
+    1. GET /app/export zwraca wszystkie moduły użytkownika bez wycieku danych user2.
+    2. DELETE /auth/me przy PRAGMA foreign_keys=ON usuwa wszystkie rekordy user1
+       (w tym tabele zależne przez trace_id / game_id / session_id) bez osieroconych danych
+       i nie narusza danych user2.
+    """
+    password = "FullModulesPassword123!"
+    user1 = _create_user(f"full1-{uuid.uuid4().hex[:6]}@example.com", password=password, name="Full User 1")
+    user2 = _create_user(f"full2-{uuid.uuid4().hex[:6]}@example.com", password=password, name="Full User 2")
+
+    with Session(engine) as session:
+        ts1 = TrainingSessionDB(
+            user_id=user1.id,
+            session_date=date(2026, 12, 27),
+            status="completed",
+            planned_snapshot_json="{}",
+        )
+        ts2 = TrainingSessionDB(
+            user_id=user2.id,
+            session_date=date(2026, 12, 27),
+            status="completed",
+            planned_snapshot_json="{}",
+        )
+        session.add(ts1)
+        session.add(ts2)
+        session.flush()
+
+        session.add(TrainingSetResultDB(user_id=user1.id, session_id=ts1.id, exercise_key="bench_press", exercise_name="Bench Press", set_number=1, actual_reps=8, actual_weight_kg=60.0))
+        session.add(ExerciseResultDB(user_id=user1.id, source_session_id=ts1.id, source_exercise_key="bench_press", exercise_name="Bench Press", session_date=date(2026, 12, 27), sets=3, reps=8, weight_kg=60.0, rpe=8))
+        session.add(ExerciseProgressionDB(user_id=user1.id, exercise_key="bench_press", exercise_name="Bench Press", working_weight_kg=60.0, current_reps=8))
+        session.add(AdaptivePlanRevisionDB(user_id=user1.id, version=1, previous_plan_json="{}", applied_plan_json="{}"))
+        session.add(NutritionEntryDB(user_id=user1.id, name="Oatmeal", calories_kcal=450.0, protein_g=25.0))
+        session.add(NutritionAdaptationDB(user_id=user1.id, evidence_days=7, training_sessions=3, base_calories_kcal=2200, proposed_calories_kcal=2300, base_protein_g=140.0, proposed_protein_g=150.0, direction="up", reason="Keep protein high"))
+        session.add(AssessmentDB(user_id=user1.id, assessment_version=1, training_level="beginner"))
+        session.add(DrillResultDB(user_id=user1.id, drill_name="Free Throws", drill_category="shooting", session_date=date(2026, 12, 27), success_count=8, total_attempts=10, rpe=6))
+        session.add(
+            SportAttemptDB(
+                user_id=user1.id,
+                session_id=ts1.id,
+                drill_id="free_throws",
+                result_type="shots",
+                attempt_date=date(2026, 12, 27),
+                source="session",
+                category="shooting",
+                made=9,
+                attempts=10,
+                client_id=f"sa-{uuid.uuid4().hex[:8]}",
+            )
+        )
+        session.add(
+            BasketballMeasurementDB(
+                user_id=user1.id,
+                test_run_id=f"run-{uuid.uuid4().hex[:8]}",
+                measurement_type="standing_reach",
+                value=235.0,
+                measured_on=date(2026, 12, 27),
+                client_id=f"bm-{uuid.uuid4().hex[:8]}",
+            )
+        )
+        game1 = BasketballGameDB(
+            user_id=user1.id,
+            opponent="KS Rywal",
+            game_date=datetime(2026, 12, 27, 18, 0),
+            status="played",
+            own_score=72,
+            opponent_score=65,
+            client_id=f"bg1-{uuid.uuid4().hex[:8]}",
+        )
+        game2 = BasketballGameDB(
+            user_id=user2.id,
+            opponent="Inny Rywal",
+            game_date=datetime(2026, 12, 27, 18, 0),
+            status="played",
+            own_score=50,
+            opponent_score=55,
+            client_id=f"bg2-{uuid.uuid4().hex[:8]}",
+        )
+        session.add(game1)
+        session.add(game2)
+        session.flush()
+
+        session.add(
+            BasketballBoxScoreDB(
+                user_id=user1.id,
+                game_id=game1.id,
+                team_side="own",
+                row_index=0,
+                player_name="Full User 1",
+                is_user=True,
+                points=18,
+                two_pm=5,
+                two_pa=9,
+                three_pm=2,
+                three_pa=5,
+                ftm=2,
+                fta=2,
+                def_rebounds=4,
+                off_rebounds=1,
+                rebounds=5,
+                assists=4,
+                blocks=1,
+                steals=2,
+                turnovers=2,
+                fouls=2,
+            )
+        )
+        session.add(
+            BasketballBoxScoreDB(
+                user_id=user2.id,
+                game_id=game2.id,
+                team_side="own",
+                row_index=0,
+                player_name="Full User 2",
+                is_user=True,
+                points=10,
+                two_pm=4,
+                two_pa=8,
+                three_pm=0,
+                three_pa=2,
+                ftm=2,
+                fta=2,
+                def_rebounds=2,
+                off_rebounds=0,
+                rebounds=2,
+                assists=1,
+                blocks=0,
+                steals=1,
+                turnovers=1,
+                fouls=3,
+            )
+        )
+        session.add(
+            BasketballDevelopmentPlanDB(
+                user_id=user1.id,
+                status="active",
+                primary_goal="Poprawa rzutu za 3",
+                plan_json='{"weeks": []}',
+            )
+        )
+        trace1 = DiagnosticTraceDB(
+            user_id=user1.id,
+            run_id=f"trace-run-{uuid.uuid4().hex[:8]}",
+            trace_type="generation",
+            trace_json='{"ok": true}',
+        )
+        session.add(trace1)
+        session.flush()
+        trace1_id = trace1.id
+        session.add(DiagnosticTraceEventDB(trace_id=trace1_id, stage="select", event_json='{"step": 1}'))
+        session.add(DiagnosticTraceInputSnapshotDB(trace_id=trace1_id, snapshot_json='{"profile": {}}'))
+        session.commit()
+
+    token1 = create_access_token(user1.id, user1.email, user1.role, token_version=user1.token_version)
+    export_res = client.get("/app/export", headers={"Authorization": f"Bearer {token1}"})
+    assert export_res.status_code == 200, export_res.text
+    exported = export_res.json()
+
+    expected_non_empty_keys = [
+        "training_sessions",
+        "training_set_results",
+        "exercise_results",
+        "exercise_progressions",
+        "adaptive_plan_revisions",
+        "nutrition_entries",
+        "nutrition_adaptations",
+        "assessments",
+        "drill_results",
+        "sport_attempts",
+        "basketball_measurements",
+        "basketball_games",
+        "basketball_box_scores",
+        "basketball_development_plans",
+    ]
+    for key in expected_non_empty_keys:
+        assert key in exported, f"Brak klucza {key} w eksporcie"
+        assert len(exported[key]) >= 1, f"Oczekiwano danych dla {key}"
+        for row in exported[key]:
+            assert row["user_id"] == user1.id
+
+    def _enable_sqlite_fk(dbapi_conn, _connection_record):
+        if engine.dialect.name == "sqlite":
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA foreign_keys=ON")
+            cur.close()
+
+    event.listen(engine, "connect", _enable_sqlite_fk)
+    try:
+        del_res = client.request(
+            "DELETE",
+            "/auth/me",
+            headers={"Authorization": f"Bearer {token1}"},
+            json={"password": password},
+        )
+        assert del_res.status_code == 200, f"Expected 200, got {del_res.status_code}: {del_res.text}"
+    finally:
+        event.remove(engine, "connect", _enable_sqlite_fk)
+
+    with Session(engine) as session:
+        assert session.get(UserDB, user1.id) is None
+        assert session.get(UserDB, user2.id) is not None
+        for model in (
+            TrainingSessionDB,
+            TrainingSetResultDB,
+            ExerciseResultDB,
+            ExerciseProgressionDB,
+            AdaptivePlanRevisionDB,
+            NutritionEntryDB,
+            NutritionAdaptationDB,
+            AssessmentDB,
+            DrillResultDB,
+            SportAttemptDB,
+            BasketballMeasurementDB,
+            BasketballGameDB,
+            BasketballBoxScoreDB,
+            BasketballDevelopmentPlanDB,
+            DiagnosticTraceDB,
+        ):
+            assert session.exec(select(model).where(model.user_id == user1.id)).all() == []
+        assert session.exec(select(DiagnosticTraceEventDB).where(DiagnosticTraceEventDB.trace_id == trace1_id)).all() == []
+        assert session.exec(select(DiagnosticTraceInputSnapshotDB).where(DiagnosticTraceInputSnapshotDB.trace_id == trace1_id)).all() == []
+        assert len(session.exec(select(BasketballGameDB).where(BasketballGameDB.user_id == user2.id)).all()) == 1
+        assert len(session.exec(select(BasketballBoxScoreDB).where(BasketballBoxScoreDB.user_id == user2.id)).all()) == 1

@@ -29,8 +29,16 @@ from app.fitness.calculations import calc_calories, calc_protein
 from app.models import (
     AdaptivePlanRevisionDB,
     AssessmentDB,
+    BasketballBoxScoreDB,
+    BasketballDevelopmentPlanDB,
+    BasketballGameDB,
+    BasketballMeasurementDB,
     DailyLogDB,
+    DiagnosticTraceDB,
+    DiagnosticTraceEventDB,
+    DiagnosticTraceInputSnapshotDB,
     DrillResultDB,
+    ExerciseProgressionDB,
     ExerciseResultDB,
     GoalDB,
     NutritionAdaptationDB,
@@ -245,9 +253,20 @@ def delete_account(
 
     user_id = user.id
 
-    # Usuwamy kaskadowo wszystkie powiązane rekordy użytkownika
+    # Usuwamy kaskadowo wszystkie powiązane rekordy użytkownika.
+    # Najpierw rekordy zależne przez FK od innych tabel użytkownika (np. trace_id, game_id, session_id).
+    user_trace_ids = list(
+        session.exec(select(DiagnosticTraceDB.id).where(DiagnosticTraceDB.user_id == user_id)).all()
+    )
+    if user_trace_ids:
+        for model in (DiagnosticTraceEventDB, DiagnosticTraceInputSnapshotDB):
+            trace_records = session.exec(select(model).where(model.trace_id.in_(user_trace_ids))).all()
+            for r in trace_records:
+                session.delete(r)
+
     # Modele z FK do training_sessions (TrainingSetResultDB, ExerciseResultDB, SportAttemptDB)
-    # muszą zostać usunięte przed TrainingSessionDB (wymóg spójności FK na PostgreSQL).
+    # muszą zostać usunięte przed TrainingSessionDB, a BasketballBoxScoreDB przed BasketballGameDB
+    # (wymóg spójności FK na PostgreSQL i przy PRAGMA foreign_keys=ON).
     models_with_user_id = [
         DailyLogDB,
         NutritionEntryDB,
@@ -256,6 +275,12 @@ def delete_account(
         ExerciseResultDB,
         SportAttemptDB,
         TrainingSessionDB,
+        BasketballBoxScoreDB,
+        BasketballGameDB,
+        BasketballMeasurementDB,
+        BasketballDevelopmentPlanDB,
+        ExerciseProgressionDB,
+        DiagnosticTraceDB,
         GoalDB,
         AdaptivePlanRevisionDB,
         DrillResultDB,
@@ -427,6 +452,56 @@ def _build_user_export(user: UserDB, session: Session) -> dict:
         a.model_dump()
         for a in session.exec(select(AssessmentDB).where(AssessmentDB.user_id == user.id)).all()
     ]
+    exercise_results = [
+        r.model_dump()
+        for r in session.exec(select(ExerciseResultDB).where(ExerciseResultDB.user_id == user.id)).all()
+    ]
+    exercise_progressions = [
+        p.model_dump()
+        for p in session.exec(select(ExerciseProgressionDB).where(ExerciseProgressionDB.user_id == user.id)).all()
+    ]
+    adaptive_plan_revisions = [
+        rev.model_dump()
+        for rev in session.exec(
+            select(AdaptivePlanRevisionDB).where(AdaptivePlanRevisionDB.user_id == user.id)
+        ).all()
+    ]
+    nutrition_adaptations = [
+        na.model_dump()
+        for na in session.exec(
+            select(NutritionAdaptationDB).where(NutritionAdaptationDB.user_id == user.id)
+        ).all()
+    ]
+    drill_results = [
+        d.model_dump()
+        for d in session.exec(select(DrillResultDB).where(DrillResultDB.user_id == user.id)).all()
+    ]
+    sport_attempts = [
+        a.model_dump()
+        for a in session.exec(select(SportAttemptDB).where(SportAttemptDB.user_id == user.id)).all()
+    ]
+    basketball_measurements = [
+        m.model_dump()
+        for m in session.exec(
+            select(BasketballMeasurementDB).where(BasketballMeasurementDB.user_id == user.id)
+        ).all()
+    ]
+    basketball_games = [
+        g.model_dump()
+        for g in session.exec(select(BasketballGameDB).where(BasketballGameDB.user_id == user.id)).all()
+    ]
+    basketball_box_scores = [
+        b.model_dump()
+        for b in session.exec(
+            select(BasketballBoxScoreDB).where(BasketballBoxScoreDB.user_id == user.id)
+        ).all()
+    ]
+    basketball_development_plans = [
+        p.model_dump()
+        for p in session.exec(
+            select(BasketballDevelopmentPlanDB).where(BasketballDevelopmentPlanDB.user_id == user.id)
+        ).all()
+    ]
 
     return {
         "export_date": datetime.utcnow().isoformat(),
@@ -435,9 +510,19 @@ def _build_user_export(user: UserDB, session: Session) -> dict:
         "daily_logs": daily_logs,
         "training_sessions": sessions,
         "training_set_results": sets,
+        "exercise_results": exercise_results,
+        "exercise_progressions": exercise_progressions,
+        "adaptive_plan_revisions": adaptive_plan_revisions,
         "goals": goals,
         "nutrition_entries": nutrition,
+        "nutrition_adaptations": nutrition_adaptations,
         "assessments": assessments,
+        "drill_results": drill_results,
+        "sport_attempts": sport_attempts,
+        "basketball_measurements": basketball_measurements,
+        "basketball_games": basketball_games,
+        "basketball_box_scores": basketball_box_scores,
+        "basketball_development_plans": basketball_development_plans,
     }
 
 

@@ -331,7 +331,7 @@ def test_dalk_import_requires_preview_confirmation_and_scopes_all_data_to_user()
     assert preview.json()["valid"] is True
     assert preview.json()["player_match"]["suggested_player_key"] == "0:0"
     with Session(engine) as session:
-        assert session.exec(select(BasketballGameDB)).all() == []
+        assert session.exec(select(BasketballGameDB).where(BasketballGameDB.user_id == user_id)).all() == []
 
     payload = _import_payload()
     imported = client.post("/app/basketball/games/dalk-import", headers=headers, json=payload)
