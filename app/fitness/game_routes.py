@@ -30,6 +30,7 @@ from app.sports.development_plan import (
     build_wizard_context,
     compute_execution_summary,
     generate_basketball_development_plan,
+    reconcile_development_plan_view,
 )
 
 
@@ -792,7 +793,7 @@ def _serialize_dev_plan(
     session: Session,
     user_id: str,
 ) -> dict[str, Any]:
-    plan_payload = _safe_json_dict(row.plan_json)
+    plan_payload = reconcile_development_plan_view(session, user_id, _safe_json_dict(row.plan_json))
     pending = _safe_json_dict(row.pending_adaptation_json) if row.pending_adaptation_json else None
     history = _safe_json_list(row.adaptation_history_json)
     execution = compute_execution_summary(session, user_id, plan_payload)

@@ -777,3 +777,152 @@ def test_part3_linked_activity_session_lifecycle_and_ui_routes():
     assert "scheduled_activity_id" in html
 
 
+def test_played_or_past_game_is_not_shown_as_upcoming_in_development_plan():
+    """Regression: a game marked played in Mecze (e.g. Elite Mosquitos) must not remain upcoming."""
+    user_id, headers = _seed_user(position="PG", availability={"days": ["Poniedziałek", "Środa"]})
+    today = _today_warsaw()
+    game_dt = datetime.combine(today + timedelta(days=1), datetime.min.time()).replace(hour=18, minute=0)
+
+    with Session(engine) as session:
+        game = BasketballGameDB(
+            user_id=user_id,
+            opponent="Elite Mosquitos",
+            game_date=game_dt,
+            status="scheduled",
+            venue="Hala A",
+        )
+        session.add(game)
+        session.commit()
+        session.refresh(game)
+        game_id = game.id
+
+    gen_res = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert gen_res.status_code == 200
+    plan_before = gen_res.json()["development_plan"]["plan"]
+    game_items_before = [it for it in plan_before["weekly_schedule"] if it.get("activity_type") == "game"]
+    assert len(game_items_before) == 1
+    assert game_items_before[0]["game_id"] == game_id
+    assert "Elite Mosquitos" in game_items_before[0]["title"]
+
+    # Record game result in Mecze -> status becomes played
+    result_res = client.put(
+        f"/app/basketball/games/{game_id}/result",
+        headers=headers,
+        json={"own_score": 74, "opponent_score": 68, "notes": "Wygrana"},
+    )
+    assert result_res.status_code == 200
+
+    # Fetching development plan must reconcile live game status and drop played game from upcoming
+    after_res = client.get("/app/basketball/development-plan", headers=headers)
+    assert after_res.status_code == 200
+    plan_after = after_res.json()["development_plan"]["plan"]
+    game_items_after = [it for it in plan_after["weekly_schedule"] if it.get("activity_type") == "game"]
+    assert game_items_after == []
+
+    evidence_src = next((s for s in plan_after.get("data_sources", []) if s.get("key") == "activity_evidence"), None)
+    assert evidence_src is not None
+    assert "0 nadchodzących (7 dni)" in evidence_src["value"]
+
+    # Also verify legacy saved plan items without game_id are reconciled out once played
+    import json as _json
+    from app.models import BasketballDevelopmentPlanDB
+    from sqlmodel import select
+
+    with Session(engine) as session:
+        row = session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.user_id == user_id)
+            .where(BasketballDevelopmentPlanDB.status == "active")
+        ).first()
+        assert row is not None
+        raw_plan = _json.loads(row.plan_json)
+        raw_plan["weekly_schedule"].append({
+            "day": "Piątek",
+            "activity_type": "game",
+            "title": "Mecz vs Elite Mosquitos",
+            "location_type": "mecz",
+            "drills": [],
+        })
+        row.plan_json = _json.dumps(raw_plan, ensure_ascii=False)
+        session.add(row)
+        session.commit()
+
+    legacy_after = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]["plan"]
+    assert [it for it in legacy_after["weekly_schedule"] if it.get("activity_type") == "game"] == []
+
+
+def test_execution_metrics_linked_session_drills_and_off_plan_separation():
+    """Verify drill_entries counts drills logged inside a planned session, and off-plan stays separate."""
+    user_id, headers = _seed_user(
+        position="SG",
+        availability={"days": ["Wtorek", "Czwartek"]},
+        team_days=["Poniedziałek"],
+    )
+    gen_res = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert gen_res.status_code == 200
+    dev_plan = gen_res.json()["development_plan"]
+    schedule = dev_plan["plan"]["weekly_schedule"]
+    planned_item = next(
+        it for it in schedule
+        if it.get("activity_type") in {"individual_basketball", "pre_post_practice_micro"} and it.get("drills")
+    )
+    act_id = planned_item["activity_id"]
+    first_drill = planned_item["drills"][0]
+    other_drill = next(d for d in list_basketball_drills() if d["id"] != first_drill["drill_id"])
+
+    expected_total_activities = sum(1 for it in schedule if it.get("activity_type") != "recovery")
+    assert dev_plan["execution"]["planned_total_activities"] == expected_total_activities
+    assert dev_plan["execution"]["in_progress_sessions"] == 0
+
+    # Start planned session, log a different drill inside that planned session, and complete it
+    start_res = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={
+            "drill_id": first_drill["drill_id"],
+            "development_plan_id": dev_plan["id"],
+            "scheduled_activity_id": act_id,
+            "scheduled_day": planned_item["day"],
+            "scheduled_title": planned_item["title"],
+        },
+    )
+    assert start_res.status_code == 200
+    sess_id = start_res.json()["session"]["id"]
+
+    during = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]["execution"]
+    assert during["in_progress_sessions"] == 1
+
+    # Simulate a drill attempt recorded inside the planned session with a non-schedule drill_id
+    # (e.g. drill variant or plan drill swap after session started)
+    with Session(engine) as session:
+        session.add(
+            SportAttemptDB(
+                user_id=user_id,
+                session_id=sess_id,
+                drill_id=other_drill["id"],
+                result_type=other_drill["result_type"],
+                attempt_date=_today_warsaw(),
+                source="training_basketball",
+                category=other_drill["category"],
+                made=7,
+                attempts=10,
+                drill_name=other_drill["name"],
+                client_id=str(uuid.uuid4()),
+            )
+        )
+        session.commit()
+
+    assert client.post(
+        f"/app/training/sessions/{sess_id}/complete",
+        headers=headers,
+        json={"final_rpe": 6},
+    ).status_code == 200
+
+    after = client.get("/app/basketball/development-plan", headers=headers).json()["development_plan"]["execution"]
+    assert after["in_progress_sessions"] == 0
+    assert after["completed_sessions"] == 1
+    assert after["drill_entries"] == 1
+    assert after["off_plan_entries"] == 0
+    assert after["total_drill_entries"] == 1
+
+

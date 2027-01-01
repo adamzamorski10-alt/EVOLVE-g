@@ -1064,6 +1064,8 @@ def _build_weekly_schedule(
                 day_entries.append({
                     "day": day,
                     "activity_type": "game",
+                    "game_id": game_info.get("game_id"),
+                    "scheduled_date": game_info.get("date"),
                     "title": f"Mecz vs {game_info['opponent']}",
                     "location_type": "mecz",
                     "time_window": game_info.get("time_window"),
@@ -1082,6 +1084,8 @@ def _build_weekly_schedule(
             schedule.append({
                 "day": day,
                 "activity_type": "game",
+                "game_id": game_info.get("game_id"),
+                "scheduled_date": game_info.get("date"),
                 "title": f"Mecz vs {game_info['opponent']}",
                 "location_type": "mecz",
                 "time_window": game_info.get("time_window"),
@@ -1509,6 +1513,10 @@ def compute_execution_summary(
     week_start = today - timedelta(days=6)
 
     schedule = plan_payload.get("weekly_schedule") or []
+    planned_total_activities = sum(
+        1 for item in schedule
+        if item.get("activity_type") and item.get("activity_type") != "recovery"
+    )
     planned_individual = sum(
         1 for item in schedule
         if item.get("activity_type") in {"individual_basketball", "pre_post_practice_micro"}
@@ -1580,6 +1588,7 @@ def compute_execution_summary(
     # multiple drills inside a single Trening session do not inflate completed_sessions.
     planned_session_keys: set[tuple[date, str]] = set()
     planned_session_dates: set[date] = set()
+    planned_session_ids: set[str] = set()
     completed_activity_ids: list[str] = []
     off_plan_sessions = 0
     for s in completed_sessions:
@@ -1594,6 +1603,7 @@ def compute_execution_summary(
         matched = sess_drill_ids & planned_drill_ids
         is_linked_planned = bool(linked_act_id and linked_act_id in planned_activity_ids)
         if matched or is_linked_planned:
+            planned_session_ids.add(s.id)
             planned_session_dates.add(s.session_date)
             if linked_act_id and linked_act_id not in completed_activity_ids:
                 completed_activity_ids.append(linked_act_id)
@@ -1604,15 +1614,20 @@ def compute_execution_summary(
 
     # Standalone planned attempts (outside TrainingSessionDB) not already covered by a session on that date
     planned_drill_entries = 0
+    off_plan_drill_entries = 0
     off_plan_entries = off_plan_sessions
     for a in attempts:
-        is_planned = bool(a.drill_id and str(a.drill_id) in planned_drill_ids)
+        is_planned = bool(
+            (a.drill_id and str(a.drill_id) in planned_drill_ids)
+            or (a.session_id and a.session_id in planned_session_ids)
+        )
         if is_planned:
             planned_drill_entries += 1
             if not a.session_id and a.attempt_date not in planned_session_dates:
                 planned_session_keys.add((a.attempt_date, str(a.drill_id)))
                 planned_session_dates.add(a.attempt_date)
         else:
+            off_plan_drill_entries += 1
             off_plan_entries += 1
 
     for d in drills:
@@ -1623,6 +1638,7 @@ def compute_execution_summary(
                 planned_session_keys.add((d.session_date, d.drill_name.strip().casefold()))
                 planned_session_dates.add(d.session_date)
         else:
+            off_plan_drill_entries += 1
             off_plan_entries += 1
 
     completed_count = len(planned_session_keys)
@@ -1631,14 +1647,102 @@ def compute_execution_summary(
     return {
         "window_start": week_start.isoformat(),
         "window_end": today.isoformat(),
+        "planned_total_activities": planned_total_activities,
         "planned_individual_sessions": planned_individual,
         "completed_sessions": completed_count,
+        "in_progress_sessions": len(active_sessions),
         "completed_activity_ids": completed_activity_ids,
         "active_activity_ids": active_activity_ids,
         "drill_entries": planned_drill_entries,
+        "off_plan_drill_entries": off_plan_drill_entries,
+        "total_drill_entries": planned_drill_entries + off_plan_drill_entries,
         "off_plan_entries": off_plan_entries,
         "adherence_pct": adherence_pct,
     }
+
+
+def reconcile_development_plan_view(
+    session: Session,
+    user_id: str,
+    plan_payload: dict[str, Any],
+    *,
+    today: Optional[date] = None,
+) -> dict[str, Any]:
+    """Refresh live game statuses and activity evidence in a read-only view of a saved plan."""
+    today = today or _today_warsaw()
+    window_end = today + timedelta(days=6)
+    reconciled = dict(plan_payload or {})
+
+    all_games = list(
+        session.exec(
+            select(BasketballGameDB)
+            .where(BasketballGameDB.user_id == user_id)
+            .order_by(BasketballGameDB.game_date.asc())
+        ).all()
+    )
+    games_by_id = {g.id: g for g in all_games}
+    upcoming_games = [
+        g for g in all_games
+        if g.status == "scheduled" and today <= g.game_date.date() <= window_end
+    ]
+
+    schedule = list(reconciled.get("weekly_schedule") or [])
+    filtered_schedule: list[dict[str, Any]] = []
+    for item in schedule:
+        if not isinstance(item, dict):
+            continue
+        if item.get("activity_type") != "game":
+            filtered_schedule.append(item)
+            continue
+
+        gid = str(item.get("game_id") or "").strip()
+        if gid:
+            matched_game = games_by_id.get(gid)
+            if (
+                matched_game is not None
+                and matched_game.status == "scheduled"
+                and today <= matched_game.game_date.date() <= window_end
+            ):
+                filtered_schedule.append(item)
+            continue
+
+        # Legacy plan item without game_id: match against live upcoming games by opponent/day
+        title = str(item.get("title") or "").strip()
+        opponent_name = title[len("Mecz vs "):].strip() if title.startswith("Mecz vs ") else title
+        day_name = str(item.get("day") or "").strip()
+        has_live_upcoming = any(
+            g.opponent.strip().casefold() == opponent_name.casefold()
+            and (not day_name or WEEKDAYS_PL[g.game_date.date().weekday()] == day_name)
+            for g in upcoming_games
+        )
+        if has_live_upcoming:
+            filtered_schedule.append(item)
+
+    reconciled["weekly_schedule"] = filtered_schedule
+
+    # Keep activity_evidence in data_sources aligned with current DB counts
+    data_sources = list(reconciled.get("data_sources") or [])
+    if data_sources:
+        analytics = build_basketball_analytics(session, user_id)
+        summary = analytics.get("summary") or {}
+        game_obs = int(summary.get("game_observations") or 0)
+        drill_obs = int(summary.get("drill_observations") or 0)
+        updated_sources: list[dict[str, Any]] = []
+        for src in data_sources:
+            if isinstance(src, dict) and src.get("key") == "activity_evidence":
+                src_copy = dict(src)
+                src_copy["value"] = (
+                    f"{game_obs} rozegranych meczów z Box Score · "
+                    f"{len(upcoming_games)} nadchodzących (7 dni) · "
+                    f"{drill_obs} zapisów drillów"
+                )
+                src_copy["is_fallback"] = game_obs == 0 and drill_obs == 0
+                updated_sources.append(src_copy)
+            else:
+                updated_sources.append(src)
+        reconciled["data_sources"] = updated_sources
+
+    return reconciled
 
 
 def build_weekly_adaptation_proposal(
