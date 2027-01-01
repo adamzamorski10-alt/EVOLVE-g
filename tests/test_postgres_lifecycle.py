@@ -53,11 +53,17 @@ def test_postgres_full_training_lifecycle_integration():
         "/app/profile",
         json={
             "name": f"Zawodnik PG {unique_suffix}",
+            "age": 24,
             "weight": 85.5,
+            "target_weight": 85.0,
             "height": 182.0,
-            "training_experience": "intermediate",
+            "gender": "mężczyzna",
+            "diet": "balanced",
+            "strength_training_experience": "intermediate",
             "equipment": "full_gym",
+            "available_equipment": ["barbell", "dumbbells", "bench", "pullup_bar"],
             "goal": "strength",
+            "frequency": "3",
         },
         headers=headers,
     )
@@ -66,11 +72,7 @@ def test_postgres_full_training_lifecycle_integration():
     # 3. Plan — generowanie lub weryfikacja planu bazowego
     plan_res = client.post(
         "/app/plan/generate",
-        json={
-            "goal": "strength",
-            "frequency": 3,
-            "equipment": "full_gym",
-        },
+        json={},
         headers=headers,
     )
     # Jeśli endpoint generate istnieje i tworzy plan:
