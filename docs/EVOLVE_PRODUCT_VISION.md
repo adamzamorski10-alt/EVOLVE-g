@@ -109,6 +109,11 @@ AI nie powinno bezpośrednio zapisywać niezweryfikowanego planu. Import musi by
 
 Dodatkowo EVOLVE może oceniać plan w kilku jawnych wymiarach (np. dobór ćwiczeń, objętość, rozkład, intensywność, regeneracja, praktyczność), z uzasadnieniem i poziomem pewności. Ocena 1–10 nie może udawać obiektywnej prawdy ani zastępować ostrzeżeń. Sugestie zmian powinny być opcjonalne i zatwierdzane przez użytkownika.
 
+### Rozdzielenie `Plan → Plan sportowy` i `Sport → Plan rozwoju` (2026-12-30)
+- **`Plan → Plan sportowy`** jest centrum konfiguracji i zarządzania koszykarskim planem rozwoju (analogicznie do `Plan → Plan siłowy`): przegląd danych wejściowych, wybór i modyfikacja priorytetów, konfiguracja dostępności i rodzajów aktywności, generowanie planu, edycja harmonogramu oraz przegląd/zatwierdzanie adaptacji na wspólnym modelu `BasketballDevelopmentPlanDB`.
+- **`Sport → Plan rozwoju`** jest osobnym dashboardem rozwoju koszykarskiego zawodnika (read-only wobec konfiguracji planu): prezentuje status cyklu, główny cel, aktualny tydzień i horyzont, priorytety z uzasadnieniem, postępy realizacji, najbliższe aktywności, rekomendacje, brakujące dane i oczekującą adaptację; przy braku planu prowadzi CTA do `Plan → Plan sportowy`.
+- **`Trening`** pozostaje wspólnym miejscem wykonywania sesji siłowych i koszykarskich powiązanych z aktywnym planem.
+
 ## 5. Trening — wykonanie zaplanowanych sesji
 
 Zakładka Trening jest miejscem rozpoczęcia i prowadzenia sesji. Użytkownik wybiera sesję dostępną na dany dzień — siłową lub koszykarską. Jeśli zaplanowano obie, może wybrać kolejność i rozpocząć każdą niezależnie.

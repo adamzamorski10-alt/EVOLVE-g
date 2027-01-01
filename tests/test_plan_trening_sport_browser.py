@@ -205,7 +205,9 @@ def test_sport_drills_stay_in_sport_and_session_lifecycle(browser_e2e_server, pw
 def test_trening_no_plan_sport_plan_routing_and_linked_session(browser_e2e_server, pw_browser):
     """Flows 4, 5, 6, 7:
     4. Entering Trening works with NO plan (does not auto-start).
-    6. Sport -> Plan rozwoju routes to Plan -> Plan sportowy (#panel-trening-sport.active).
+    6a. Sport -> Plan rozwoju opens its own dashboard (#panel-sport-rozwoj.active) with empty state CTA.
+    6b. CTA from Sport -> Plan rozwoju opens Plan -> Plan sportowy (#panel-trening-sport.active) generator.
+    6c. After generating a plan, Sport -> Plan rozwoju shows the populated development dashboard (not wizard/editor).
     5 & 7. Generating a basketball plan displays schedule in Trening, and starting a sport activity
            from Trening preserves development_plan_link and stays in Trening.
     """
@@ -224,18 +226,36 @@ def test_trening_no_plan_sport_plan_routing_and_linked_session(browser_e2e_serve
         assert page.locator("#liveWorkoutModal").count() == 0
         assert page.locator("#evolveBasketballExecutionModal").count() == 0
 
-        # 6. Sport -> Plan rozwoju routes to Plan -> Plan sportowy (single UI)
+        # 6a. Sport -> Plan rozwoju opens dedicated dashboard (#panel-sport-rozwoj.active) with empty-state CTA
         page.locator('a[data-tab="basketball"]').click()
         page.wait_for_selector("#panel-sport-informacje.active", timeout=10000)
         page.locator('#planTopTabBar button:has-text("Plan rozwoju")').click()
+        page.wait_for_selector("#panel-sport-rozwoj.active", timeout=10000)
+        assert not page.locator("#panel-trening-sport.active").is_visible()
+        page.wait_for_selector("#sportDevDashboardCreateBtn", timeout=10000)
+        assert page.locator("#sportDevDashboardRoot #basketballDevPlanWizard").count() == 0
+
+        # 6b. Empty-state CTA navigates to Plan -> Plan sportowy (#panel-trening-sport.active)
+        page.locator("#sportDevDashboardCreateBtn").click()
         page.wait_for_selector("#panel-trening-sport.active", timeout=10000)
         assert page.locator("#basketballDevPlanRoot").count() == 1
 
-        # Generate basketball development plan via wizard
+        # Generate basketball development plan via wizard in Plan -> Plan sportowy
         page.locator("#bballDevPlanStartWizardBtn").click()
         page.wait_for_selector("#bballDevPlanConfirmGenerateBtn", timeout=10000)
         page.locator("#bballDevPlanConfirmGenerateBtn").click()
         page.wait_for_selector("text=Struktura tygodnia i konkretne drille", timeout=15000)
+
+        # 6c. Return to Sport -> Plan rozwoju and verify populated dashboard (cycle, goal, priorities, upcoming, recommendations)
+        page.locator('a[data-tab="basketball"]').click()
+        page.wait_for_selector("#panel-sport-informacje.active", timeout=10000)
+        page.locator('#planTopTabBar button:has-text("Plan rozwoju")').click()
+        page.wait_for_selector("#panel-sport-rozwoj.active", timeout=10000)
+        page.wait_for_selector("#panel-sport-rozwoj:has-text('Główny cel cyklu')", timeout=10000)
+        assert page.locator("#panel-sport-rozwoj:has-text('Najważniejsze priorytety i uzasadnienie')").is_visible()
+        assert page.locator("#panel-sport-rozwoj:has-text('Najbliższe zaplanowane aktywności')").is_visible()
+        assert page.locator("#panel-sport-rozwoj:has-text('Najważniejsze wskazówki')").is_visible()
+        assert page.locator("#panel-sport-rozwoj #bballEditScheduleBtn").count() == 0
 
         # 5 & 7. Go to Trening -> see scheduled sport activities, select a day with sport activity, start it
         page.locator('a[data-tab="live-workout"]').click()
