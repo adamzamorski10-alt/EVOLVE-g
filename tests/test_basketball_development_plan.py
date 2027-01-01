@@ -1147,3 +1147,188 @@ def test_stage2a_manual_priority_ratings_persistence_and_drill_selection():
     assert legacy_get.json()["has_plan"] is True
 
 
+def test_generator_quality_dynamic_drill_count_and_session_durations_15_45_60():
+    """15/45/60 min sessions scale drill count dynamically (>3 for 60 min) with consistent time breakdowns and no repeats."""
+    user_id, headers = _seed_user(
+        position="PG",
+        locations=[{"name": "Hala klubowa", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    with Session(engine) as session:
+        u = session.get(UserDB, user_id)
+        u.age = 22
+        session.add(u)
+        session.commit()
+
+    ratings = {
+        "three_point": 10,
+        "ball_handling": 9,
+        "finishing": 8,
+        "passing_playmaking": 7,
+        "defense": 7,
+        "free_throw": 6,
+        "midrange": 4,
+        "pullup": 4,
+        "athleticism": 3,
+        "decision_pressure": 3,
+    }
+    res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": ratings,
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:15"}],
+                "Środa": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+                "Piątek": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+            },
+        },
+    )
+    assert res.status_code == 200
+    schedule = res.json()["development_plan"]["plan"]["weekly_schedule"]
+    by_day = {item["day"]: item for item in schedule}
+
+    s15 = by_day["Poniedziałek"]
+    s45 = by_day["Środa"]
+    s60 = by_day["Piątek"]
+
+    assert 1 <= len(s15["drills"]) <= 2
+    assert 10 <= s15["duration_minutes"] <= 18
+    assert len(s45["drills"]) >= 3
+    assert 35 <= s45["duration_minutes"] <= 48
+    assert len(s60["drills"]) > 3  # no artificial 3-drill cap
+    assert 50 <= s60["duration_minutes"] <= 63
+    assert len({d["category"] for d in s60["drills"]}) >= 3
+
+    for sess in (s15, s45, s60):
+        tb = sess["time_breakdown"]
+        expected_total = tb["warmup_minutes"] + tb["drills_minutes"] + tb["transitions_minutes"] + tb["cooldown_minutes"]
+        assert tb["total_estimated_minutes"] == expected_total
+        assert sess["duration_minutes"] == expected_total
+        assert tb["drills_minutes"] == sum(d["estimated_duration_minutes"] for d in sess["drills"])
+        for d in sess["drills"]:
+            assert d["duration_is_estimate"] is True
+            assert "szac." in d["duration"]
+            assert d["estimated_duration_minutes"] > 0
+
+    all_drills = s15["drills"] + s45["drills"] + s60["drills"]
+    all_ids = [d["drill_id"] for d in all_drills]
+    assert len(all_ids) == len(set(all_ids))  # no unnecessary weekly repetition
+    assert len({d["estimated_duration_minutes"] for d in all_drills}) >= 2  # not all identical durations
+
+
+def test_generator_quality_strict_schedule_no_unsolicited_saturday_and_preserves_games_recovery():
+    """Wizard day_activities overrides older Profile availability, never adds Saturday individual, and preserves games/recovery/team."""
+    today = _today_warsaw()
+    days_until_fri = (4 - today.weekday()) % 7
+    fri_dt = datetime.combine(today + timedelta(days=days_until_fri), datetime.min.time()) + timedelta(hours=18)
+
+    user_id, headers = _seed_user(
+        position="SG",
+        availability={"days": ["Poniedziałek", "Środa", "Sobota"], "session_duration_minutes": 60},
+        team_days=["Wtorek"],
+        team_schedule={"windows": {"Wtorek": {"start": "18:00", "end": "19:30"}}},
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+
+    # Case A: without game, Saturday in Profile availability must NOT get individual_basketball
+    res_no_game = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "day_activities": {
+                "Poniedziałek": [
+                    {"mode": "individual", "start": "07:00", "end": "08:00"},
+                    {"mode": "five_on_five", "start": "19:00", "end": "20:30"},
+                ],
+                "Środa": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+            }
+        },
+    )
+    assert res_no_game.status_code == 200
+    sched_a = res_no_game.json()["development_plan"]["plan"]["weekly_schedule"]
+    mon_items = [it for it in sched_a if it["day"] == "Poniedziałek"]
+    assert [it["activity_type"] for it in mon_items] == ["individual_basketball", "five_on_five"]
+    tue_items = [it for it in sched_a if it["day"] == "Wtorek"]
+    assert [it["activity_type"] for it in tue_items] == ["team_practice"]
+    sat_items = [it for it in sched_a if it["day"] == "Sobota"]
+    assert [it["activity_type"] for it in sat_items] == ["recovery"]
+    assert sat_items[0]["drills"] == []
+
+    # Case B: with Friday game, game & Saturday post-game recovery are preserved automatically
+    with Session(engine) as session:
+        session.add(
+            BasketballGameDB(
+                user_id=user_id,
+                opponent="KS Basket",
+                game_date=fri_dt,
+                venue="dom",
+                status="scheduled",
+                source="manual",
+            )
+        )
+        session.commit()
+
+    res_with_game = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+                "Środa": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+            }
+        },
+    )
+    assert res_with_game.status_code == 200
+    sched_b = res_with_game.json()["development_plan"]["plan"]["weekly_schedule"]
+    by_day_b = {it["day"]: it for it in sched_b}
+    assert by_day_b["Piątek"]["activity_type"] == "game"
+    assert by_day_b["Sobota"]["activity_type"] == "recovery"
+    assert "Regeneracja po meczu" in by_day_b["Sobota"]["title"]
+
+
+def test_generator_quality_no_mismatched_drills_for_home_and_respects_low_recovery():
+    """Home-only sessions pick only home-compatible drills and scale down under low recovery."""
+    today = _today_warsaw()
+    user_id, headers = _seed_user(
+        position="PG",
+        locations=[{"name": "Dom", "equipment": ["Piłka do koszykówki"]}],
+    )
+    with Session(engine) as session:
+        session.add(
+            DailyLogDB(
+                user_id=user_id,
+                log_date=today,
+                sleep_hours=4.5,
+                fatigue_score=9,
+                stress_level=8,
+                soreness_score=8,
+            )
+        )
+        session.commit()
+
+    res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "preferred_locations": ["dom"],
+            "priority_ratings": {
+                "ball_handling": 10,
+                "defense": 9,
+                "athleticism": 8,
+            },
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+            },
+        },
+    )
+    assert res.status_code == 200
+    sched = res.json()["development_plan"]["plan"]["weekly_schedule"]
+    mon = next(it for it in sched if it["day"] == "Poniedziałek")
+    assert mon["location_type"] == "dom"
+    assert mon["duration_minutes"] <= 35  # reduced due to low recovery
+    assert len(mon["drills"]) >= 1
+    for d in mon["drills"]:
+        cat_info = get_basketball_drill(d["drill_id"])
+        assert cat_info is not None
+        assert not any("kosz" in eq.casefold() for eq in cat_info["equipment"])
+
