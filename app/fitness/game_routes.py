@@ -867,6 +867,7 @@ def generate_and_save_basketball_development_plan(
             preferred_locations=payload.preferred_locations,
             day_modes=payload.day_modes,
             day_activities=payload.day_activities,
+            day_participants=payload.day_participants,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -919,6 +920,7 @@ def update_basketball_development_plan(
         "priority_overrides" in patch and patch["priority_overrides"] is not None
         or "priority_ratings" in patch and patch["priority_ratings"] is not None
         or "day_activities" in patch and patch["day_activities"] is not None
+        or "day_participants" in patch and patch["day_participants"] is not None
     ):
         existing_payload = _safe_json_dict(row.plan_json)
         effective_priorities = (
@@ -937,6 +939,11 @@ def update_basketball_development_plan(
             if "day_activities" in patch and patch["day_activities"] is not None
             else existing_payload.get("day_activities")
         )
+        effective_day_participants = (
+            patch.get("day_participants")
+            if "day_participants" in patch and patch["day_participants"] is not None
+            else existing_payload.get("day_participants")
+        )
         try:
             generated = generate_basketball_development_plan(
                 session,
@@ -948,6 +955,7 @@ def update_basketball_development_plan(
                 saved_manual_ratings=saved_manual,
                 day_modes=existing_payload.get("day_modes") or None,
                 day_activities=effective_day_activities,
+                day_participants=effective_day_participants,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

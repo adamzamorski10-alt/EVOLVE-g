@@ -301,6 +301,119 @@ def _drill(
     }
 
 
+_PARTICIPANT_MODE_SOLO = "solo"
+_PARTICIPANT_MODE_PARTNER = "partner"
+_PARTICIPANT_MODE_GROUP = "group"
+_PARTICIPANT_MODE_SOLO_OR_PARTNER = "solo_or_partner"
+
+# Classified from each drill's actual execution instructions, equipment, and variants.
+_DRILL_PARTICIPANT_SPEC: dict[str, dict] = {
+    # Solo drills (1 person)
+    "bball_three_point_five_spots": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_free_throw_routine": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_midrange_pullup": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_floater_contact": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_stationary_crossover": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_hesitation_cone": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_mikan_finish": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_eurostep_finish": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_closeout_slide": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_jump_stop_pivot": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_lane_agility": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_vertical_reach": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_three_spot_form": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_shootoff_backboard": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_three_make_ten": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_three_spot_stepback": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_free_two_sets": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_free_makes_before_miss": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_midrange_chair": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_midrange_turn": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_ball_handler_oneball": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo; znacznik lub sygnał partnera)"},
+    "bball_betweenlegs_alternating": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_betweenlegs_walk": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_behindback_stationary": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_behindback_fullcourt": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_combo_one_hand": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_firststep_cones": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_layup_right": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_layup_left": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_reverse_layup": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_chest_pass_wall": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo — podania o ścianę)"},
+    "bball_pivot_frontback": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_defense_stance": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_agility_t_drill": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_jump_range": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_box_jump_soft": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+    "bball_shuttle_reaction": {"mode": _PARTICIPANT_MODE_SOLO, "min": 1, "label": "1 osoba (solo)"},
+
+    # Solo or partner drills (verified solo variant + partner execution)
+    "bball_catch_shoot_corner": {
+        "mode": _PARTICIPANT_MODE_SOLO_OR_PARTNER,
+        "min": 1,
+        "label": "1–2 osoby (solo ze ścianą/wyrzutem lub z partnerem)",
+        "solo_variant": "Wariant solo: podanie o ścianę lub kontrolowany wyrzut piłki przed siebie (self-toss), ustawienie stóp i rzut z narożnika.",
+    },
+    "bball_three_corner_continuous": {
+        "mode": _PARTICIPANT_MODE_SOLO_OR_PARTNER,
+        "min": 1,
+        "label": "1–2 osoby (solo ze ścianą/samoprzekazaniem lub z partnerem)",
+        "solo_variant": "Wariant solo: zastąp podanie partnera podaniem od ściany lub szybkim kozłem i przejściem na drugi narożnik.",
+    },
+    "bball_three_shoot_move": {
+        "mode": _PARTICIPANT_MODE_SOLO_OR_PARTNER,
+        "min": 1,
+        "label": "1–2 osoby (solo ze ścianą/wyrzutem lub z partnerem)",
+        "solo_variant": "Wariant solo: po ścięciu odbierz piłkę od ściany lub po lekkim wyrzucie przed siebie i ustaw stopy przed rzutem.",
+    },
+    "bball_midrange_elbow": {
+        "mode": _PARTICIPANT_MODE_SOLO_OR_PARTNER,
+        "min": 1,
+        "label": "1–2 osoby (solo z piłką na ławce/wyrzutem lub z partnerem)",
+        "solo_variant": "Wariant solo: po ścięciu do łokcia odbierz piłkę ustawioną na ławce/znaczniku albo po lekkim wyrzucie przed siebie.",
+    },
+    "bball_reverse_contact": {
+        "mode": _PARTICIPANT_MODE_SOLO_OR_PARTNER,
+        "min": 1,
+        "label": "1–2 osoby (solo nad osią ciała lub z partnerem kontaktowym)",
+        "solo_variant": "Wariant solo: bez partnera — skup się na zmianie osi ciała, ochronie piłki przy biodrze i wykończeniu reverse.",
+    },
+    "bball_two_hand_finish": {
+        "mode": _PARTICIPANT_MODE_SOLO_OR_PARTNER,
+        "min": 1,
+        "label": "1–2 osoby (solo z kozłem/tablicą lub po podaniu partnera)",
+        "solo_variant": "Wariant solo: bez partnera — wejdź pod kosz z krótkim kozłem lub wyrzutem piłki o tablicę i wykończ oburącz.",
+    },
+    "bball_jump_stop_outlet": {
+        "mode": _PARTICIPANT_MODE_SOLO_OR_PARTNER,
+        "min": 1,
+        "label": "1–2 osoby (solo jump stop + pivot/ściana lub podanie do partnera)",
+        "solo_variant": "Wariant solo: wykonaj bieg z kozłem, jump stop i pivot, a następnie podanie o ścianę lub symulację outletu.",
+    },
+
+    # Partner drills (require at least 2 people)
+    "bball_catch_shoot_left_right": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (podający partner)"},
+    "bball_catch_shoot_closeout": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (partner robiący closeout)"},
+    "bball_attack_closeout": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (partner jako obrońca w closeoucie)"},
+    "bball_live_oneonone": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2 osoby (gra 1 na 1)"},
+    "bball_contact_layup": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (partner dający kontrolowany kontakt)"},
+    "bball_bounce_read": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (partner dający sygnał wyboru)"},
+    "bball_skip_pass": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (partner odbierający skip pass)"},
+    "bball_defense_slide_reaction": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (partner pokazujący sygnał)"},
+    "bball_defense_closeout_drive": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2 osoby (atakujący i obrońca)"},
+    "bball_rebound_agility": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2+ osoby (partner podający piłkę na zbiórkę)"},
+    "bball_situational_drivekick": {"mode": _PARTICIPANT_MODE_PARTNER, "min": 2, "label": "2–3 osoby (partner/obrońca pomocniczy)"},
+
+    # Group drills (require 3+ or 4+ people)
+    "bball_outlet_pass_decision": {"mode": _PARTICIPANT_MODE_GROUP, "min": 3, "label": "3+ osoby (podający, obrońcy i cel)"},
+    "bball_live_finishing_read": {"mode": _PARTICIPANT_MODE_GROUP, "min": 3, "label": "3+ osoby (podający + obrońca)"},
+    "bball_decision_three": {"mode": _PARTICIPANT_MODE_GROUP, "min": 3, "label": "3–4+ osoby (partnerzy i sygnał obrońcy)"},
+    "bball_situational_outlet": {"mode": _PARTICIPANT_MODE_GROUP, "min": 3, "label": "3+ osoby (atak 2v1: 2 atakujących + obrońca)"},
+    "bball_situational_sidepick": {"mode": _PARTICIPANT_MODE_GROUP, "min": 3, "label": "3+ osoby (kozłujący, zasłaniający i obrońcy)"},
+    "bball_defense_shell": {"mode": _PARTICIPANT_MODE_GROUP, "min": 4, "label": "4+ osoby (rotacja shell defense)"},
+}
+
+
 def _catalog_copy(drill: dict) -> dict:
     """Return a normalized copy and fill explicit variants for legacy entries."""
     result = dict(drill)
@@ -332,6 +445,20 @@ def _catalog_copy(drill: dict) -> dict:
     )
     result["result_type"] = result_type
     result["result_schema"] = RESULT_SCHEMAS.get(result_type, RESULT_SCHEMAS["general"])
+
+    spec = _DRILL_PARTICIPANT_SPEC.get(drill_id)
+    if spec is not None:
+        result["participant_mode"] = spec["mode"]
+        result["min_participants"] = int(spec["min"])
+        result["recommended_participants"] = spec["label"]
+        result["solo_variant"] = spec.get("solo_variant") or ""
+        result["participant_uncertainty"] = False
+    else:
+        result["participant_mode"] = "unknown"
+        result["min_participants"] = 1
+        result["recommended_participants"] = "Nieokreślone"
+        result["solo_variant"] = ""
+        result["participant_uncertainty"] = True
     return result
 
 

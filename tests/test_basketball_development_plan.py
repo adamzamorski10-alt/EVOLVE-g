@@ -256,7 +256,11 @@ def test_weekly_adaptation_approval_rejection_persistence_and_user_isolation():
     user_id, headers = _seed_user(position="PG")
     _, other_headers = _seed_user(position="C")
 
-    gen = client.post("/app/basketball/development-plan/generate", headers=headers, json={"horizon_weeks": 6})
+    gen = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={"horizon_weeks": 6, "priority_overrides": ["three_point", "ball_handling", "finishing"]},
+    )
     assert gen.status_code == 200
     plan_obj = gen.json()["development_plan"]
     drills = [d for day in plan_obj["plan"]["weekly_schedule"] for d in day["drills"]]
@@ -454,7 +458,7 @@ def test_basketball_development_plan_integrates_with_trening_execution():
     if r_type in {"shooting", "shooting_with_decisions", "shooting_with_turnovers", "passing", "passing_with_decisions", "repetitions"}:
         result_payload.update({"made": 12, "attempts": 20})
     elif r_type == "shooting_sides":
-        result_payload.update({"left_made": 4, "left_attempts": 5, "right_made": 4, "right_attempts": 5})
+        result_payload["metrics"] = {"left_made": 4, "left_attempts": 5, "right_made": 4, "right_attempts": 5}
     elif r_type == "repetitions_timed":
         result_payload.update({"made": 8, "attempts": 10, "time_seconds": 18.0})
     elif r_type in {"ball_handling", "timed"}:
@@ -1331,4 +1335,188 @@ def test_generator_quality_no_mismatched_drills_for_home_and_respects_low_recove
         cat_info = get_basketball_drill(d["drill_id"])
         assert cat_info is not None
         assert not any("kosz" in eq.casefold() for eq in cat_info["equipment"])
+
+
+def test_participant_availability_solo_vs_partner_group_wall_pass_and_wizard_persistence():
+    """Verify participant-aware drill filtering, solo variants, wall passes, group minimums, and wizard persistence."""
+    today = _today_warsaw()
+    fri_delta = (4 - today.weekday()) % 7
+    fri_dt = datetime.combine(today + timedelta(days=fri_delta), datetime.min.time()) + timedelta(hours=18)
+
+    user_id, headers = _seed_user(
+        position="PG",
+        team_days=["Czwartek"],
+        team_schedule={"windows": {"Czwartek": {"start": "18:00", "end": "19:30"}}},
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    with Session(engine) as session:
+        u = session.get(UserDB, user_id)
+        u.age = 22
+        session.add(u)
+        session.add(
+            BasketballGameDB(
+                user_id=user_id,
+                opponent="AZS Test",
+                game_date=fri_dt,
+                venue="dom",
+                status="scheduled",
+                source="manual",
+            )
+        )
+        session.commit()
+
+    # Monday: 1 person (solo), Tuesday: 2 people (partner), Wednesday: 4 people (group),
+    # Thursday: team_practice (no participant requirement), Friday: game, Saturday: post-game recovery, Sunday: 5v5
+    res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {
+                "passing_playmaking": 10,
+                "decision_pressure": 9,
+                "defense": 8,
+                "three_point": 7,
+                "finishing": 6,
+            },
+            "day_participants": {
+                "Poniedziałek": 1,
+                "Wtorek": 2,
+                "Środa": 4,
+            },
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+                "Wtorek": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+                "Środa": [{"mode": "individual", "start": "17:00", "end": "18:00"}],
+                "Niedziela": [{"mode": "five_on_five", "start": "19:00", "end": "20:30"}],
+            },
+        },
+    )
+    assert res.status_code == 200
+    plan = res.json()["development_plan"]["plan"]
+    by_day = {it["day"]: it for it in plan["weekly_schedule"]}
+
+    # 1. Monday (1 person): NO partner or group drills, wall pass IS available for passing_playmaking
+    mon = by_day["Poniedziałek"]
+    assert mon["participants_count"] == 1
+    assert len(mon["drills"]) >= 1
+    for d in mon["drills"]:
+        assert d["participant_mode"] in {"solo", "solo_or_partner"}
+        assert d["min_participants"] == 1
+        if d["participant_mode"] == "solo_or_partner":
+            assert d["participant_variant_applied"] == "solo"
+            assert "Wariant solo" in d["variant_note"]
+    assert any(d["drill_id"] == "bball_chest_pass_wall" for d in mon["drills"])
+
+    # 2. Tuesday (2 people): can receive partner drills (min_participants <= 2), NO group drills (min >= 3)
+    tue = by_day["Wtorek"]
+    assert tue["participants_count"] == 2
+    assert len(tue["drills"]) >= 1
+    for d in tue["drills"]:
+        assert d["min_participants"] <= 2
+        assert d["participant_mode"] != "group"
+
+    # 3. Wednesday (4 people): group drills are allowed when priorities match
+    wed = by_day["Środa"]
+    assert wed["participants_count"] == 4
+    assert len(wed["drills"]) >= 1
+
+    # 4. Team practice, 5v5, and game remain untouched
+    assert by_day["Czwartek"]["activity_type"] == "team_practice"
+    assert by_day["Piątek"]["activity_type"] == "game"
+    assert by_day["Niedziela"]["activity_type"] == "five_on_five"
+
+    # 5. Reopening wizard preserves day_participants
+    wiz = client.get("/app/basketball/development-plan/wizard-context", headers=headers)
+    assert wiz.status_code == 200
+    saved_dp = wiz.json()["configuration_summary"]["day_participants"]
+    assert saved_dp["Poniedziałek"] == 1
+    assert saved_dp["Wtorek"] == 2
+    assert saved_dp["Środa"] == 4
+
+    # 6. Changing one day's participant count via PATCH does not alter unrelated days' participant counts
+    patch_res = client.patch(
+        "/app/basketball/development-plan",
+        headers=headers,
+        json={
+            "day_participants": {
+                "Poniedziałek": 2,
+                "Wtorek": 2,
+                "Środa": 4,
+            }
+        },
+    )
+    assert patch_res.status_code == 200
+    patched_by_day = {it["day"]: it for it in patch_res.json()["development_plan"]["plan"]["weekly_schedule"]}
+    assert patched_by_day["Poniedziałek"]["participants_count"] == 2
+    assert patched_by_day["Wtorek"]["participants_count"] == 2
+    assert patched_by_day["Środa"]["participants_count"] == 4
+    assert patched_by_day["Czwartek"]["activity_type"] == "team_practice"
+    assert patched_by_day["Niedziela"]["activity_type"] == "five_on_five"
+
+
+def test_participant_catalog_classification_and_legacy_plan_compatibility():
+    """Verify catalog participant rules (solo_or_partner, group, solo) and legacy plans without day_participants."""
+    catalog = {d["id"]: d for d in list_basketball_drills()}
+    assert len(catalog) == 61
+    assert all(not d.get("participant_uncertainty") for d in catalog.values())
+    assert catalog["bball_chest_pass_wall"]["participant_mode"] == "solo"
+    assert catalog["bball_catch_shoot_corner"]["participant_mode"] == "solo_or_partner"
+    assert "Wariant solo" in catalog["bball_catch_shoot_corner"]["solo_variant"]
+    assert catalog["bball_situational_outlet"]["participant_mode"] == "group"
+    assert catalog["bball_situational_outlet"]["min_participants"] >= 3
+    assert catalog["bball_defense_shell"]["participant_mode"] == "group"
+    assert catalog["bball_defense_shell"]["min_participants"] >= 4
+
+    # Decision pressure only has group/partner drills -> with 1 person, generator must NOT substitute unrelated categories
+    user_id, headers = _seed_user(
+        position="PG",
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    res_dp_solo = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {
+                "decision_pressure": 10,
+                "free_throw": 4,
+                "three_point": 4,
+                "midrange": 4,
+                "pullup": 4,
+                "finishing": 4,
+                "ball_handling": 4,
+                "passing_playmaking": 4,
+                "defense": 4,
+                "athleticism": 4,
+            },
+            "day_participants": {"Poniedziałek": 1},
+            "day_activities": {"Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "18:00"}]},
+        },
+    )
+    assert res_dp_solo.status_code == 200
+    plan_dp = res_dp_solo.json()["development_plan"]["plan"]
+    mon_dp = next(it for it in plan_dp["weekly_schedule"] if it["day"] == "Poniedziałek")
+    # If decision_pressure has no solo drills and top 3 includes 2 others, all drills must still be solo-compatible
+    for d in mon_dp["drills"]:
+        assert d["participant_mode"] in {"solo", "solo_or_partner"}
+
+    # Legacy saved plan without day_participants still loads cleanly in GET and wizard-context
+    import json as _json
+    from app.models import BasketballDevelopmentPlanDB
+    from sqlmodel import select
+
+    with Session(engine) as session:
+        row = session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.user_id == user_id)
+            .where(BasketballDevelopmentPlanDB.status == "active")
+        ).first()
+        assert row is not None
+        raw = _json.loads(row.plan_json)
+        raw.pop("day_participants", None)
+        row.plan_json = _json.dumps(raw, ensure_ascii=False)
+        session.add(row)
+        session.commit()
+
+    assert client.get("/app/basketball/development-plan", headers=headers).status_code == 200
+    assert client.get("/app/basketball/development-plan/wizard-context", headers=headers).status_code == 200
 

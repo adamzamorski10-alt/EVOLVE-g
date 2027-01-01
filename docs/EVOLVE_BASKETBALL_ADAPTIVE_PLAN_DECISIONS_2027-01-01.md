@@ -37,15 +37,17 @@ Uzgodnione 10 kategorii priorytetów:
 
 Kategorie muszą mieć odrębne cele, metryki i właściwe drille. Unikać podwójnego liczenia tej samej umiejętności. System proponuje wartość 1–10 dla każdej kategorii, uzasadnienie, źródła i poziom pewności. Użytkownik może zmienić każdą wartość. Ręczne zmiany nie mogą być po cichu nadpisywane przez adaptację. Przy niewystarczających danych kategoria ma być oznaczona jako nieoceniona/niepewna wraz z wyjaśnieniem, co warto zmierzyć. Pozycja zawodnika jest jednym z sygnałów, a nie sztywnym szablonem.
 
-## 3. Dostępność partnera
+## 3. Dostępność osób i wymagania uczestników
 
-Kreator powinien pozwalać określić, w które dni/sesje dostępny jest partner. Katalog drillów opisuje tryb:
-- solo;
-- z partnerem;
-- solo i z partnerem, ale jako dwa jawne warianty z odmienną instrukcją/setupem;
-- ewentualnie inne rzeczywiste wymagania (np. podający lub obrońca).
+Kreator powinien pozwalać określić liczbę osób dostępnych podczas indywidualnych aktywności dla każdego dnia tygodnia (liczba obejmuje użytkownika: `1` — trening samodzielny, `2` — w parze, `3`, `4`, `5+` osób; przy wielu aktywnościach indywidualnych w jednym dniu ustawienie dnia pełni rolę domyślną z możliwością zróżnicowania). Treningi drużynowe, gry 5 na 5 i mecze zachowują dotychczasową semantykę i nie wymagają podawania liczby osób.
 
-Generator dobiera tylko wariant możliwy do wykonania w danych warunkach. Jeśli partner jest dostępny jedynie w wybrane dni, drille wymagające podań/reakcji partnera planować wtedy, a w pozostałe dni dobierać sensowne warianty solo. Musi być jasne, co robi partner i jak wpływa to na wykonanie oraz pomiar.
+Katalog drillów opisuje rzeczywiste wymagania uczestników na podstawie instrukcji wykonania i sprzętu:
+- `solo` — możliwe do wykonania samodzielnie (w tym np. podania o ścianę);
+- `partner` — wymagają co najmniej drugiej osoby (min. 2 osoby);
+- `group` — wymagają większej grupy (np. 3+ osoby dla 2v1 lub 4+ dla shell defense);
+- `solo_or_partner` — posiadają jawny, sensowny wariant solo oraz wariant z partnerem.
+
+Generator dobiera wyłącznie drille i warianty możliwe do wykonania przy zadeklarowanej liczbie osób. Jeśli w danym dniu użytkownik trenuje sam (`1 osoba`), nie może otrzymać ćwiczeń wymagających partnera bez wariantu solo; w przypadku braku pasującego drilla nie zastępuje go przypadkowym ćwiczeniem z innej kategorii, lecz raportuje brak w uwagach wiarygodności planu. Musi być jasne, co robi partner lub grupa i jaki wariant obowiązuje.
 
 ## 4. Trudność i zamiana drillów
 
@@ -114,8 +116,8 @@ Wskaźniki mają mieć krótkie objaśnienia w UI (opis/tooltip/szczegóły). Ni
 Po krótkiej inspekcji aktualnego repozytorium i potwierdzeniu istniejących fundamentów realizować zakres etapami:
 1. Poprawność i czytelność obecnych ekranów/danych: dashboard, definicje wskaźników, statusy meczów i harmonogramu, rozdział dashboardu od planu.
 2. Kreator i priorytety: 10 kategorii, automatyczne rekomendacje z pewnością/uzasadnieniem, ręczna korekta, dostępność partnera.
-3. Katalog drillów: zweryfikowane warianty trudności, solo/partner, wymagania i metryki.
-4. Edycja planu: zamiana drilla i zmiana wariantu z walidacją.
+3. Katalog drillów: klasyfikacja wymagań uczestników (`solo`, `partner`, `group`, `solo_or_partner`) i zweryfikowane warianty.
+4. Kolejne etapy rozwoju: widok szczegółów drillów, edycja i zamiana pojedynczych ćwiczeń w planie oraz pomiar czasu wykonania drillów (stoper / rzeczywisty czas treningu).
 5. Cotygodniowa adaptacja wyników, obciążenia, meczów i regeneracji.
 6. Sugestie z akceptacją/odrzuceniem.
 7. Kontekst przeciwnika po sprawdzeniu istniejących danych meczowych.

@@ -905,6 +905,7 @@ class BasketballDayActivityInput(BaseModel):
     start: Optional[str] = Field(default=None, max_length=10)
     end: Optional[str] = Field(default=None, max_length=10)
     title: Optional[str] = Field(default=None, max_length=120)
+    participants_count: Optional[int] = Field(default=None, ge=1, le=5)
 
 
 class BasketballDevPlanGenerateRequest(BaseModel):
@@ -915,6 +916,7 @@ class BasketballDevPlanGenerateRequest(BaseModel):
     preferred_locations: Optional[list[str]] = None
     day_modes: Optional[dict[str, str]] = None
     day_activities: Optional[dict[str, list[BasketballDayActivityInput]]] = None
+    day_participants: Optional[dict[str, int]] = None
 
 
 class BasketballDevPlanUpdateRequest(BaseModel):
@@ -924,6 +926,7 @@ class BasketballDevPlanUpdateRequest(BaseModel):
     priority_ratings: Optional[dict[str, int]] = None
     five_on_five_note: Optional[dict[str, str]] = None
     day_activities: Optional[dict[str, list[BasketballDayActivityInput]]] = None
+    day_participants: Optional[dict[str, int]] = None
 
 
 class BasketballDevPlanAdaptationDecisionRequest(BaseModel):

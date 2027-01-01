@@ -43491,7 +43491,13 @@
       weekdays.forEach(function (d) {
         var list = Array.isArray(plan.day_activities[d]) ? plan.day_activities[d] : [];
         map[d] = list.map(function (it) {
-          return { mode: it.mode || 'individual', start: it.start || '', end: it.end || '', title: it.title || '' };
+          return {
+            mode: it.mode || 'individual',
+            start: it.start || '',
+            end: it.end || '',
+            title: it.title || '',
+            participants_count: it.participants_count || null
+          };
         });
       });
       return map;
@@ -43516,6 +43522,7 @@
           start: win.start || '',
           end: win.end || '',
           title: '',
+          participants_count: item.participants_count || null,
         });
       });
       return map;
@@ -43531,6 +43538,35 @@
     return map;
   }
 
+  var _bballWizardDayParticipants = {};
+
+  function _bballInitDayParticipantsMap(plan, cfg) {
+    var weekdays = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
+    var out = {};
+    var src = (plan && plan.day_participants && typeof plan.day_participants === 'object')
+      ? plan.day_participants
+      : (cfg && cfg.day_participants && typeof cfg.day_participants === 'object' ? cfg.day_participants : {});
+    weekdays.forEach(function (d) {
+      var val = parseInt(src[d], 10);
+      out[d] = (!isNaN(val) && val >= 1 && val <= 5) ? val : 1;
+    });
+    return out;
+  }
+
+  window._bballUpdateDayParticipants = function (day, val) {
+    var num = parseInt(val, 10);
+    _bballWizardDayParticipants[day] = (!isNaN(num) && num >= 1 && num <= 5) ? num : 1;
+  };
+
+  function _bballCollectDayParticipantsPayload() {
+    var out = {};
+    Object.keys(_bballWizardDayParticipants).forEach(function (d) {
+      var num = parseInt(_bballWizardDayParticipants[d], 10);
+      if (!isNaN(num) && num >= 1 && num <= 5) out[d] = num;
+    });
+    return out;
+  }
+
   function _bballRenderDayActivityRows(scope, day) {
     var store = scope === 'edit' ? _bballEditActivities : _bballWizardActivities;
     var items = Array.isArray(store[day]) ? store[day] : [];
@@ -43538,8 +43574,20 @@
       return '<p class="text-[11px] text-gray-500">Auto (wg zapisanej dostępności, meczów i regeneracji)</p>';
     }
     return items.map(function (it, idx) {
+      var isInd = it.mode === 'individual' || it.mode === 'pre_post_micro';
+      var pcVal = it.participants_count ? String(it.participants_count) : '';
+      var pcSelect = isInd
+        ? '<select onchange="_bballUpdateDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ',\'participants_count\',this.value ? parseInt(this.value,10) : null)" aria-label="Liczba osób dla aktywności" class="rounded-lg px-1.5 py-1 text-[11px] text-gray-200" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
+          '<option value=""' + (!pcVal ? ' selected' : '') + '>Wg dnia</option>' +
+          '<option value="1"' + (pcVal === '1' ? ' selected' : '') + '>1 os.</option>' +
+          '<option value="2"' + (pcVal === '2' ? ' selected' : '') + '>2 os.</option>' +
+          '<option value="3"' + (pcVal === '3' ? ' selected' : '') + '>3 os.</option>' +
+          '<option value="4"' + (pcVal === '4' ? ' selected' : '') + '>4 os.</option>' +
+          '<option value="5"' + (pcVal === '5' ? ' selected' : '') + '>5+ os.</option>' +
+          '</select>'
+        : '';
       return '<div class="flex items-center gap-1.5 flex-wrap" data-bball-act-row="' + _basketballEscape(scope) + ':' + _basketballEscape(day) + ':' + idx + '">' +
-        '<select onchange="_bballUpdateDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ',\'mode\',this.value)" class="rounded-lg px-2 py-1 text-[11px] text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
+        '<select onchange="_bballUpdateDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ',\'mode\',this.value); _bballRefreshDayActivityContainer(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\')" class="rounded-lg px-2 py-1 text-[11px] text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
         '<option value="individual"' + (it.mode === 'individual' ? ' selected' : '') + '>Indywidualny</option>' +
         '<option value="team_practice"' + (it.mode === 'team_practice' ? ' selected' : '') + '>Trening drużynowy</option>' +
         '<option value="pre_post_micro"' + (it.mode === 'pre_post_micro' ? ' selected' : '') + '>Przed/po treningu (15 min)</option>' +
@@ -43549,6 +43597,7 @@
         '<input type="time" value="' + _basketballEscape(it.start || '') + '" onchange="_bballUpdateDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ',\'start\',this.value)" aria-label="Godzina startu" class="rounded-lg px-1.5 py-1 text-[11px] text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
         '<span class="text-[11px] text-gray-500">–</span>' +
         '<input type="time" value="' + _basketballEscape(it.end || '') + '" onchange="_bballUpdateDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ',\'end\',this.value)" aria-label="Godzina końca" class="rounded-lg px-1.5 py-1 text-[11px] text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
+        pcSelect +
         '<button type="button" onclick="_bballRemoveDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] text-red-300" title="Usuń aktywność">✕</button>' +
         '</div>';
     }).join('');
@@ -43595,6 +43644,9 @@
           if (it.start) item.start = it.start;
           if (it.end) item.end = it.end;
           if (it.title) item.title = it.title;
+          if ((it.mode === 'individual' || it.mode === 'pre_post_micro') && it.participants_count) {
+            item.participants_count = it.participants_count;
+          }
           return item;
         });
       }
@@ -43685,6 +43737,7 @@
     var actExp = ctx.activity_summary_explanation || {};
     var weekdays = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
     _bballWizardActivities = _bballInitActivityMapFromPlan(_bballActiveDevPlan && _bballActiveDevPlan.plan, cfg);
+    _bballWizardDayParticipants = _bballInitDayParticipantsMap(_bballActiveDevPlan && _bballActiveDevPlan.plan, cfg);
     var hasActivePlan = Boolean(_bballActiveDevPlan && _bballActiveDevPlan.plan);
 
     var priorityCards = profileItems.map(function (item) {
@@ -43733,10 +43786,20 @@
     }).join('');
 
     var dayModeRows = weekdays.map(function (d) {
+      var dpVal = _bballWizardDayParticipants[d] || 1;
       return '<div class="rounded-xl p-3 space-y-2" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
-        '<div class="flex items-center justify-between gap-2">' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap">' +
         '<span class="text-xs font-bold text-white">' + _basketballEscape(d) + '</span>' +
+        '<div class="flex items-center gap-1.5">' +
+        '<select data-bball-day-participants="' + _basketballEscape(d) + '" onchange="_bballUpdateDayParticipants(\'' + _basketballEscape(d) + '\',this.value)" aria-label="Liczba osób w dniu ' + _basketballEscape(d) + '" class="rounded-lg px-2 py-0.5 text-[10px] text-cyan-200" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
+        '<option value="1"' + (dpVal === 1 ? ' selected' : '') + '>1 osoba (samodzielnie)</option>' +
+        '<option value="2"' + (dpVal === 2 ? ' selected' : '') + '>2 osoby (w parze)</option>' +
+        '<option value="3"' + (dpVal === 3 ? ' selected' : '') + '>3 osoby</option>' +
+        '<option value="4"' + (dpVal === 4 ? ' selected' : '') + '>4 osoby</option>' +
+        '<option value="5"' + (dpVal === 5 ? ' selected' : '') + '>5+ osób</option>' +
+        '</select>' +
         '<button type="button" onclick="_bballAddDayActivity(\'wizard\',\'' + _basketballEscape(d) + '\')" class="btn-ghost px-2 py-0.5 rounded-lg text-[10px] font-bold">+ Dodaj aktywność</button>' +
+        '</div>' +
         '</div>' +
         '<div id="bball-act-list-wizard-' + _basketballEscape(d) + '" class="space-y-1.5">' + _bballRenderDayActivityRows('wizard', d) + '</div>' +
         '</div>';
@@ -44441,6 +44504,8 @@
     }
     var dayActivities = _bballCollectDayActivitiesPayload('wizard');
     if (Object.keys(dayActivities).length) payload.day_activities = dayActivities;
+    var dayParticipants = _bballCollectDayParticipantsPayload();
+    if (Object.keys(dayParticipants).length) payload.day_participants = dayParticipants;
     _bballSetStatus('Generowanie planu rozwoju...');
     try {
       var data = await _basketballRequest('/app/basketball/development-plan/generate', {
