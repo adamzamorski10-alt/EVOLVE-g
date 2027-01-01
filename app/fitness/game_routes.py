@@ -18,6 +18,7 @@ from app.schemas import (
     BasketballDalkImportRequest,
     BasketballDalkPreviewRequest,
     BasketballDevPlanAdaptationDecisionRequest,
+    BasketballDevPlanDrillPatchRequest,
     BasketballDevPlanGenerateRequest,
     BasketballDevPlanUpdateRequest,
     BasketballGameCreateRequest,
@@ -33,6 +34,8 @@ from app.sports.development_plan import (
     compute_execution_summary,
     generate_basketball_development_plan,
     reconcile_development_plan_view,
+    suggest_basketball_drill_alternatives,
+    update_single_drill_in_plan,
 )
 
 
@@ -1027,6 +1030,69 @@ def update_basketball_development_plan(
     except SQLAlchemyError as exc:
         session.rollback()
         raise HTTPException(status_code=500, detail="Nie udało się zaktualizować planu rozwoju.") from exc
+
+    return {"has_plan": True, "development_plan": _serialize_dev_plan(row, session, user.id)}
+
+
+@router.get("/development-plan/drill-alternatives")
+def get_basketball_drill_alternatives(
+    activity_id: str = Query(..., min_length=1),
+    drill_index: int = Query(0, ge=0),
+    drill_id: Optional[str] = Query(None),
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Proponuje zgodne alternatywy dla pojedynczego drilla w aktywnym planie."""
+    row = _active_dev_plan(session, user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Brak aktywnego planu rozwoju.")
+    plan_payload = reconcile_development_plan_view(session, user.id, _safe_json_dict(row.plan_json))
+    try:
+        return suggest_basketball_drill_alternatives(
+            plan_payload,
+            activity_id=activity_id,
+            drill_index=drill_index,
+            drill_id=drill_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.patch("/development-plan/drill")
+def patch_basketball_plan_drill(
+    payload: BasketballDevPlanDrillPatchRequest,
+    user: UserDB = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    """Edytuje parametry lub wymienia pojedynczy drill w aktywnym planie bez naruszania historii i innych dni."""
+    row = _active_dev_plan(session, user.id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Brak aktywnego planu rozwoju.")
+    plan_payload = reconcile_development_plan_view(session, user.id, _safe_json_dict(row.plan_json))
+    try:
+        updated_plan = update_single_drill_in_plan(
+            plan_payload,
+            activity_id=payload.activity_id,
+            drill_index=payload.drill_index,
+            drill_id=payload.drill_id,
+            variant=payload.variant,
+            sets=payload.sets,
+            repetitions=payload.repetitions,
+            estimated_duration_minutes=payload.estimated_duration_minutes,
+            replace_with_drill_id=payload.replace_with_drill_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    row.plan_json = json.dumps(updated_plan, ensure_ascii=False)
+    row.updated_at = datetime.now()
+    try:
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    except SQLAlchemyError as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail="Nie udało się zapisać zmian drilla.") from exc
 
     return {"has_plan": True, "development_plan": _serialize_dev_plan(row, session, user.id)}
 

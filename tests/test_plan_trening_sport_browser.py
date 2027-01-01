@@ -391,6 +391,23 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         assert "CEL ĆWICZENIA I ROZWIJANE UMIEJĘTNOŚCI" in detail_text
         assert "INSTRUKCJA WYKONANIA KROK PO KROKU" in detail_text
         assert "POMIAR I KRYTERIUM JAKOŚCI" in detail_text
+
+        # 4b. Edit drill parameters inside modal and verify persistence
+        detail_modal.locator("#bballDrillEditSets").fill("5 serii")
+        detail_modal.locator("#bballDrillEditDuration").fill("12")
+        detail_modal.locator("#bballDrillSaveEditBtn").click()
+        detail_modal.wait_for(state="visible", timeout=10000)
+        assert detail_modal.locator("#bballDrillEditSets").input_value() == "5 serii"
+
+        # 4c. Load compatible alternatives and swap drill
+        detail_modal.locator("#bballLoadAlternativesBtn").click()
+        alts_box = detail_modal.locator("#bballDrillAlternativesList")
+        alts_box.wait_for(state="visible", timeout=10000)
+        swap_btn = alts_box.locator("button:has-text('Zamień')").first
+        if swap_btn.count() > 0:
+            swap_btn.click()
+            detail_modal.wait_for(state="visible", timeout=10000)
+
         detail_modal.locator("button:has-text('Zamknij')").first.click()
         detail_modal.wait_for(state="hidden", timeout=10000)
 

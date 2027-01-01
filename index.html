@@ -43577,6 +43577,13 @@
     }
     return items.map(function (it, idx) {
       var isInd = it.mode === 'individual' || it.mode === 'pre_post_micro';
+      var hasTeamInDay = items.some(function (x) { return x && x.mode === 'team_practice'; });
+      var microHint = it.mode === 'pre_post_micro'
+        ? '<span class="text-[10px] text-violet-300 font-semibold">maks. 15 min</span>' +
+          (!hasTeamInDay
+            ? '<button type="button" onclick="_bballAddTeamPracticeWithMicro(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\')" class="btn-ghost px-2 py-0.5 rounded-lg text-[10px] text-cyan-300">+ Dodaj trening drużynowy</button>'
+            : '')
+        : '';
       var pcVal = it.participants_count ? String(it.participants_count) : '';
       var pcSelect = isInd
         ? '<select onchange="_bballUpdateDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ',\'participants_count\',this.value ? parseInt(this.value,10) : null)" aria-label="Liczba osób dla aktywności" class="rounded-lg px-1.5 py-1 text-[11px] text-gray-200" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
@@ -43601,6 +43608,7 @@
         '<input type="time" value="' + _basketballEscape(it.end || '') + '" onchange="_bballUpdateDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ',\'end\',this.value)" aria-label="Godzina końca" class="rounded-lg px-1.5 py-1 text-[11px] text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' +
         pcSelect +
         '<button type="button" onclick="_bballRemoveDayActivity(\'' + _basketballEscape(scope) + '\',\'' + _basketballEscape(day) + '\',' + idx + ')" class="btn-ghost px-2 py-1 rounded-lg text-[10px] text-red-300" title="Usuń aktywność">✕</button>' +
+        microHint +
         '</div>';
     }).join('');
   }
@@ -43619,6 +43627,24 @@
     var hh = Math.min(22, (parseInt(parts[0], 10) || 17) + 1);
     var defEnd = (hh < 10 ? '0' : '') + hh + ':' + (parts[1] || '00');
     store[day].push({ mode: 'individual', start: defStart, end: defEnd, title: '' });
+    _bballRefreshDayActivityContainer(scope, day);
+  };
+
+  window._bballAddTeamPracticeWithMicro = function (scope, day) {
+    var store = scope === 'edit' ? _bballEditActivities : _bballWizardActivities;
+    if (!Array.isArray(store[day])) store[day] = [];
+    var micro = store[day].find(function (x) { return x && x.mode === 'pre_post_micro'; });
+    var tStart = (micro && micro.start) ? micro.start : '19:30';
+    var tEnd = (micro && micro.end) ? micro.end : '20:30';
+    store[day].unshift({ mode: 'team_practice', start: tStart, end: tEnd, title: '' });
+    if (micro && micro.start === tStart && micro.end === tEnd) {
+      var parts = tEnd.split(':');
+      var endMin = (parseInt(parts[0], 10) || 20) * 60 + (parseInt(parts[1], 10) || 30) + 15;
+      if (endMin <= 23 * 60 + 59) {
+        micro.start = tEnd;
+        micro.end = (Math.floor(endMin / 60) < 10 ? '0' : '') + Math.floor(endMin / 60) + ':' + ((endMin % 60) < 10 ? '0' : '') + (endMin % 60);
+      }
+    }
     _bballRefreshDayActivityContainer(scope, day);
   };
 
@@ -44111,16 +44137,16 @@
             ? '<button type="button" onclick="window.evolveStartBasketballDrill(\'' + _basketballEscape(firstDrill.drill_id) + '\', ' + actCtxAttr + ')" class="btn-neon px-3 py-1 rounded-lg text-[10px] font-bold">▶ Wykonaj trening</button>'
             : '';
 
-          var drillsHtml = drillsList.map(function (d) {
+          var drillsHtml = drillsList.map(function (d, dIdx) {
             var didAttr = _basketballEscape(d.drill_id || '');
             var dayAttr = _basketballEscape(dayItem.day || '');
             var actIdAttr = _basketballEscape(dayItem.activity_id || '');
-            return '<div role="button" tabindex="0" data-bball-drill-card="' + didAttr + '" onclick="openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\');}" class="rounded-xl p-3 mt-2 cursor-pointer transition-colors hover:border-cyan-400/40" style="background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.06);">' +
+            return '<div role="button" tabindex="0" data-bball-drill-card="' + didAttr + '" onclick="openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\', ' + dIdx + ')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\', ' + dIdx + ');}" class="rounded-xl p-3 mt-2 cursor-pointer transition-colors hover:border-cyan-400/40" style="background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.06);">' +
               '<div class="flex items-center justify-between gap-2 flex-wrap">' +
               '<p class="text-xs font-bold text-white hover:text-cyan-300 transition-colors">' + _basketballEscape(d.name) + ' <span class="text-[10px] font-normal text-cyan-300/80 ml-1">· szczegóły</span></p>' +
-              '<div class="flex items-center gap-2">' +
+              '<div class="flex items-center gap-2 flex-wrap">' +
               '<span class="text-[10px] text-cyan-300">' + _basketballEscape(d.sets) + ' · ' + _basketballEscape(d.repetitions) + ' · ' + _basketballEscape(d.duration) + '</span>' +
-              '<button type="button" onclick="event.stopPropagation(); openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold">Szczegóły</button>' +
+              '<button type="button" onclick="event.stopPropagation(); openBasketballPlanDrillDetail(\'' + didAttr + '\', \'' + dayAttr + '\', \'' + actIdAttr + '\', ' + dIdx + ')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold">Szczegóły / Edytuj</button>' +
               '<button type="button" onclick="event.stopPropagation(); window.evolveStartBasketballDrill(\'' + didAttr + '\', ' + actCtxAttr + ')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold">▶ Wykonaj w Treningu</button>' +
               '</div></div>' +
               '<p class="text-[11px] text-gray-300 mt-1">' + _basketballEscape(d.target_criteria) + '</p>' +
@@ -44671,18 +44697,21 @@
     }
   };
 
-  function _findScheduledDrillContext(drillId, dayName, activityId) {
+  function _findScheduledDrillContext(drillId, dayName, activityId, drillIdx) {
     var plan = _bballActiveDevPlan && _bballActiveDevPlan.plan ? _bballActiveDevPlan.plan : null;
-    if (!plan || !Array.isArray(plan.weekly_schedule)) return { dayItem: null, drillEntry: null };
+    if (!plan || !Array.isArray(plan.weekly_schedule)) return { dayItem: null, drillEntry: null, drillIndex: 0 };
     for (var i = 0; i < plan.weekly_schedule.length; i++) {
       var act = plan.weekly_schedule[i];
       if (!act) continue;
       if (activityId && act.activity_id && act.activity_id !== activityId) continue;
       if (dayName && act.day && act.day !== dayName) continue;
       var drills = Array.isArray(act.drills) ? act.drills : [];
+      if (typeof drillIdx === 'number' && drillIdx >= 0 && drillIdx < drills.length && drills[drillIdx] && drills[drillIdx].drill_id === drillId) {
+        return { dayItem: act, drillEntry: drills[drillIdx], drillIndex: drillIdx };
+      }
       for (var j = 0; j < drills.length; j++) {
         if (drills[j] && drills[j].drill_id === drillId) {
-          return { dayItem: act, drillEntry: drills[j] };
+          return { dayItem: act, drillEntry: drills[j], drillIndex: j };
         }
       }
     }
@@ -44691,11 +44720,11 @@
       var fallbackDrills = Array.isArray(fallbackAct && fallbackAct.drills) ? fallbackAct.drills : [];
       for (var m = 0; m < fallbackDrills.length; m++) {
         if (fallbackDrills[m] && fallbackDrills[m].drill_id === drillId) {
-          return { dayItem: fallbackAct, drillEntry: fallbackDrills[m] };
+          return { dayItem: fallbackAct, drillEntry: fallbackDrills[m], drillIndex: m };
         }
       }
     }
-    return { dayItem: null, drillEntry: null };
+    return { dayItem: null, drillEntry: null, drillIndex: 0 };
   }
 
   function _bballVariantLabel(variantCode) {
@@ -44705,7 +44734,7 @@
     return 'Wariant standardowy';
   }
 
-  window.openBasketballPlanDrillDetail = async function (drillId, dayName, activityId) {
+  window.openBasketballPlanDrillDetail = async function (drillId, dayName, activityId, drillIdx) {
     if (!drillId) return;
     var modal = _ensureBasketballDrillModal();
     var body = document.getElementById('bballPlanDrillDetailBody');
@@ -44715,9 +44744,10 @@
       body.innerHTML = '<div class="py-8 text-center text-xs text-gray-300">Ładowanie szczegółów drilla...</div>';
     }
 
-    var ctx = _findScheduledDrillContext(drillId, dayName, activityId);
+    var ctx = _findScheduledDrillContext(drillId, dayName, activityId, drillIdx);
     var scheduled = ctx.drillEntry || {};
     var dayItem = ctx.dayItem || null;
+    var resolvedIndex = ctx.drillIndex || 0;
 
     var canonical = _bballDrillCatalogCache[drillId] || null;
     if (!canonical) {
@@ -44869,6 +44899,41 @@
         '</section>';
     }
 
+    // Edit & Swap section (only when opened from an active scheduled activity)
+    if (dayItem && dayItem.activity_id) {
+      var curVariant = scheduled.selected_difficulty_variant || (isSoloApplied ? 'solo' : 'standard');
+      var curEst = scheduled.estimated_duration_minutes || 8;
+      var variantOptions = '<option value="standard"' + (curVariant === 'standard' ? ' selected' : '') + '>Standardowy</option>';
+      if (easierVar) variantOptions += '<option value="easier"' + (curVariant === 'easier' ? ' selected' : '') + '>Łatwiejszy</option>';
+      if (harderVar) variantOptions += '<option value="harder"' + (curVariant === 'harder' ? ' selected' : '') + '>Trudniejszy</option>';
+      if (pMode === 'solo_or_partner') {
+        if (soloInstruction) variantOptions += '<option value="solo"' + (curVariant === 'solo' ? ' selected' : '') + '>Wariant solo (1 os.)</option>';
+        if (Number(dayItem.participants_count || 1) >= 2) variantOptions += '<option value="partner"' + (curVariant === 'partner' ? ' selected' : '') + '>Wariant z partnerem (2+ os.)</option>';
+      }
+
+      html += '<section class="rounded-2xl p-4 space-y-3" style="background:rgba(0,229,255,.04);border:1px solid rgba(0,229,255,.22);">' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Edycja i wymiana drilla w tym dniu</p>' +
+        '<button type="button" id="bballLoadAlternativesBtn" onclick="loadBasketballDrillAlternatives(\'' + _basketballEscape(dayItem.activity_id) + '\', ' + resolvedIndex + ', \'' + _basketballEscape(drillId) + '\')" class="btn-ghost px-3 py-1 rounded-lg text-[11px] font-bold text-cyan-300">⇄ Zaproponuj zamienniki</button>' +
+        '</div>' +
+        '<div class="grid sm:grid-cols-2 gap-2.5">' +
+        '<div><label class="block text-[10px] text-gray-400 mb-1">Wariant</label>' +
+        '<select id="bballDrillEditVariant" class="w-full rounded-lg px-2.5 py-1.5 text-xs text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' + variantOptions + '</select></div>' +
+        '<div><label class="block text-[10px] text-gray-400 mb-1">Szacowany czas (min)</label>' +
+        '<input id="bballDrillEditDuration" type="number" min="1" max="120" value="' + _basketballEscape(curEst) + '" class="w-full rounded-lg px-2.5 py-1.5 text-xs text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);"></div>' +
+        '<div><label class="block text-[10px] text-gray-400 mb-1">Serie</label>' +
+        '<input id="bballDrillEditSets" type="text" value="' + _basketballEscape(setsVal) + '" class="w-full rounded-lg px-2.5 py-1.5 text-xs text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);"></div>' +
+        '<div><label class="block text-[10px] text-gray-400 mb-1">Powtórzenia / dystans / czas</label>' +
+        '<input id="bballDrillEditReps" type="text" value="' + _basketballEscape(repsVal) + '" class="w-full rounded-lg px-2.5 py-1.5 text-xs text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);"></div>' +
+        '</div>' +
+        '<div id="bballDrillEditStatus" class="text-xs text-gray-400"></div>' +
+        '<div class="flex items-center justify-end gap-2">' +
+        '<button type="button" id="bballDrillSaveEditBtn" onclick="saveBasketballDrillEdit(\'' + _basketballEscape(dayItem.activity_id) + '\', ' + resolvedIndex + ', \'' + _basketballEscape(drillId) + '\')" class="btn-neon px-3.5 py-1.5 rounded-xl text-xs font-bold">Zapisz parametry drilla</button>' +
+        '</div>' +
+        '<div id="bballDrillAlternativesList" class="space-y-2 hidden"></div>' +
+        '</section>';
+    }
+
     // Footer actions
     html += '<div class="flex items-center justify-end gap-2 pt-2">' +
       startBtnHtml +
@@ -44876,6 +44941,84 @@
       '</div>';
 
     if (body) body.innerHTML = html;
+  };
+
+  window.saveBasketballDrillEdit = async function (activityId, drillIndex, drillId) {
+    var status = document.getElementById('bballDrillEditStatus');
+    var variantEl = document.getElementById('bballDrillEditVariant');
+    var setsEl = document.getElementById('bballDrillEditSets');
+    var repsEl = document.getElementById('bballDrillEditReps');
+    var durEl = document.getElementById('bballDrillEditDuration');
+    if (status) { status.textContent = 'Zapisywanie zmian...'; status.className = 'text-xs text-gray-300'; }
+    try {
+      var data = await _basketballRequest('/app/basketball/development-plan/drill', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          activity_id: activityId,
+          drill_index: drillIndex,
+          drill_id: drillId,
+          variant: variantEl ? variantEl.value : null,
+          sets: setsEl ? setsEl.value : null,
+          repetitions: repsEl ? repsEl.value : null,
+          estimated_duration_minutes: durEl ? parseInt(durEl.value, 10) : null
+        })
+      });
+      _renderBasketballDevPlan(data.development_plan || null);
+      _bballSetStatus('Zaktualizowano parametry drilla w harmonogramie.');
+      window.openBasketballPlanDrillDetail(drillId, '', activityId, drillIndex);
+    } catch (err) {
+      if (status) { status.textContent = err.message; status.className = 'text-xs text-red-300 font-semibold'; }
+    }
+  };
+
+  window.loadBasketballDrillAlternatives = async function (activityId, drillIndex, drillId) {
+    var box = document.getElementById('bballDrillAlternativesList');
+    if (!box) return;
+    box.classList.remove('hidden');
+    box.innerHTML = '<p class="text-xs text-gray-300">Szukanie zgodnych zamienników...</p>';
+    try {
+      var q = '/app/basketball/development-plan/drill-alternatives?activity_id=' + encodeURIComponent(activityId) +
+        '&drill_index=' + encodeURIComponent(drillIndex) + '&drill_id=' + encodeURIComponent(drillId);
+      var data = await _basketballRequest(q, { cache: 'no-store' });
+      var alts = Array.isArray(data.alternatives) ? data.alternatives : [];
+      if (!alts.length) {
+        box.innerHTML = '<p class="text-xs text-amber-300">Brak innych zgodnych drillów w tej kategorii dla bieżących warunków i liczby osób.</p>';
+        return;
+      }
+      box.innerHTML = '<p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 pt-1">Dostępne zamienniki (' + alts.length + ')</p>' +
+        alts.map(function (alt) {
+          return '<div class="rounded-xl p-3 flex items-start justify-between gap-3" style="background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.08);">' +
+            '<div class="space-y-1">' +
+            '<p class="text-xs font-bold text-white">' + _basketballEscape(alt.name) + ' <span class="text-[10px] font-normal text-cyan-300">(' + _basketballEscape(alt.level) + ' · ~' + _basketballEscape(alt.estimated_duration_minutes) + ' min)</span></p>' +
+            '<p class="text-[11px] text-emerald-300">' + _basketballEscape(alt.match_reason) + '</p>' +
+            '</div>' +
+            '<button type="button" onclick="replaceBasketballPlanDrill(\'' + _basketballEscape(activityId) + '\', ' + drillIndex + ', \'' + _basketballEscape(drillId) + '\', \'' + _basketballEscape(alt.drill_id) + '\')" class="btn-neon px-3 py-1.5 rounded-lg text-[10px] font-bold shrink-0">Zamień</button>' +
+            '</div>';
+        }).join('');
+    } catch (err) {
+      box.innerHTML = '<p class="text-xs text-red-300">' + _basketballEscape(err.message) + '</p>';
+    }
+  };
+
+  window.replaceBasketballPlanDrill = async function (activityId, drillIndex, currentDrillId, newDrillId) {
+    var status = document.getElementById('bballDrillEditStatus');
+    if (status) { status.textContent = 'Wymiana drilla...'; status.className = 'text-xs text-gray-300'; }
+    try {
+      var data = await _basketballRequest('/app/basketball/development-plan/drill', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          activity_id: activityId,
+          drill_index: drillIndex,
+          drill_id: currentDrillId,
+          replace_with_drill_id: newDrillId
+        })
+      });
+      _renderBasketballDevPlan(data.development_plan || null);
+      _bballSetStatus('Drill został wymieniony w harmonogramie.');
+      window.openBasketballPlanDrillDetail(newDrillId, '', activityId, drillIndex);
+    } catch (err) {
+      if (status) { status.textContent = err.message; status.className = 'text-xs text-red-300 font-semibold'; }
+    }
   };
 
 

@@ -1791,3 +1791,190 @@ def test_three_point_priority_coverage_control():
     assert cov_c["covered_in_weekly_schedule"] is False
     assert cov_c["coverage_status"] == "not_covered_budget_or_rotation"
 
+
+def test_single_drill_edit_persistence_and_isolation():
+    """Verify editing a single drill's variant, sets, reps, and duration persists without affecting other days."""
+    _, headers = _seed_user(
+        position="SG",
+        locations=[{"name": "Boisko", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {"three_point": 10, "free_throw": 8},
+            "day_participants": {"Poniedziałek": 1, "Środa": 1},
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+                "Środa": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    sched = gen_res.json()["development_plan"]["plan"]["weekly_schedule"]
+    mon = next(d for d in sched if d["day"] == "Poniedziałek")
+    wed = next(d for d in sched if d["day"] == "Środa")
+    target_drill = mon["drills"][0]
+    wed_snapshot = list(wed["drills"])
+
+    patch_res = client.patch(
+        "/app/basketball/development-plan/drill",
+        headers=headers,
+        json={
+            "activity_id": mon["activity_id"],
+            "drill_index": 0,
+            "drill_id": target_drill["drill_id"],
+            "variant": "harder",
+            "sets": "6 serii",
+            "repetitions": "10 rzutów",
+            "estimated_duration_minutes": 14,
+        },
+    )
+    assert patch_res.status_code == 200
+
+    # Reload via GET and verify persistence and that Wednesday is untouched
+    get_res = client.get("/app/basketball/development-plan", headers=headers)
+    assert get_res.status_code == 200
+    reloaded = get_res.json()["development_plan"]["plan"]["weekly_schedule"]
+    mon_after = next(d for d in reloaded if d["day"] == "Poniedziałek")
+    wed_after = next(d for d in reloaded if d["day"] == "Środa")
+    edited = mon_after["drills"][0]
+    assert edited["drill_id"] == target_drill["drill_id"]
+    assert edited["sets"] == "6 serii"
+    assert edited["repetitions"] == "10 rzutów"
+    assert edited["estimated_duration_minutes"] == 14
+    assert edited["selected_difficulty_variant"] == "harder"
+    assert wed_after["drills"] == wed_snapshot
+
+
+def test_single_drill_swap_compatible_incompatible_and_history_preserved():
+    """Verify drill replacement suggests compatible alternatives, blocks partner drills on solo days, and preserves history."""
+    from app.models import DrillResultDB
+
+    user_id, headers = _seed_user(
+        position="SG",
+        locations=[{"name": "Boisko", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {"three_point": 10},
+            "day_participants": {"Poniedziałek": 1, "Piątek": 1},
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+                "Piątek": [{"mode": "individual", "start": "17:00", "end": "17:45"}],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    sched = gen_res.json()["development_plan"]["plan"]["weekly_schedule"]
+    mon = next(d for d in sched if d["day"] == "Poniedziałek")
+    fri = next(d for d in sched if d["day"] == "Piątek")
+    orig_drill = mon["drills"][0]
+
+    # Log a historical drill result before swapping
+    with Session(engine) as session:
+        session.add(
+            DrillResultDB(
+                user_id=user_id,
+                drill_name=orig_drill["name"],
+                drill_category=orig_drill["category"],
+                drill_sport="koszykówka",
+                session_date=date.today(),
+                success_count=15,
+                total_attempts=20,
+                rpe=7,
+            )
+        )
+        session.commit()
+
+    # Alternatives for 1-person day must NEVER include partner/group drills
+    alt_res = client.get(
+        f"/app/basketball/development-plan/drill-alternatives?activity_id={mon['activity_id']}&drill_index=0&drill_id={orig_drill['drill_id']}",
+        headers=headers,
+    )
+    assert alt_res.status_code == 200
+    alt_data = alt_res.json()
+    assert len(alt_data["alternatives"]) >= 1
+    for alt in alt_data["alternatives"]:
+        assert alt["participant_mode"] in {"solo", "solo_or_partner"}
+        assert alt["match_reason"]
+
+    # Reject incompatible partner drill on 1-person day
+    bad_swap = client.patch(
+        "/app/basketball/development-plan/drill",
+        headers=headers,
+        json={
+            "activity_id": mon["activity_id"],
+            "drill_index": 0,
+            "drill_id": orig_drill["drill_id"],
+            "replace_with_drill_id": "bball_catch_shoot_left_right",
+        },
+    )
+    assert bad_swap.status_code == 422
+
+    # Accept compatible solo alternative
+    chosen_alt = alt_data["alternatives"][0]["drill_id"]
+    good_swap = client.patch(
+        "/app/basketball/development-plan/drill",
+        headers=headers,
+        json={
+            "activity_id": mon["activity_id"],
+            "drill_index": 0,
+            "drill_id": orig_drill["drill_id"],
+            "replace_with_drill_id": chosen_alt,
+        },
+    )
+    assert good_swap.status_code == 200
+    sched_after = good_swap.json()["development_plan"]["plan"]["weekly_schedule"]
+    mon_after = next(d for d in sched_after if d["day"] == "Poniedziałek")
+    fri_after = next(d for d in sched_after if d["day"] == "Piątek")
+    assert mon_after["drills"][0]["drill_id"] == chosen_alt
+    assert mon_after["drills"][0]["replaced_from_drill_id"] == orig_drill["drill_id"]
+    assert fri_after["drills"] == fri["drills"]
+
+    # Existing drill history is completely preserved
+    with Session(engine) as session:
+        from sqlmodel import select
+        hist = list(session.exec(select(DrillResultDB).where(DrillResultDB.user_id == user_id)).all())
+        assert len(hist) == 1
+        assert hist[0].drill_name == orig_drill["name"]
+
+
+def test_tuesday_team_practice_and_micro_practice_coexist_within_15_min():
+    """Tuesday team practice 19:30-20:30 + pre_post_micro (2 people) must both exist without collision and <=15 min."""
+    _, headers = _seed_user(
+        position="PG",
+        team_days=["Wtorek"],
+        team_schedule={"windows": {"Wtorek": {"start": "19:30", "end": "20:30"}}},
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    # Even if wizard sends only pre_post_micro (e.g. with 19:30-20:30 window), team_practice must be preserved
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "day_activities": {
+                "Wtorek": [
+                    {"mode": "pre_post_micro", "start": "19:30", "end": "20:30", "participants_count": 2},
+                ]
+            }
+        },
+    )
+    assert gen_res.status_code == 200
+    sched = gen_res.json()["development_plan"]["plan"]["weekly_schedule"]
+    tuesday = [a for a in sched if a["day"] == "Wtorek"]
+    types = {a["activity_type"] for a in tuesday}
+    assert "team_practice" in types
+    assert "pre_post_practice_micro" in types
+
+    team_act = next(a for a in tuesday if a["activity_type"] == "team_practice")
+    micro_act = next(a for a in tuesday if a["activity_type"] == "pre_post_practice_micro")
+    assert team_act["time_window"] == {"start": "19:30", "end": "20:30"}
+    assert micro_act["participants_count"] == 2
+    assert micro_act["duration_minutes"] <= 15
+    assert micro_act["time_breakdown"]["target_minutes"] <= 15
+    # Micro window must not overlap team_practice 19:30-20:30
+    assert micro_act["time_window"] != {"start": "19:30", "end": "20:30"}
+    assert micro_act["time_window"]["start"] >= "20:30" or micro_act["time_window"]["end"] <= "19:30"

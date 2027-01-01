@@ -1603,6 +1603,34 @@ def _build_weekly_schedule(
         custom_list = normalized_day_activities.get(day)
         if custom_list:
             day_entries: list[dict[str, Any]] = []
+            has_explicit_team_in_day = any(a["mode"] == "team_practice" for a in custom_list)
+            has_micro_in_day = any(a["mode"] == "pre_post_micro" for a in custom_list)
+            resolved_team_win = None
+            for a in custom_list:
+                if a["mode"] == "team_practice":
+                    resolved_team_win = a["time_window"] or team_windows.get(day)
+                    break
+            if resolved_team_win is None and is_team:
+                resolved_team_win = team_windows.get(day)
+                if not has_explicit_team_in_day and has_micro_in_day:
+                    t_dur = 90
+                    if isinstance(resolved_team_win, dict):
+                        s_t = _parse_time_minutes(resolved_team_win.get("start"))
+                        e_t = _parse_time_minutes(resolved_team_win.get("end"))
+                        if s_t is not None and e_t is not None and e_t > s_t:
+                            t_dur = e_t - s_t
+                    day_entries.append({
+                        "day": day,
+                        "activity_type": "team_practice",
+                        "title": "Trening drużynowy",
+                        "location_type": court_cond,
+                        "time_window": resolved_team_win,
+                        "duration_minutes": t_dur,
+                        "team_practice_window": resolved_team_win,
+                        "drills": [],
+                        "notes": "Trening prowadzony przez trenera — bez narzuconych drillów indywidualnych.",
+                    })
+
             for act in custom_list:
                 mode = act["mode"]
                 win = act["time_window"]
@@ -1610,14 +1638,21 @@ def _build_weekly_schedule(
                 custom_title = act["title"]
 
                 if mode == "team_practice":
+                    t_win = win or team_windows.get(day)
+                    t_dur = dur_override or 90
+                    if dur_override is None and isinstance(t_win, dict):
+                        s_t = _parse_time_minutes(t_win.get("start"))
+                        e_t = _parse_time_minutes(t_win.get("end"))
+                        if s_t is not None and e_t is not None and e_t > s_t:
+                            t_dur = e_t - s_t
                     day_entries.append({
                         "day": day,
                         "activity_type": "team_practice",
                         "title": custom_title or "Trening drużynowy",
                         "location_type": court_cond,
-                        "time_window": win or team_windows.get(day),
-                        "duration_minutes": dur_override or 90,
-                        "team_practice_window": win or team_windows.get(day),
+                        "time_window": t_win,
+                        "duration_minutes": t_dur,
+                        "team_practice_window": t_win,
                         "drills": [],
                         "notes": "Trening prowadzony przez trenera — bez narzuconych drillów indywidualnych.",
                     })
@@ -1636,7 +1671,22 @@ def _build_weekly_schedule(
                         "notes": "Gra zespołowa bez narzuconych drillów. Zastosuj poniższe intencje obserwacyjne; notatki i statystyki po grze są opcjonalne.",
                     })
                 elif mode == "pre_post_micro":
-                    micro_target = dur_override or 15
+                    micro_target = min(15, dur_override) if dur_override else 15
+                    micro_win = win
+                    if resolved_team_win and (micro_win is None or _windows_overlap(resolved_team_win, micro_win)):
+                        t_start = _parse_time_minutes(resolved_team_win.get("start")) if isinstance(resolved_team_win, dict) else None
+                        t_end = _parse_time_minutes(resolved_team_win.get("end")) if isinstance(resolved_team_win, dict) else None
+                        if t_end is not None and (t_end + micro_target) <= 23 * 60 + 59:
+                            micro_win = {
+                                "start": f"{t_end // 60:02d}:{t_end % 60:02d}",
+                                "end": f"{(t_end + micro_target) // 60:02d}:{(t_end + micro_target) % 60:02d}",
+                            }
+                        elif t_start is not None and t_start >= micro_target:
+                            m_s = t_start - micro_target
+                            micro_win = {
+                                "start": f"{m_s // 60:02d}:{m_s % 60:02d}",
+                                "end": f"{t_start // 60:02d}:{t_start % 60:02d}",
+                            }
                     part_count = act.get("participants_count") or normalized_day_participants.get(day) or 1
                     micro_drills, micro_breakdown = _select_session_drills(
                         ranked_skills=skill_cycle,
@@ -1657,13 +1707,13 @@ def _build_weekly_schedule(
                         "activity_type": "pre_post_practice_micro",
                         "title": custom_title or "Mikro-praca indywidualna (przed/po treningu)",
                         "location_type": court_cond,
-                        "time_window": win,
-                        "duration_minutes": micro_breakdown["total_estimated_minutes"] if micro_drills else micro_target,
+                        "time_window": micro_win,
+                        "duration_minutes": min(15, micro_breakdown["total_estimated_minutes"]) if micro_drills else micro_target,
                         "time_breakdown": micro_breakdown,
                         "participants_count": part_count,
-                        "team_practice_window": team_windows.get(day),
+                        "team_practice_window": resolved_team_win or team_windows.get(day),
                         "drills": micro_drills,
-                        "notes": "Krótka, niskozmęczeniowa praca techniczna przed lub po głównej jednostce.",
+                        "notes": f"Krótka, niskozmęczeniowa praca techniczna (maks. 15 min) przed lub po głównej jednostce. Liczba osób: {part_count}.",
                     })
                 elif mode == "individual":
                     primary_skill = skill_cycle[skill_idx % len(skill_cycle)]
@@ -3276,3 +3326,280 @@ def build_basketball_plan_diagnostic_txt(report: dict[str, Any]) -> str:
     lines.append("Koniec raportu diagnostycznego EVOLVE.")
     return "\n".join(lines)
 
+
+def _locate_activity_and_drill(
+    plan_payload: dict[str, Any],
+    *,
+    activity_id: str,
+    drill_index: int = 0,
+    drill_id: Optional[str] = None,
+) -> tuple[dict[str, Any], int, dict[str, Any]]:
+    """Locate a scheduled activity and a specific drill slot without mutating anything."""
+    schedule = plan_payload.get("weekly_schedule")
+    if not isinstance(schedule, list):
+        raise ValueError("Plan nie zawiera harmonogramu tygodniowego.")
+    target_act = next(
+        (act for act in schedule if isinstance(act, dict) and str(act.get("activity_id") or "") == activity_id),
+        None,
+    )
+    if target_act is None:
+        raise ValueError(f"Nie znaleziono aktywności '{activity_id}' w harmonogramie.")
+    drills = target_act.get("drills")
+    if not isinstance(drills, list) or not drills:
+        raise ValueError("Wybrana aktywność nie zawiera żadnych drillów.")
+
+    idx = int(drill_index)
+    if 0 <= idx < len(drills):
+        if drill_id is None or str(drills[idx].get("drill_id") or "") == drill_id:
+            return target_act, idx, drills[idx]
+    if drill_id:
+        for i, d in enumerate(drills):
+            if isinstance(d, dict) and str(d.get("drill_id") or "") == drill_id:
+                return target_act, i, d
+    raise ValueError("Nie znaleziono wskazanego drilla w tej aktywności.")
+
+
+def _recompute_activity_timing(activity: dict[str, Any]) -> None:
+    """Recalculate duration_minutes and time_breakdown for a single edited activity only."""
+    drills = activity.get("drills") or []
+    drills_min = sum(max(1, int(d.get("estimated_duration_minutes") or 5)) for d in drills if isinstance(d, dict))
+    tb = activity.get("time_breakdown")
+    if isinstance(tb, dict):
+        warmup = int(tb.get("warmup_minutes") or 0)
+        cooldown = int(tb.get("cooldown_minutes") or 0)
+        trans_unit = 1.0 if int(tb.get("target_minutes") or 45) <= 25 else 1.5
+        transitions = int(round(max(0, len(drills) - 1) * trans_unit))
+        total = warmup + drills_min + transitions + cooldown
+        tb["drills_minutes"] = drills_min
+        tb["transitions_minutes"] = transitions
+        tb["total_estimated_minutes"] = total
+        activity["duration_minutes"] = total
+    else:
+        activity["duration_minutes"] = drills_min
+
+
+def _available_variants_for_drill(canonical: Optional[dict[str, Any]], participants_count: int) -> list[dict[str, str]]:
+    """Return only real, verified variants available for the canonical drill."""
+    if not canonical:
+        return []
+    variants: list[dict[str, str]] = [{"code": "standard", "label": "Standardowy"}]
+    if str(canonical.get("easier_variant") or "").strip():
+        variants.append({"code": "easier", "label": "Łatwiejszy", "note": str(canonical["easier_variant"]).strip()})
+    if str(canonical.get("harder_variant") or "").strip():
+        variants.append({"code": "harder", "label": "Trudniejszy", "note": str(canonical["harder_variant"]).strip()})
+    p_mode = str(canonical.get("participant_mode") or "unknown")
+    if p_mode == "solo_or_partner":
+        if str(canonical.get("solo_variant") or "").strip():
+            variants.append({"code": "solo", "label": "Wariant solo (1 os.)", "note": str(canonical["solo_variant"]).strip()})
+        if participants_count >= 2:
+            variants.append({"code": "partner", "label": "Wariant z partnerem (2+ os.)"})
+    return variants
+
+
+def suggest_basketball_drill_alternatives(
+    plan_payload: dict[str, Any],
+    *,
+    activity_id: str,
+    drill_index: int = 0,
+    drill_id: Optional[str] = None,
+    limit: int = 8,
+) -> dict[str, Any]:
+    """Suggest compatible alternative drills for a single drill slot in the active plan."""
+    target_act, idx, current_drill = _locate_activity_and_drill(
+        plan_payload,
+        activity_id=activity_id,
+        drill_index=drill_index,
+        drill_id=drill_id,
+    )
+    current_id = str(current_drill.get("drill_id") or "")
+    canonical_current = get_basketball_drill(current_id)
+    current_cat = str((canonical_current or {}).get("category") or current_drill.get("category") or "")
+    current_level = str((canonical_current or {}).get("level") or current_drill.get("level") or LEVEL_INTERMEDIATE)
+    current_skills = set(_skill_keys_for_category(current_cat))
+
+    participants_count = int(target_act.get("participants_count") or 1)
+    day_cond = str(target_act.get("location_type") or "boisko")
+    is_micro = target_act.get("activity_type") == "pre_post_practice_micro"
+    other_ids = {
+        str(d.get("drill_id") or "")
+        for i, d in enumerate(target_act.get("drills") or [])
+        if i != idx and isinstance(d, dict)
+    }
+
+    level_rank = {LEVEL_BEGINNER: 0, LEVEL_INTERMEDIATE: 1, LEVEL_ADVANCED: 2}
+    cur_lvl_val = level_rank.get(current_level, 1)
+
+    scored: list[tuple[tuple[int, int, int, str], dict[str, Any]]] = []
+    for cand in list_basketball_drills():
+        cid = str(cand.get("id") or "")
+        if not cid or cid == current_id or cid in other_ids:
+            continue
+        if not _drill_compatible_with_participants(cand, participants_count):
+            continue
+        if not _drill_compatible_with_condition(cand, day_cond):
+            continue
+        est_min, _ = _estimate_drill_duration_minutes(cand)
+        if is_micro and est_min > 12:
+            continue
+
+        cand_cat = str(cand.get("category") or "")
+        cand_skills = set(_skill_keys_for_category(cand_cat))
+        same_cat = cand_cat == current_cat
+        same_skill = bool(current_skills & cand_skills)
+        if not same_cat and not same_skill:
+            continue
+
+        cand_lvl = str(cand.get("level") or LEVEL_INTERMEDIATE)
+        lvl_diff = abs(level_rank.get(cand_lvl, 1) - cur_lvl_val)
+
+        reasons: list[str] = []
+        if same_cat:
+            reasons.append(f"Ta sama kategoria ({cand_cat})")
+        else:
+            skill_labels = [_SKILL_META[sk]["label"] for sk in (current_skills & cand_skills) if sk in _SKILL_META]
+            reasons.append(f"Zbliżona umiejętność ({', '.join(skill_labels) or cand_cat})")
+        if participants_count <= 1:
+            reasons.append("wykonalny solo (1 os.)")
+        else:
+            reasons.append(f"zgodny z {participants_count} os.")
+        reasons.append(f"warunki: {day_cond}")
+        if lvl_diff == 0:
+            reasons.append(f"ten sam poziom ({cand_lvl})")
+
+        sort_key = (
+            0 if same_cat else 1,
+            lvl_diff,
+            abs(est_min - int(current_drill.get("estimated_duration_minutes") or est_min)),
+            cid,
+        )
+        scored.append((
+            sort_key,
+            {
+                "drill_id": cid,
+                "name": cand.get("name"),
+                "category": cand_cat,
+                "level": cand_lvl,
+                "sets": cand.get("sets"),
+                "repetitions": cand.get("repetitions"),
+                "estimated_duration_minutes": est_min,
+                "participant_mode": cand.get("participant_mode"),
+                "min_participants": cand.get("min_participants"),
+                "recommended_participants": cand.get("recommended_participants"),
+                "measurement": cand.get("measurement"),
+                "result_type": cand.get("result_type"),
+                "goal": cand.get("goal"),
+                "location": cand.get("location"),
+                "equipment": cand.get("equipment") or [],
+                "match_reason": ", ".join(reasons) + ".",
+            },
+        ))
+
+    scored.sort(key=lambda item: item[0])
+    alternatives = [item[1] for item in scored[:limit]]
+
+    return {
+        "activity_id": activity_id,
+        "drill_index": idx,
+        "current_drill_id": current_id,
+        "participants_count": participants_count,
+        "location_type": day_cond,
+        "available_variants": _available_variants_for_drill(canonical_current, participants_count),
+        "alternatives": alternatives,
+    }
+
+
+def update_single_drill_in_plan(
+    plan_payload: dict[str, Any],
+    *,
+    activity_id: str,
+    drill_index: int = 0,
+    drill_id: Optional[str] = None,
+    variant: Optional[str] = None,
+    sets: Optional[str] = None,
+    repetitions: Optional[str] = None,
+    estimated_duration_minutes: Optional[int] = None,
+    replace_with_drill_id: Optional[str] = None,
+) -> dict[str, Any]:
+    """Edit parameters or replace a single drill slot in-place without touching any other day/activity."""
+    updated_plan = json.loads(json.dumps(plan_payload, ensure_ascii=False))
+    target_act, idx, current_drill = _locate_activity_and_drill(
+        updated_plan,
+        activity_id=activity_id,
+        drill_index=drill_index,
+        drill_id=drill_id,
+    )
+    participants_count = int(target_act.get("participants_count") or 1)
+    day_cond = str(target_act.get("location_type") or "boisko")
+
+    if replace_with_drill_id:
+        new_canonical = get_basketball_drill(replace_with_drill_id)
+        if not new_canonical:
+            raise ValueError(f"Nieznany drill '{replace_with_drill_id}' w katalogu.")
+        if not _drill_compatible_with_participants(new_canonical, participants_count):
+            raise ValueError(
+                f"Drill „{new_canonical.get('name')}” wymaga większej liczby osób ({new_canonical.get('recommended_participants')}) niż zaplanowane {participants_count} os."
+            )
+        if not _drill_compatible_with_condition(new_canonical, day_cond):
+            raise ValueError(
+                f"Drill „{new_canonical.get('name')}” nie jest kompatybilny z warunkami ({day_cond})."
+            )
+        formatted = _format_drill_entry(
+            new_canonical,
+            difficulty_bias="standard",
+            participants_count=participants_count,
+        )
+        formatted["replaced_from_drill_id"] = current_drill.get("drill_id")
+        target_act["drills"][idx] = formatted
+        _recompute_activity_timing(target_act)
+        return updated_plan
+
+    canonical = get_basketball_drill(str(current_drill.get("drill_id") or ""))
+    if variant is not None:
+        v_code = variant.strip().lower()
+        avail_codes = {v["code"]: v for v in _available_variants_for_drill(canonical, participants_count)}
+        if v_code not in avail_codes:
+            raise ValueError(f"Wariant '{variant}' nie jest dostępny dla tego drilla przy {participants_count} os.")
+        if v_code == "standard":
+            current_drill["selected_difficulty_variant"] = "standard"
+            if str((canonical or {}).get("participant_mode") or "") == "solo_or_partner":
+                if participants_count <= 1 and canonical and canonical.get("solo_variant"):
+                    current_drill["participant_variant_applied"] = "solo"
+                    current_drill["variant_note"] = str(canonical["solo_variant"]).strip()
+                else:
+                    current_drill["participant_variant_applied"] = "partner" if participants_count >= 2 else "solo"
+                    current_drill["variant_note"] = ""
+            else:
+                current_drill["variant_note"] = ""
+        elif v_code == "easier":
+            current_drill["selected_difficulty_variant"] = "easier"
+            current_drill["variant_note"] = f"Wariant łatwiejszy: {avail_codes['easier']['note']}"
+        elif v_code == "harder":
+            current_drill["selected_difficulty_variant"] = "harder"
+            current_drill["variant_note"] = f"Wariant trudniejszy: {avail_codes['harder']['note']}"
+        elif v_code == "solo":
+            current_drill["participant_variant_applied"] = "solo"
+            current_drill["variant_note"] = avail_codes["solo"].get("note") or ""
+        elif v_code == "partner":
+            current_drill["participant_variant_applied"] = "partner"
+            current_drill["variant_note"] = "Wariant z partnerem."
+
+    if sets is not None:
+        cleaned_sets = sets.strip()
+        if not cleaned_sets:
+            raise ValueError("Pole serii nie może być puste.")
+        current_drill["sets"] = cleaned_sets
+
+    if repetitions is not None:
+        cleaned_reps = repetitions.strip()
+        if not cleaned_reps:
+            raise ValueError("Pole powtórzeń/dystansu/czasu nie może być puste.")
+        current_drill["repetitions"] = cleaned_reps
+
+    if estimated_duration_minutes is not None:
+        est = max(1, min(120, int(estimated_duration_minutes)))
+        current_drill["estimated_duration_minutes"] = est
+        current_drill["duration"] = f"~{est} min (ręcznie)"
+        current_drill["duration_is_estimate"] = False
+
+    _recompute_activity_timing(target_act)
+    return updated_plan

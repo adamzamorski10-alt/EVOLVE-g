@@ -1,0 +1,3985 @@
+{
+  "export_schema_version": "1.0",
+  "exported_at": "2027-01-01T00:00:00+01:00",
+  "plan_info": {
+    "data_origin": "saved_in_plan",
+    "plan_id": "anonymized-plan-id",
+    "version": 3,
+    "status": "active",
+    "horizon_weeks": 6,
+    "current_week": 1,
+    "primary_goal": "Ustabilizować rutynę rzutu wolnego i skuteczność na zmęczeniu.",
+    "created_at": "2027-01-01T00:00:00",
+    "updated_at": "2027-01-01T00:00:00",
+    "last_reviewed_at": null,
+    "source_fingerprint": "anonymized-fingerprint",
+    "horizon_reason": "Horyzont 6 tygodni wybrany przez użytkownika.",
+    "phases": [
+      {
+        "weeks": "1–2",
+        "focus": "Fundamenty i powtarzalność (Rzuty wolne)",
+        "criteria": "Poprawna technika i zebranie wiarygodnej bazy pomiarowej."
+      },
+      {
+        "weeks": "3–4",
+        "focus": "Progresja objętości i szybkości decyzji (Finishing — wykończenie spod kosza)",
+        "criteria": "Spełnienie kryteriów progresji w 2 kolejnych sesjach przed podniesieniem trudności."
+      },
+      {
+        "weeks": "5–6",
+        "focus": "Warunki meczowe, presja i konsolidacja postępów",
+        "criteria": "Porównanie wyników meczowych i drillowych względem tygodnia 1."
+      }
+    ],
+    "weekly_schedule": [
+      {
+        "day": "Poniedziałek",
+        "activity_type": "individual_basketball",
+        "title": "Sesja indywidualna: Rzuty wolne",
+        "location_type": "hala",
+        "time_window": {
+          "start": "17:30",
+          "end": "18:30"
+        },
+        "duration_minutes": 61,
+        "time_breakdown": {
+          "warmup_minutes": 8,
+          "drills_minutes": 39,
+          "transitions_minutes": 9,
+          "cooldown_minutes": 5,
+          "total_estimated_minutes": 61,
+          "target_minutes": 60,
+          "is_estimate": true
+        },
+        "participants_count": 1,
+        "team_practice_window": null,
+        "drills": [
+          {
+            "drill_id": "bball_free_makes_before_miss",
+            "name": "Rzuty wolne - seriowany bieg trafień",
+            "category": "Rzuty wolne",
+            "level": "intermediate",
+            "sets": "3 serie",
+            "repetitions": "do pierwszego pudła",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "fallback",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "najdłuższa seria trafień",
+            "result_type": "streak",
+            "target_pct": null,
+            "target_criteria": "Pomiar: najdłuższa seria trafień",
+            "expected_outcome": "Budować długość serii trafionych rzutów wolnych.",
+            "progression_rule": "Porównuj średnią długość serii z kilku treningów.",
+            "variant_note": "",
+            "location_hint": "Linia rzutów wolnych"
+          },
+          {
+            "drill_id": "bball_reverse_layup",
+            "name": "Reverse layup pod koszem",
+            "category": "Wykończenia spod kosza",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "5 powtórzeń na stronę",
+            "duration": "~5 min (szac.)",
+            "estimated_duration_minutes": 5,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby",
+            "expected_outcome": "Wykończyć po drugiej stronie kosza bez utraty kontroli.",
+            "progression_rule": "Po 10 czystych powtórzeń z każdej strony zwiększ tempo.",
+            "variant_note": "",
+            "location_hint": "Obszar pod koszem"
+          },
+          {
+            "drill_id": "bball_betweenlegs_walk",
+            "name": "Between the legs w marszu i biegu",
+            "category": "Ball handling",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "20 m",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "czysty dystans + błędy",
+            "result_type": "distance_handling",
+            "target_pct": null,
+            "target_criteria": "Pomiar: czysty dystans + błędy",
+            "expected_outcome": "Zachować kontrolę przerzutu podczas przemieszczania.",
+            "progression_rule": "Zwiększaj tempo dopiero po braku utrat piłki przez cały dystans.",
+            "variant_note": "",
+            "location_hint": "Boisko koszykarskie"
+          },
+          {
+            "drill_id": "bball_midrange_elbow",
+            "name": "Rzut z łokcia po ścinaniu",
+            "category": "Półdystans",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "5 rzutów na stronę",
+            "duration": "~10 min (szac.)",
+            "estimated_duration_minutes": 10,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo_or_partner",
+            "min_participants": 1,
+            "recommended_participants": "1–2 osoby (solo z piłką na ławce/wyrzutem lub z partnerem)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby",
+            "expected_outcome": "Oddać rzut z obu łokci boiska po ścinaniu.",
+            "progression_rule": "Celuj w powtarzalny timing, nie wyłącznie w procent trafień.",
+            "variant_note": "Wariant solo: po ścięciu do łokcia odbierz piłkę ustawioną na ławce/znaczniku albo po lekkim wyrzucie przed siebie.",
+            "location_hint": "Boisko koszykarskie"
+          },
+          {
+            "drill_id": "bball_chest_pass_wall",
+            "name": "Chest pass o ścianę z szybkim odbiorem",
+            "category": "Podania i podejmowanie decyzji",
+            "level": "beginner",
+            "sets": "4 serie",
+            "repetitions": "12 podań",
+            "duration": "~4 min (szac.)",
+            "estimated_duration_minutes": 4,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo — podania o ścianę)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafne podania / próby",
+            "result_type": "passing",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafne podania / próby",
+            "expected_outcome": "Poprawić tempo i dokładność prostego podania.",
+            "progression_rule": "Wydłużaj dystans dopiero po 20 trafnych podaniach z rzędu.",
+            "variant_note": "",
+            "location_hint": "Ściana lub boisko"
+          },
+          {
+            "drill_id": "bball_floater_contact",
+            "name": "Floater po koźle",
+            "category": "Rzuty po koźle",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "5 rzutów na stronę",
+            "duration": "~10 min (szac.)",
+            "estimated_duration_minutes": 10,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": 65,
+            "target_criteria": "Cel kontrolny: min. 65% (trafienia / próby)",
+            "expected_outcome": "Wykonać miękkie wykończenie nad wyciągniętą ręką obrońcy.",
+            "progression_rule": "Po 65% z obu stron dodaj zmianę tempa i obrońcę.",
+            "variant_note": "",
+            "location_hint": "Strefa kolorowana"
+          },
+          {
+            "drill_id": "bball_free_two_sets",
+            "name": "Rzuty wolne po wysiłku",
+            "category": "Rzuty wolne",
+            "level": "advanced",
+            "sets": "3 serie",
+            "repetitions": "5 rzutów",
+            "duration": "~4 min (szac.)",
+            "estimated_duration_minutes": 4,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby po wysiłku",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby po wysiłku",
+            "expected_outcome": "Zachować stabilny rytm rzutu po krótkim wysiłku.",
+            "progression_rule": "Porównuj skuteczność po wysiłku i po powrocie do spokoju, bez forsowania kolejnych serii.",
+            "variant_note": "",
+            "location_hint": "Boisko i linia rzutów wolnych"
+          }
+        ],
+        "notes": "Warunki: hala. Szacowany czas obejmuje rozgrzewkę (8 min), drille (39 min), przejścia (9 min) i zakończenie (5 min).",
+        "activity_id": "poniedziałek_1_individual_basketball"
+      },
+      {
+        "day": "Wtorek",
+        "activity_type": "pre_post_practice_micro",
+        "title": "Mikro-praca indywidualna (przed/po treningu)",
+        "location_type": "hala",
+        "time_window": {
+          "start": "19:30",
+          "end": "20:30"
+        },
+        "duration_minutes": 11,
+        "time_breakdown": {
+          "warmup_minutes": 1,
+          "drills_minutes": 7,
+          "transitions_minutes": 2,
+          "cooldown_minutes": 1,
+          "total_estimated_minutes": 11,
+          "target_minutes": 60,
+          "is_estimate": true
+        },
+        "participants_count": 2,
+        "team_practice_window": null,
+        "drills": [
+          {
+            "drill_id": "bball_layup_left",
+            "name": "Layup lewą ręką z pełnego rytmu",
+            "category": "Layupy prawą i lewą ręką",
+            "level": "beginner",
+            "sets": "4 serie",
+            "repetitions": "5 layupów",
+            "duration": "~4 min (szac.)",
+            "estimated_duration_minutes": 4,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby",
+            "expected_outcome": "Wykonać stabilny layup lewą ręką z lewej strony kosza.",
+            "progression_rule": "Porównuj prawą i lewą stronę po co najmniej 20 próbach.",
+            "variant_note": "Wariant łatwiejszy: Startuj z miejsca i przechodź do pełnego kroku.",
+            "location_hint": "Boisko koszykarskie"
+          },
+          {
+            "drill_id": "bball_ball_handler_oneball",
+            "name": "Prowadzenie jednej piłki bez patrzenia",
+            "category": "Ball handling",
+            "level": "beginner",
+            "sets": "5 serii",
+            "repetitions": "10 m w jedną stronę",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo; znacznik lub sygnał partnera)",
+            "participant_variant_applied": "solo",
+            "measurement": "czysty dystans + utraty kontroli",
+            "result_type": "distance_handling",
+            "target_pct": null,
+            "target_criteria": "Pomiar: czysty dystans + utraty kontroli",
+            "expected_outcome": "Utrzymać prowadzenie i orientację bez patrzenia na piłkę.",
+            "progression_rule": "Wydłużaj dystans dopiero po pełnej kontroli i braku utraty piłki.",
+            "variant_note": "Wariant łatwiejszy: Użyj niskiego tempa i jednego kierunku.",
+            "location_hint": "Hala lub boisko"
+          }
+        ],
+        "notes": "Krótka, niskozmęczeniowa praca techniczna przed lub po głównej jednostce.",
+        "activity_id": "wtorek_1_pre_post_practice_micro"
+      },
+      {
+        "day": "Środa",
+        "activity_type": "individual_basketball",
+        "title": "Sesja indywidualna: Ball handling — kontrola piłki",
+        "location_type": "hala",
+        "time_window": {
+          "start": "16:00",
+          "end": "17:00"
+        },
+        "duration_minutes": 59,
+        "time_breakdown": {
+          "warmup_minutes": 8,
+          "drills_minutes": 37,
+          "transitions_minutes": 9,
+          "cooldown_minutes": 5,
+          "total_estimated_minutes": 59,
+          "target_minutes": 60,
+          "is_estimate": true
+        },
+        "participants_count": 4,
+        "team_practice_window": null,
+        "drills": [
+          {
+            "drill_id": "bball_combo_one_hand",
+            "name": "Seria combo: crossover - between - behind",
+            "category": "Zmiany kierunku i tempa",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "15 przerzutów",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "czas + liczba utraconych piłek",
+            "result_type": "ball_handling",
+            "target_pct": null,
+            "target_criteria": "Pomiar: czas + liczba utraconych piłek",
+            "expected_outcome": "Połączyć trzy podstawowe przerzuty w płynny ciąg.",
+            "progression_rule": "Najpierw utrzymuj pełną kontrolę 3 cykle z rzędu, potem skracaj czas.",
+            "variant_note": "",
+            "location_hint": "Hala lub boisko"
+          },
+          {
+            "drill_id": "bball_live_finishing_read",
+            "name": "Wykończenie z czytaniem obrońcy",
+            "category": "Sytuacje meczowe",
+            "level": "advanced",
+            "sets": "5 serii",
+            "repetitions": "4 wejścia",
+            "duration": "~8 min (szac.)",
+            "estimated_duration_minutes": 8,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "group",
+            "min_participants": 3,
+            "recommended_participants": "3+ osoby (podający + obrońca)",
+            "participant_variant_applied": "group",
+            "measurement": "trafienia / próby i trafna decyzja",
+            "result_type": "shooting_with_decisions",
+            "target_pct": 65,
+            "target_criteria": "Cel kontrolny: min. 65% (trafienia / próby i trafna decyzja)",
+            "expected_outcome": "Wybrać layup, floater lub rzut po realnej reakcji obrońcy.",
+            "progression_rule": "Po 70% trafień i trafnych decyzjach przejdź do 2v2 lub live sparing.",
+            "variant_note": "",
+            "location_hint": "Hala lub boisko"
+          },
+          {
+            "drill_id": "bball_midrange_pullup",
+            "name": "Mid-range pull-up po koźle",
+            "category": "Półdystans",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "5 rzutów na stronę",
+            "duration": "~10 min (szac.)",
+            "estimated_duration_minutes": 10,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": 68,
+            "target_criteria": "Cel kontrolny: min. 68% (trafienia / próby)",
+            "expected_outcome": "Oddać równoważny rzut po zatrzymaniu z kozła.",
+            "progression_rule": "Najpierw porównaj trafienia z obu stron, następnie dodaj obrońcę i ruch po koszu.",
+            "variant_note": "",
+            "location_hint": "Półdystansowe strefy"
+          },
+          {
+            "drill_id": "bball_bounce_read",
+            "name": "Bounce pass z odczytem dwóch celów",
+            "category": "Podania i podejmowanie decyzji",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "8 podań",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "partner",
+            "min_participants": 2,
+            "recommended_participants": "2+ osoby (partner dający sygnał wyboru)",
+            "participant_variant_applied": "partner",
+            "measurement": "trafne podania / próby i trafna decyzja",
+            "result_type": "passing_with_decisions",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafne podania / próby i trafna decyzja",
+            "expected_outcome": "Wybrać właściwy odbiorcę i podać przez uderzenie o podłogę.",
+            "progression_rule": "Najpierw zachowaj trafność decyzji, potem skracaj czas.",
+            "variant_note": "",
+            "location_hint": "Boisko koszykarskie"
+          },
+          {
+            "drill_id": "bball_free_throw_routine",
+            "name": "Rzuty wolne - seria z rutyną",
+            "category": "Rzuty wolne",
+            "level": "beginner",
+            "sets": "5 serii",
+            "repetitions": "4 rzuty",
+            "duration": "~6 min (szac.)",
+            "estimated_duration_minutes": 6,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": 80,
+            "target_criteria": "Cel kontrolny: min. 80% (trafienia / próby)",
+            "expected_outcome": "Zbudować powtarzalną rutynę rzutu wolnego bez zmian pod presją.",
+            "progression_rule": "Po 80% trafień przez dwie sesje dodaj bieg i presję czasową.",
+            "variant_note": "",
+            "location_hint": "Linia rzutów wolnych"
+          },
+          {
+            "drill_id": "bball_layup_right",
+            "name": "Layup prawą ręką z pełnego rytmu",
+            "category": "Layupy prawą i lewą ręką",
+            "level": "beginner",
+            "sets": "4 serie",
+            "repetitions": "5 layupów",
+            "duration": "~4 min (szac.)",
+            "estimated_duration_minutes": 4,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby",
+            "expected_outcome": "Wykonać stabilny layup prawą ręką z prawej strony kosza.",
+            "progression_rule": "Powtórz serię po utrzymaniu rytmu i trafności; nie zwiększaj dystansu przy niestabilnym kroku.",
+            "variant_note": "",
+            "location_hint": "Boisko koszykarskie"
+          },
+          {
+            "drill_id": "bball_firststep_cones",
+            "name": "Pierwszy krok slalomem",
+            "category": "Atakowanie obrońcy i pierwszy krok",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "1 przebieg",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "czas przebiegu + błędy kierunku",
+            "result_type": "timed",
+            "target_pct": null,
+            "target_criteria": "Pomiar: czas przebiegu + błędy kierunku",
+            "expected_outcome": "Wyćwiczyć gwałtowny pierwszy krok i kontrolę po zmianie kierunku.",
+            "progression_rule": "Porównuj czas dopiero po zachowaniu czystej techniki.",
+            "variant_note": "",
+            "location_hint": "Boisko koszykarskie"
+          }
+        ],
+        "notes": "Warunki: hala. Szacowany czas obejmuje rozgrzewkę (8 min), drille (37 min), przejścia (9 min) i zakończenie (5 min).",
+        "activity_id": "środa_1_individual_basketball"
+      },
+      {
+        "day": "Środa",
+        "activity_type": "team_practice",
+        "title": "Trening drużynowy",
+        "location_type": "hala",
+        "time_window": {
+          "start": "17:00",
+          "end": "18:00"
+        },
+        "duration_minutes": 60,
+        "team_practice_window": {
+          "start": "17:00",
+          "end": "18:00"
+        },
+        "drills": [],
+        "notes": "Trening prowadzony przez trenera — bez narzuconych drillów indywidualnych.",
+        "activity_id": "środa_2_team_practice"
+      },
+      {
+        "day": "Czwartek",
+        "activity_type": "five_on_five",
+        "title": "Gra 5 na 5 / sparing",
+        "location_type": "hala",
+        "time_window": {
+          "start": "16:00",
+          "end": "17:00"
+        },
+        "duration_minutes": 60,
+        "team_practice_window": null,
+        "drills": [],
+        "observation_intentions": [
+          "Przy każdym faulu stosuj identyczną rutynę oddechu i ustawienia stóp na linii.",
+          "Zwróć uwagę na wykorzystanie słabszej ręki i ochronę piłki przy wejściach w kontakt pod koszem.",
+          "Kontroluj tempo kozła pod presją na całym boisku i unikaj zbędnego zatrzymywania piłki w narożnikach."
+        ],
+        "notes": "Gra zespołowa bez narzuconych drillów. Zastosuj poniższe intencje obserwacyjne; notatki i statystyki po grze są opcjonalne.",
+        "activity_id": "czwartek_1_five_on_five"
+      },
+      {
+        "day": "Piątek",
+        "activity_type": "individual_basketball",
+        "title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+        "location_type": "hala",
+        "time_window": {
+          "start": "15:00",
+          "end": "16:00"
+        },
+        "duration_minutes": 61,
+        "time_breakdown": {
+          "warmup_minutes": 8,
+          "drills_minutes": 39,
+          "transitions_minutes": 9,
+          "cooldown_minutes": 5,
+          "total_estimated_minutes": 61,
+          "target_minutes": 60,
+          "is_estimate": true
+        },
+        "participants_count": 1,
+        "team_practice_window": null,
+        "drills": [
+          {
+            "drill_id": "bball_midrange_chair",
+            "name": "Półdystans z jednego kozła",
+            "category": "Półdystans",
+            "level": "beginner",
+            "sets": "4 serie",
+            "repetitions": "5 rzutów na stronę",
+            "duration": "~10 min (szac.)",
+            "estimated_duration_minutes": 10,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby",
+            "expected_outcome": "Wyćwiczyć rzut po jednym kontrolowanym kozle.",
+            "progression_rule": "Dodaj dystans dopiero po stabilnym odtworzeniu mechaniki i wyniku z obu stron.",
+            "variant_note": "",
+            "location_hint": "Półdystansowa strefa"
+          },
+          {
+            "drill_id": "bball_mikan_finish",
+            "name": "Mikan drill - obie strony",
+            "category": "Wykończenia spod kosza",
+            "level": "beginner",
+            "sets": "2 serie",
+            "repetitions": "10 layupów na stronę",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": 85,
+            "target_criteria": "Cel kontrolny: min. 85% (trafienia / próby)",
+            "expected_outcome": "Wykończać oburącz w szybkim rytmie pod koszem.",
+            "progression_rule": "Po 34/40 trafień dodaj odbiór, zbiórkę i naprzemienny start.",
+            "variant_note": "",
+            "location_hint": "Obszar pod koszem"
+          },
+          {
+            "drill_id": "bball_hesitation_cone",
+            "name": "Hesitation crossover na slalomie",
+            "category": "Zmiany kierunku i tempa",
+            "level": "intermediate",
+            "sets": "4 serie",
+            "repetitions": "4 przejazdy",
+            "duration": "~5 min (szac.)",
+            "estimated_duration_minutes": 5,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "czas + błędy kontroli",
+            "result_type": "ball_handling",
+            "target_pct": null,
+            "target_criteria": "Pomiar: czas + błędy kontroli",
+            "expected_outcome": "Zmienić tempo i natychmiast przyspieszyć po zmianie kierunku.",
+            "progression_rule": "Kontroluj dwa czyste przejazdy, potem skracaj czas o 5-10% bez utraty kontroli.",
+            "variant_note": "",
+            "location_hint": "Boisko lub hala"
+          },
+          {
+            "drill_id": "bball_midrange_turn",
+            "name": "Rzut po obrocie w półdystansie",
+            "category": "Półdystans",
+            "level": "advanced",
+            "sets": "4 serie",
+            "repetitions": "5 rzutów na stronę",
+            "duration": "~10 min (szac.)",
+            "estimated_duration_minutes": 10,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby",
+            "expected_outcome": "Zbudować stabilny rzut po obrocie i podbiciu pozycji.",
+            "progression_rule": "Najpierw utrwal czysty pivot i równowagę, potem zwiększ tempo.",
+            "variant_note": "",
+            "location_hint": "Półdystansowa strefa"
+          },
+          {
+            "drill_id": "bball_two_hand_finish",
+            "name": "Wykończenie oburącz po odbiciu",
+            "category": "Wykończenia spod kosza",
+            "level": "beginner",
+            "sets": "3 serie",
+            "repetitions": "8 wykończeń",
+            "duration": "~4 min (szac.)",
+            "estimated_duration_minutes": 4,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo_or_partner",
+            "min_participants": 1,
+            "recommended_participants": "1–2 osoby (solo z kozłem/tablicą lub po podaniu partnera)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": null,
+            "target_criteria": "Pomiar: trafienia / próby",
+            "expected_outcome": "Pobrać piłkę i wykończyć oburącz bez dodatkowego kozła.",
+            "progression_rule": "Stopniowo zwiększaj tempo odbioru i wykończenia.",
+            "variant_note": "Wariant solo: bez partnera — wejdź pod kosz z krótkim kozłem lub wyrzutem piłki o tablicę i wykończ oburącz.",
+            "location_hint": "Obszar pod koszem"
+          },
+          {
+            "drill_id": "bball_behindback_stationary",
+            "name": "Behind the back w miejscu",
+            "category": "Ball handling",
+            "level": "beginner",
+            "sets": "4 serie",
+            "repetitions": "15 przerzutów",
+            "duration": "~3 min (szac.)",
+            "estimated_duration_minutes": 3,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "poprawne przerzuty / próby",
+            "result_type": "repetitions",
+            "target_pct": null,
+            "target_criteria": "Pomiar: poprawne przerzuty / próby",
+            "expected_outcome": "Utrwalić niskie prowadzenie za plecami.",
+            "progression_rule": "Opanuj 30 czystych przerzutów, potem zwiększ tempo.",
+            "variant_note": "",
+            "location_hint": "Hala lub boisko"
+          },
+          {
+            "drill_id": "bball_eurostep_finish",
+            "name": "Euro step z wykończeniem",
+            "category": "Wykończenia kontaktowe",
+            "level": "advanced",
+            "sets": "4 serie",
+            "repetitions": "4 powtórzenia na stronę",
+            "duration": "~4 min (szac.)",
+            "estimated_duration_minutes": 4,
+            "duration_is_estimate": true,
+            "duration_estimation_basis": "sets_reps_rest",
+            "participant_mode": "solo",
+            "min_participants": 1,
+            "recommended_participants": "1 osoba (solo)",
+            "participant_variant_applied": "solo",
+            "measurement": "trafienia / próby",
+            "result_type": "shooting",
+            "target_pct": 72,
+            "target_criteria": "Cel kontrolny: min. 72% (trafienia / próby)",
+            "expected_outcome": "Skutecznie zmienić kierunek i ochronić piłkę przy wykończeniu.",
+            "progression_rule": "Po 8/10 czystych powtórzeń dodaj pasywny kontakt i szybkie wejście po koźle.",
+            "variant_note": "",
+            "location_hint": "Korytarz ataku"
+          }
+        ],
+        "notes": "Warunki: hala. Szacowany czas obejmuje rozgrzewkę (8 min), drille (39 min), przejścia (9 min) i zakończenie (5 min).",
+        "activity_id": "piątek_1_individual_basketball"
+      },
+      {
+        "day": "Sobota",
+        "activity_type": "recovery",
+        "title": "Odpoczynek i regeneracja",
+        "location_type": "dom",
+        "time_window": null,
+        "duration_minutes": 0,
+        "team_practice_window": null,
+        "drills": [],
+        "notes": "Dzień wolny od zaplanowanej koszykówki indywidualnej — sen, nawodnienie i regeneracja.",
+        "activity_id": "sobota_1_recovery"
+      },
+      {
+        "day": "Niedziela",
+        "activity_type": "recovery",
+        "title": "Odpoczynek i regeneracja",
+        "location_type": "dom",
+        "time_window": null,
+        "duration_minutes": 0,
+        "team_practice_window": null,
+        "drills": [],
+        "notes": "Dzień wolny od zaplanowanej koszykówki indywidualnej — sen, nawodnienie i regeneracja.",
+        "activity_id": "niedziela_1_recovery"
+      }
+    ],
+    "schedule_horizon_note": "Harmonogram szczegółowy obejmuje bieżący tydzień (tydzień 1 z 6); kolejne tygodnie cyklu są zdefiniowane przez etapy (phases) i aktualizowane podczas przeglądu tygodniowego.",
+    "execution_summary": {
+      "data_origin": "current_db_state",
+      "window_start": "2026-12-26",
+      "window_end": "2027-01-01",
+      "planned_total_activities": 6,
+      "planned_individual_sessions": 4,
+      "completed_sessions": 2,
+      "in_progress_sessions": 0,
+      "completed_activity_ids": [],
+      "active_activity_ids": [],
+      "drill_entries": 0,
+      "off_plan_drill_entries": 0,
+      "total_drill_entries": 0,
+      "off_plan_entries": 8,
+      "adherence_pct": 50.0
+    }
+  },
+  "generator_inputs": {
+    "saved_in_plan": {
+      "data_origin": "saved_in_plan",
+      "conditions": [
+        "dom",
+        "boisko",
+        "hala"
+      ],
+      "day_modes": {},
+      "day_activities": {
+        "Poniedziałek": [
+          {
+            "mode": "individual",
+            "start": "17:30",
+            "end": "18:30",
+            "participants_count": 1
+          }
+        ],
+        "Wtorek": [
+          {
+            "mode": "pre_post_micro",
+            "start": "19:30",
+            "end": "20:30",
+            "participants_count": 2
+          }
+        ],
+        "Środa": [
+          {
+            "mode": "individual",
+            "start": "16:00",
+            "end": "17:00",
+            "participants_count": 4
+          },
+          {
+            "mode": "team_practice",
+            "start": "17:00",
+            "end": "18:00"
+          }
+        ],
+        "Czwartek": [
+          {
+            "mode": "five_on_five",
+            "start": "16:00",
+            "end": "17:00"
+          }
+        ],
+        "Piątek": [
+          {
+            "mode": "individual",
+            "start": "15:00",
+            "end": "16:00",
+            "participants_count": 1
+          }
+        ]
+      },
+      "day_participants": {},
+      "user_priority_overrides": {
+        "free_throw": 8,
+        "three_point": 5,
+        "midrange": 6,
+        "pullup": 6,
+        "finishing": 7,
+        "ball_handling": 6,
+        "passing_playmaking": 6,
+        "defense": 5,
+        "athleticism": 5,
+        "decision_pressure": 6
+      },
+      "recovery_snapshot": {
+        "status": "insufficient_data",
+        "readiness_score": null,
+        "constraint": "none",
+        "message": "Uzupełnij co najmniej dwa sygnały recovery."
+      },
+      "data_sources": [
+        {
+          "key": "profile",
+          "label": "Profil i pozycja",
+          "value": "Pozycja: PG",
+          "source": "Profil → Profil koszykarski",
+          "is_fallback": false
+        },
+        {
+          "key": "availability",
+          "label": "Dostępność i czas sesji",
+          "value": "Poniedziałek, Środa, Piątek, Sobota · 55 min/sesję (ograniczone bezpiecznie dla ",
+          "source": "Plan → Dostępność treningowa",
+          "is_fallback": false
+        },
+        {
+          "key": "team_schedule",
+          "label": "Treningi drużynowe",
+          "value": "Brak wpisanych treningów drużynowych",
+          "source": "Brak danych klubowych",
+          "is_fallback": true
+        },
+        {
+          "key": "conditions",
+          "label": "Warunki i lokalizacje",
+          "value": "dom, boisko, hala",
+          "source": "Profil → Lokalizacje treningowe (4 zap.)",
+          "is_fallback": false
+        },
+        {
+          "key": "activity_evidence",
+          "label": "Mecze i drille",
+          "value": "3 rozegranych meczów z Box Score · 0 nadchodzących (7 dni) · 0 zapisów drillów",
+          "source": "Sport → Mecze oraz Sport → Drille / Trening",
+          "is_fallback": false
+        },
+        {
+          "key": "recovery",
+          "label": "Regeneracja",
+          "value": "Brak check-inu na dziś (zastosowano pełną objętość bazową)",
+          "source": "Brak dzisiejszego check-inu",
+          "is_fallback": true
+        }
+      ]
+    },
+    "current_user_profile_context": {
+      "data_origin": "current_db_state",
+      "note": "Odczytane z bieżącego profilu i harmonogramu użytkownika w bazie; mogą różnić się od stanu w chwili generowania, jeśli profil był później zmieniany.",
+      "basketball_position": "PG",
+      "age": null,
+      "training_experience": "intermediate",
+      "availability": {
+        "days": [
+          "Poniedziałek",
+          "Środa",
+          "Piątek",
+          "Sobota"
+        ],
+        "windows": {},
+        "session_duration_minutes": 60
+      },
+      "locations": [
+        {
+          "id": "silownia",
+          "name": "Siłownia",
+          "icon": "🏢",
+          "equipment": [
+            "sztanga",
+            "hantle",
+            "kettlebell",
+            "maszyna",
+            "wyciag",
+            "suwnica",
+            "lawka",
+            "drazek",
+            "porecze",
+            "gumy",
+            "mata",
+            "skakanka",
+            "smith"
+          ],
+          "days": []
+        },
+        {
+          "id": "dom",
+          "name": "Dom",
+          "icon": "🏠",
+          "equipment": [
+            "hantle",
+            "lawka",
+            "mata",
+            "drazek",
+            "gumy",
+            "skakanka"
+          ],
+          "days": [
+            "Poniedziałek",
+            "Środa",
+            "Piątek",
+            "Sobota"
+          ]
+        },
+        {
+          "id": "boisko",
+          "name": "Boisko na dworze",
+          "icon": "🏀",
+          "equipment": [
+            "boisko-koszykowka",
+            "kosz",
+            "pilka-koszykarska"
+          ],
+          "days": []
+        },
+        {
+          "id": "hala",
+          "name": "Hala",
+          "icon": "🏟️",
+          "equipment": [
+            "hala-parkiet",
+            "boisko-koszykowka",
+            "kosz",
+            "pilka-koszykarska",
+            "pacholki",
+            "drabinka"
+          ],
+          "days": []
+        }
+      ],
+      "team_training_days": null,
+      "team_training_schedule": null,
+      "upcoming_games": []
+    },
+    "missing_inputs": [
+      "day_participants (saved_in_plan — brak lub plan sprzed wprowadzenia pola)"
+    ]
+  },
+  "priorities": {
+    "has_full_10_category_profile": true,
+    "top_priorities": [
+      {
+        "rank": 1,
+        "skill_key": "free_throw",
+        "label": "Rzuty wolne",
+        "confidence": "średnia",
+        "recommended_priority": 8,
+        "user_priority": 8,
+        "effective_priority": 8,
+        "is_manual_override": true,
+        "is_unassessed": false,
+        "sources": [
+          "Box Score (FT 2/15)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (8/10; propozycja systemu: 8/10). Rzuty wolne w meczach na poziomie 13.3% (2/15) — łatwe punkty do odzyskania.",
+        "expected_outcome": "Ustabilizować rutynę rzutu wolnego i skuteczność na zmęczeniu.",
+        "evaluation_criteria": "Procent trafień z linii rzutów wolnych (cel >= 75-80% w seriach po 20 prób)."
+      },
+      {
+        "rank": 2,
+        "skill_key": "finishing",
+        "label": "Finishing — wykończenie spod kosza",
+        "confidence": "średnia",
+        "recommended_priority": 7,
+        "user_priority": 7,
+        "effective_priority": 7,
+        "is_manual_override": true,
+        "is_unassessed": false,
+        "sources": [
+          "Box Score (2P 5/26)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (7/10; propozycja systemu: 7/10). Skuteczność za 2 w meczach wynosi 19.2% (5/26).",
+        "expected_outcome": "Poprawić wykończenia lewą i prawą ręką oraz kontrolę piłki przy kontakcie.",
+        "evaluation_criteria": "Skuteczność wykończeń obiema rękami oraz ograniczenie strat przy wejściach pod kosz."
+      },
+      {
+        "rank": 3,
+        "skill_key": "ball_handling",
+        "label": "Ball handling — kontrola piłki",
+        "confidence": "nieoceniona",
+        "recommended_priority": 6,
+        "user_priority": 6,
+        "effective_priority": 6,
+        "is_manual_override": true,
+        "is_unassessed": true,
+        "sources": [
+          "Profil (pozycja PG)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (6/10; propozycja systemu: 6/10). Pozycja PG zwiększa zapotrzebowanie na ten element (sygnał pomocniczy). Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku.",
+        "expected_outcome": "Zwiększyć pewność prowadzenia piłki słabszą ręką i szybkość zmian kierunku.",
+        "evaluation_criteria": "Czas wykonania drillów kozłowania przy <= 1-2 błędach kontroli na serię."
+      }
+    ],
+    "all_categories": [
+      {
+        "skill_key": "free_throw",
+        "label": "Rzuty wolne",
+        "recommended_priority": 8,
+        "user_priority": 8,
+        "effective_priority": 8,
+        "is_manual_override": true,
+        "is_unassessed": false,
+        "confidence": "średnia",
+        "sources": [
+          "Box Score (FT 2/15)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (8/10; propozycja systemu: 8/10). Rzuty wolne w meczach na poziomie 13.3% (2/15) — łatwe punkty do odzyskania.",
+        "available_drills_count": 3,
+        "total_catalog_drills_count": 3,
+        "is_top_3": true,
+        "top_rank": 1,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "three_point",
+        "label": "Catch & Shoot i rzut za trzy",
+        "recommended_priority": 5,
+        "user_priority": 5,
+        "effective_priority": 5,
+        "is_manual_override": true,
+        "is_unassessed": true,
+        "confidence": "nieoceniona",
+        "sources": [],
+        "rationale": "Ustawiono ręcznie przez zawodnika (5/10; propozycja systemu: 5/10). Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku.",
+        "available_drills_count": 10,
+        "total_catalog_drills_count": 10,
+        "is_top_3": false,
+        "top_rank": null,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "midrange",
+        "label": "Rzut z półdystansu",
+        "recommended_priority": 6,
+        "user_priority": 6,
+        "effective_priority": 6,
+        "is_manual_override": true,
+        "is_unassessed": false,
+        "confidence": "średnia",
+        "sources": [
+          "Box Score (2P 5/26)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (6/10; propozycja systemu: 6/10). Skuteczność za 2 w meczach wynosi 19.2% — warto ustabilizować rzuty z półdystansu.",
+        "available_drills_count": 4,
+        "total_catalog_drills_count": 4,
+        "is_top_3": false,
+        "top_rank": null,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "pullup",
+        "label": "Rzut po koźle",
+        "recommended_priority": 6,
+        "user_priority": 6,
+        "effective_priority": 6,
+        "is_manual_override": true,
+        "is_unassessed": true,
+        "confidence": "nieoceniona",
+        "sources": [],
+        "rationale": "Ustawiono ręcznie przez zawodnika (6/10; propozycja systemu: 6/10). Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku.",
+        "available_drills_count": 1,
+        "total_catalog_drills_count": 1,
+        "is_top_3": false,
+        "top_rank": null,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "finishing",
+        "label": "Finishing — wykończenie spod kosza",
+        "recommended_priority": 7,
+        "user_priority": 7,
+        "effective_priority": 7,
+        "is_manual_override": true,
+        "is_unassessed": false,
+        "confidence": "średnia",
+        "sources": [
+          "Box Score (2P 5/26)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (7/10; propozycja systemu: 7/10). Skuteczność za 2 w meczach wynosi 19.2% (5/26).",
+        "available_drills_count": 8,
+        "total_catalog_drills_count": 8,
+        "is_top_3": true,
+        "top_rank": 2,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "ball_handling",
+        "label": "Ball handling — kontrola piłki",
+        "recommended_priority": 6,
+        "user_priority": 6,
+        "effective_priority": 6,
+        "is_manual_override": true,
+        "is_unassessed": true,
+        "confidence": "nieoceniona",
+        "sources": [
+          "Profil (pozycja PG)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (6/10; propozycja systemu: 6/10). Pozycja PG zwiększa zapotrzebowanie na ten element (sygnał pomocniczy). Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku.",
+        "available_drills_count": 11,
+        "total_catalog_drills_count": 11,
+        "is_top_3": true,
+        "top_rank": 3,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "passing_playmaking",
+        "label": "Passing & Playmaking — podania i kreowanie gry",
+        "recommended_priority": 6,
+        "user_priority": 6,
+        "effective_priority": 6,
+        "is_manual_override": true,
+        "is_unassessed": true,
+        "confidence": "nieoceniona",
+        "sources": [
+          "Profil (pozycja PG)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (6/10; propozycja systemu: 6/10). Pozycja PG zwiększa zapotrzebowanie na ten element (sygnał pomocniczy). Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku.",
+        "available_drills_count": 5,
+        "total_catalog_drills_count": 5,
+        "is_top_3": false,
+        "top_rank": null,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "defense",
+        "label": "Obrona indywidualna",
+        "recommended_priority": 5,
+        "user_priority": 5,
+        "effective_priority": 5,
+        "is_manual_override": true,
+        "is_unassessed": true,
+        "confidence": "nieoceniona",
+        "sources": [],
+        "rationale": "Ustawiono ręcznie przez zawodnika (5/10; propozycja systemu: 5/10). Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku.",
+        "available_drills_count": 8,
+        "total_catalog_drills_count": 8,
+        "is_top_3": false,
+        "top_rank": null,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "athleticism",
+        "label": "Atletyka — szybkość, dynamika, wyskok i zmiana kierunku",
+        "recommended_priority": 5,
+        "user_priority": 5,
+        "effective_priority": 5,
+        "is_manual_override": true,
+        "is_unassessed": false,
+        "confidence": "średnia",
+        "sources": [
+          "Pomiary wyskoku (1 zapis.)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (5/10; propozycja systemu: 5/10). Ocena na podstawie dostępnych danych profilu.",
+        "available_drills_count": 7,
+        "total_catalog_drills_count": 7,
+        "is_top_3": false,
+        "top_rank": null,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      },
+      {
+        "skill_key": "decision_pressure",
+        "label": "Decyzyjność i gra pod presją",
+        "recommended_priority": 6,
+        "user_priority": 6,
+        "effective_priority": 6,
+        "is_manual_override": true,
+        "is_unassessed": true,
+        "confidence": "nieoceniona",
+        "sources": [
+          "Profil (pozycja PG)"
+        ],
+        "rationale": "Ustawiono ręcznie przez zawodnika (6/10; propozycja systemu: 6/10). Pozycja PG zwiększa zapotrzebowanie na ten element (sygnał pomocniczy). Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku.",
+        "available_drills_count": 4,
+        "total_catalog_drills_count": 4,
+        "is_top_3": false,
+        "top_rank": null,
+        "data_origin": "saved_in_plan",
+        "data_status": "present"
+      }
+    ]
+  },
+  "selected_drills": {
+    "unique_drills_count": 23,
+    "total_scheduled_drill_slots": 23,
+    "drills": [
+      {
+        "drill_id": "bball_free_makes_before_miss",
+        "matched_skill_keys": [
+          "free_throw"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Poniedziałek",
+            "activity_id": "poniedziałek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Rzuty wolne",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "3 serie",
+              "repetitions": "do pierwszego pudła",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "najdłuższa seria trafień",
+              "target_criteria": "Pomiar: najdłuższa seria trafień",
+              "progression_rule": "Porównuj średnią długość serii z kilku treningów."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_free_makes_before_miss",
+          "name": "Rzuty wolne - seriowany bieg trafień",
+          "sport": "koszykówka",
+          "category": "Rzuty wolne",
+          "skills": [
+            "skupienie",
+            "powtarzalność"
+          ],
+          "goal": "Budować długość serii trafionych rzutów wolnych.",
+          "execution": [
+            "Ustaw licznik trafień i prób.",
+            "Oddawaj ruty aż do pierwszego pudła.",
+            "Zapisz długość serii i wykonaj kolejną próbę od nowa.",
+            "Wykonaj łącznie 3 series."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Linia rzutów wolnych",
+          "level": "intermediate",
+          "duration": "10 min",
+          "sets": "3 serie",
+          "repetitions": "do pierwszego pudła",
+          "measurement": "najdłuższa seria trafień",
+          "target_pct": null,
+          "common_mistakes": [
+            "Zmiana rytuału po niskiej serii",
+            "Śpieszenie kolejnych rzutów",
+            "Testowanie zamiast powtarzania mechaniki"
+          ],
+          "easier_variant": "Zwiększ odległość dopiero po serii spokoju.",
+          "harder_variant": "Dodaj jedną rozproszającą uwagę przed rzutem.",
+          "variants": [
+            "Łatwiej: Zwiększ odległość dopiero po serii spokoju.",
+            "Trudniej: Dodaj jedną rozproszającą uwagę przed rzutem."
+          ],
+          "progression": "Porównuj średnią długość serii z kilku treningów.",
+          "result_type": "streak",
+          "result_schema": {
+            "result_type": "streak",
+            "label": "Najdłuższa seria trafień z rzędu",
+            "fields": [
+              {
+                "name": "best_streak",
+                "label": "Najdłuższa seria trafień",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 14"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_reverse_layup",
+        "matched_skill_keys": [
+          "finishing"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Poniedziałek",
+            "activity_id": "poniedziałek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Rzuty wolne",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 powtórzeń na stronę",
+              "duration": "~5 min (szac.)",
+              "estimated_duration_minutes": 5,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Pomiar: trafienia / próby",
+              "progression_rule": "Po 10 czystych powtórzeń z każdej strony zwiększ tempo."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_reverse_layup",
+          "name": "Reverse layup pod koszem",
+          "sport": "koszykówka",
+          "category": "Wykończenia spod kosza",
+          "skills": [
+            "reverse",
+            "ochrona piłki",
+            "tablica"
+          ],
+          "goal": "Wykończyć po drugiej stronie kosza bez utraty kontroli.",
+          "execution": [
+            "Wejdź pod kosz z jednej strony.",
+            "Zmień kierunek ruchu pod obręcz.",
+            "Wypuść piłkę drugą stroną tablicy.",
+            "Powtórz po obu stronach."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Obszar pod koszem",
+          "level": "intermediate",
+          "duration": "12 min",
+          "sets": "4 serie",
+          "repetitions": "5 powtórzeń na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Zbyt duży obrót piłki",
+            "Opóźniony chwyt",
+            "Brak ochrony przed obrońcą"
+          ],
+          "easier_variant": "Wolny spacer i kontrola pierwszego kroku.",
+          "harder_variant": "Dodaj pełne wejście z kozłem i pasywnego obrońcę.",
+          "variants": [
+            "Łatwiej: Wolny spacer i kontrola pierwszego kroku.",
+            "Trudniej: Dodaj pełne wejście z kozłem i pasywnego obrońcę."
+          ],
+          "progression": "Po 10 czystych powtórzeń z każdej strony zwiększ tempo.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_betweenlegs_walk",
+        "matched_skill_keys": [
+          "ball_handling"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Poniedziałek",
+            "activity_id": "poniedziałek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Rzuty wolne",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "20 m",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "czysty dystans + błędy",
+              "target_criteria": "Pomiar: czysty dystans + błędy",
+              "progression_rule": "Zwiększaj tempo dopiero po braku utrat piłki przez cały dystans."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_betweenlegs_walk",
+          "name": "Between the legs w marszu i biegu",
+          "sport": "koszykówka",
+          "category": "Ball handling",
+          "skills": [
+            "ruch z piłką",
+            "zmiana kierunku",
+            "koordynacja"
+          ],
+          "goal": "Zachować kontrolę przerzutu podczas przemieszczania.",
+          "execution": [
+            "Startuj marszem z niską piłką.",
+            "Przerzuć piłkę przy każdym kroku naprzemiennie.",
+            "Po 10 krokach przyspiesz o 1 krok tempa.",
+            "Zawróć i powtórz."
+          ],
+          "equipment": [
+            "Piłka do koszykówki"
+          ],
+          "location": "Boisko koszykarskie",
+          "level": "intermediate",
+          "duration": "12 min",
+          "sets": "4 serie",
+          "repetitions": "20 m",
+          "measurement": "czysty dystans + błędy",
+          "target_pct": null,
+          "common_mistakes": [
+            "Opóźnienie przerzutu",
+            "Za szybkie tempo stóp",
+            "Patrzenie na piłkę"
+          ],
+          "easier_variant": "Marsz bez przyspieszania.",
+          "harder_variant": "Dodaj slalom i zmianę kierunku co 5 m.",
+          "variants": [
+            "Łatwiej: Marsz bez przyspieszania.",
+            "Trudniej: Dodaj slalom i zmianę kierunku co 5 m."
+          ],
+          "progression": "Zwiększaj tempo dopiero po braku utrat piłki przez cały dystans.",
+          "result_type": "distance_handling",
+          "result_schema": {
+            "result_type": "distance_handling",
+            "label": "Czysty dystans i błędy kontroli",
+            "fields": [
+              {
+                "name": "distance_meters",
+                "label": "Czysty dystans",
+                "type": "float",
+                "unit": "m",
+                "required": true,
+                "min": 0.5,
+                "max": 50000,
+                "step": "0.5",
+                "placeholder": "np. 56"
+              },
+              {
+                "name": "errors",
+                "label": "Utraty kontroli / błędy",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 0,
+                "max": 1000,
+                "step": "1",
+                "placeholder": "opcjonalnie"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_midrange_elbow",
+        "matched_skill_keys": [
+          "midrange"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Poniedziałek",
+            "activity_id": "poniedziałek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Rzuty wolne",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 rzutów na stronę",
+              "duration": "~10 min (szac.)",
+              "estimated_duration_minutes": 10,
+              "participant_variant_applied": "solo",
+              "variant_note": "Wariant solo: po ścięciu do łokcia odbierz piłkę ustawioną na ławce/znaczniku albo po lekkim wyrzucie przed siebie.",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Pomiar: trafienia / próby",
+              "progression_rule": "Celuj w powtarzalny timing, nie wyłącznie w procent trafień."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_midrange_elbow",
+          "name": "Rzut z łokcia po ścinaniu",
+          "sport": "koszykówka",
+          "category": "Półdystans",
+          "skills": [
+            "ruch bez piłki",
+            "closeout",
+            "rzut"
+          ],
+          "goal": "Oddać rzut z obu łokci boiska po ścinaniu.",
+          "execution": [
+            "Ustaw partnera lub tarczę po stronie ścinania.",
+            "Wykonaj mocne ścinanie do łokcia.",
+            "Oddaj rzut po odbiorze podania.",
+            "Zmień stronę i powtórz serię."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz",
+            "Partner"
+          ],
+          "location": "Boisko koszykarskie",
+          "level": "intermediate",
+          "duration": "15 min",
+          "sets": "4 serie",
+          "repetitions": "5 rzutów na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Późne ścinanie",
+            "Brak wyprostowanych rąk po odbiorze",
+            "Rzut poza równowagą"
+          ],
+          "easier_variant": "Podanie zastąp ustawieniem piłki na ławce.",
+          "harder_variant": "Wprowadź pasywnego obrońcę i skróć czas odbioru.",
+          "variants": [
+            "Łatwiej: Podanie zastąp ustawieniem piłki na ławce.",
+            "Trudniej: Wprowadź pasywnego obrońcę i skróć czas odbioru."
+          ],
+          "progression": "Celuj w powtarzalny timing, nie wyłącznie w procent trafień.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo_or_partner",
+          "min_participants": 1,
+          "recommended_participants": "1–2 osoby (solo z piłką na ławce/wyrzutem lub z partnerem)",
+          "solo_variant": "Wariant solo: po ścięciu do łokcia odbierz piłkę ustawioną na ławce/znaczniku albo po lekkim wyrzucie przed siebie.",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_chest_pass_wall",
+        "matched_skill_keys": [
+          "passing_playmaking"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Poniedziałek",
+            "activity_id": "poniedziałek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Rzuty wolne",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "12 podań",
+              "duration": "~4 min (szac.)",
+              "estimated_duration_minutes": 4,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafne podania / próby",
+              "target_criteria": "Pomiar: trafne podania / próby",
+              "progression_rule": "Wydłużaj dystans dopiero po 20 trafnych podaniach z rzędu."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_chest_pass_wall",
+          "name": "Chest pass o ścianę z szybkim odbiorem",
+          "sport": "koszykówka",
+          "category": "Podania i podejmowanie decyzji",
+          "skills": [
+            "podanie",
+            "ręce",
+            "timing"
+          ],
+          "goal": "Poprawić tempo i dokładność prostego podania.",
+          "execution": [
+            "Stań 3-5 m od ściany.",
+            "Wykonaj chest pass do celu i złap piłkę.",
+            "Podawaj serią bez zmiany ustawienia stóp.",
+            "Po każdej serii zmień cel i dystans."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Oznaczenie na ścianie"
+          ],
+          "location": "Ściana lub boisko",
+          "level": "beginner",
+          "duration": "8 min",
+          "sets": "4 serie",
+          "repetitions": "12 podań",
+          "measurement": "trafne podania / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Wysokie lub niskie trafienie ściany",
+            "Unieruchomione stopy",
+            "Brak follow-through"
+          ],
+          "easier_variant": "Zmniejsz dystans.",
+          "harder_variant": "Dodaj szybki kozioł i zmień stację przed podaniem.",
+          "variants": [
+            "Łatwiej: Zmniejsz dystans.",
+            "Trudniej: Dodaj szybki kozioł i zmień stację przed podaniem."
+          ],
+          "progression": "Wydłużaj dystans dopiero po 20 trafnych podaniach z rzędu.",
+          "result_type": "passing",
+          "result_schema": {
+            "result_type": "passing",
+            "label": "Celność podań (celne / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Celne podania",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 14"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 16"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo — podania o ścianę)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_floater_contact",
+        "matched_skill_keys": [
+          "pullup"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Poniedziałek",
+            "activity_id": "poniedziałek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Rzuty wolne",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 rzutów na stronę",
+              "duration": "~10 min (szac.)",
+              "estimated_duration_minutes": 10,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Cel kontrolny: min. 65% (trafienia / próby)",
+              "progression_rule": "Po 65% z obu stron dodaj zmianę tempa i obrońcę."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_floater_contact",
+          "name": "Floater po koźle",
+          "sport": "koszykówka",
+          "category": "Rzuty po koźle",
+          "skills": [
+            "czucie dystansu",
+            "rzut nad obronca",
+            "kontrola tempa"
+          ],
+          "goal": "Wykonać miękkie wykończenie nad wyciągniętą ręką obrońcy.",
+          "execution": [
+            "Wejdź w półdystans jednym mocnym kozłem.",
+            "Zatrzymaj piłkę przy biodrze i wybierz niski punkt trafienia.",
+            "Wysuń ramię i wypuść piłkę na krótkiej, miękkiej paraboli.",
+            "Powtórz z prawego i lewego boku kosza."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Strefa kolorowana",
+          "level": "intermediate",
+          "duration": "15 min",
+          "sets": "4 serie",
+          "repetitions": "5 rzutów na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": 65,
+          "common_mistakes": [
+            "Za mocny i wysoki wyrzut",
+            "Brak kontroli pierwszego kroku",
+            "Rzut z oddalonej ręki zamiast w kierunku kosza"
+          ],
+          "variants": [
+            "Latwiej bez obrońcy.",
+            "Trudniej z pasywnym obrońcą i ograniczeniem czasu."
+          ],
+          "progression": "Po 65% z obu stron dodaj zmianę tempa i obrońcę.",
+          "easier_variant": "Latwiej bez obrońcy.",
+          "harder_variant": "Trudniej z pasywnym obrońcą i ograniczeniem czasu.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_free_two_sets",
+        "matched_skill_keys": [
+          "free_throw"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Poniedziałek",
+            "activity_id": "poniedziałek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Rzuty wolne",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "3 serie",
+              "repetitions": "5 rzutów",
+              "duration": "~4 min (szac.)",
+              "estimated_duration_minutes": 4,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby po wysiłku",
+              "target_criteria": "Pomiar: trafienia / próby po wysiłku",
+              "progression_rule": "Porównuj skuteczność po wysiłku i po powrocie do spokoju, bez forsowania kolejnych serii."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_free_two_sets",
+          "name": "Rzuty wolne po wysiłku",
+          "sport": "koszykówka",
+          "category": "Rzuty wolne",
+          "skills": [
+            "koncentracja",
+            "mechanika",
+            "gotowość"
+          ],
+          "goal": "Zachować stabilny rytm rzutu po krótkim wysiłku.",
+          "execution": [
+            "Wykonaj 20 sekund szybkiego biegu między liniami.",
+            "Natychmiast oddaj 5 rzutów wolnych.",
+            "Oddychaj spokojnie przed każdym rzutem.",
+            "Powtórz serię po pełnym odpoczynku."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Boisko i linia rzutów wolnych",
+          "level": "advanced",
+          "duration": "12 min",
+          "sets": "3 serie",
+          "repetitions": "5 rzutów",
+          "measurement": "trafienia / próby po wysiłku",
+          "target_pct": null,
+          "common_mistakes": [
+            "Wyścig z oddechem",
+            "Zmiana mechaniki przy zmęczeniu",
+            "Za szybkie tempo serii"
+          ],
+          "easier_variant": "Zastąp bieg marszem po boisku.",
+          "harder_variant": "Dodaj 30 sekund footworku przed linią.",
+          "variants": [
+            "Łatwiej: Zastąp bieg marszem po boisku.",
+            "Trudniej: Dodaj 30 sekund footworku przed linią."
+          ],
+          "progression": "Porównuj skuteczność po wysiłku i po powrocie do spokoju, bez forsowania kolejnych serii.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_layup_left",
+        "matched_skill_keys": [
+          "finishing"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Wtorek",
+            "activity_id": "wtorek_1_pre_post_practice_micro",
+            "activity_type": "pre_post_practice_micro",
+            "activity_title": "Mikro-praca indywidualna (przed/po treningu)",
+            "location_type": "hala",
+            "participants_count": 2,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 layupów",
+              "duration": "~4 min (szac.)",
+              "estimated_duration_minutes": 4,
+              "participant_variant_applied": "solo",
+              "variant_note": "Wariant łatwiejszy: Startuj z miejsca i przechodź do pełnego kroku.",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Pomiar: trafienia / próby",
+              "progression_rule": "Porównuj prawą i lewą stronę po co najmniej 20 próbach."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_layup_left",
+          "name": "Layup lewą ręką z pełnego rytmu",
+          "sport": "koszykówka",
+          "category": "Layupy prawą i lewą ręką",
+          "skills": [
+            "ręka lewa",
+            "krok",
+            "tablica"
+          ],
+          "goal": "Wykonać stabilny layup lewą ręką z lewej strony kosza.",
+          "execution": [
+            "Startuj z kozła z lewej strony.",
+            "Zachowaj ostatnie kroki i równowagę.",
+            "Wykonaj layup palcami lewej ręki do tablicy.",
+            "Powtórz po zatrzymaniu i wyprostowaniu."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Boisko koszykarskie",
+          "level": "beginner",
+          "duration": "10 min",
+          "sets": "4 serie",
+          "repetitions": "5 layupów",
+          "measurement": "trafienia / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Niekoordynowane nogi i ręka",
+            "Zbyt szybkie tempo",
+            "Brak ochrony piłki"
+          ],
+          "easier_variant": "Startuj z miejsca i przechodź do pełnego kroku.",
+          "harder_variant": "Dodaj jeden obrońcę i zmianę kierunku.",
+          "variants": [
+            "Łatwiej: Startuj z miejsca i przechodź do pełnego kroku.",
+            "Trudniej: Dodaj jeden obrońcę i zmianę kierunku."
+          ],
+          "progression": "Porównuj prawą i lewą stronę po co najmniej 20 próbach.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_ball_handler_oneball",
+        "matched_skill_keys": [
+          "ball_handling"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Wtorek",
+            "activity_id": "wtorek_1_pre_post_practice_micro",
+            "activity_type": "pre_post_practice_micro",
+            "activity_title": "Mikro-praca indywidualna (przed/po treningu)",
+            "location_type": "hala",
+            "participants_count": 2,
+            "saved_parameters": {
+              "sets": "5 serii",
+              "repetitions": "10 m w jedną stronę",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "solo",
+              "variant_note": "Wariant łatwiejszy: Użyj niskiego tempa i jednego kierunku.",
+              "measurement": "czysty dystans + utraty kontroli",
+              "target_criteria": "Pomiar: czysty dystans + utraty kontroli",
+              "progression_rule": "Wydłużaj dystans dopiero po pełnej kontroli i braku utraty piłki."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_ball_handler_oneball",
+          "name": "Prowadzenie jednej piłki bez patrzenia",
+          "sport": "koszykówka",
+          "category": "Ball handling",
+          "skills": [
+            "contactless dribble",
+            "głowa",
+            "kontrola"
+          ],
+          "goal": "Utrzymać prowadzenie i orientację bez patrzenia na piłkę.",
+          "execution": [
+            "Wyznacz prostą trasę 10 metrów.",
+            "Prowadź piłkę nisko i podnoś głowę.",
+            "Zmieniaj kierunek na sygnał partnera lub znacznika.",
+            "Powtarzaj w obie strony."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Pachołki"
+          ],
+          "location": "Hala lub boisko",
+          "level": "beginner",
+          "duration": "10 min",
+          "sets": "5 serii",
+          "repetitions": "10 m w jedną stronę",
+          "measurement": "czysty dystans + utraty kontroli",
+          "target_pct": null,
+          "common_mistakes": [
+            "Patrzenie na piłkę",
+            "Wysokie odbicia",
+            "Brak reakcji na znaczniki"
+          ],
+          "easier_variant": "Użyj niskiego tempa i jednego kierunku.",
+          "harder_variant": "Dodaj sygnały głosowe i zmiany kierunku co 2-3 kroki.",
+          "variants": [
+            "Łatwiej: Użyj niskiego tempa i jednego kierunku.",
+            "Trudniej: Dodaj sygnały głosowe i zmiany kierunku co 2-3 kroki."
+          ],
+          "progression": "Wydłużaj dystans dopiero po pełnej kontroli i braku utraty piłki.",
+          "result_type": "distance_handling",
+          "result_schema": {
+            "result_type": "distance_handling",
+            "label": "Czysty dystans i błędy kontroli",
+            "fields": [
+              {
+                "name": "distance_meters",
+                "label": "Czysty dystans",
+                "type": "float",
+                "unit": "m",
+                "required": true,
+                "min": 0.5,
+                "max": 50000,
+                "step": "0.5",
+                "placeholder": "np. 56"
+              },
+              {
+                "name": "errors",
+                "label": "Utraty kontroli / błędy",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 0,
+                "max": 1000,
+                "step": "1",
+                "placeholder": "opcjonalnie"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo; znacznik lub sygnał partnera)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_combo_one_hand",
+        "matched_skill_keys": [
+          "ball_handling"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Środa",
+            "activity_id": "środa_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Ball handling — kontrola piłki",
+            "location_type": "hala",
+            "participants_count": 4,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "15 przerzutów",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "czas + liczba utraconych piłek",
+              "target_criteria": "Pomiar: czas + liczba utraconych piłek",
+              "progression_rule": "Najpierw utrzymuj pełną kontrolę 3 cykle z rzędu, potem skracaj czas."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_combo_one_hand",
+          "name": "Seria combo: crossover - between - behind",
+          "sport": "koszykówka",
+          "category": "Zmiany kierunku i tempa",
+          "skills": [
+            "ciągłe zmiany",
+            "koordynacja",
+            "decyzja"
+          ],
+          "goal": "Połączyć trzy podstawowe przerzuty w płynny ciąg.",
+          "execution": [
+            "Wykonaj 5 crossoverów w miejscu.",
+            "Przejdź do 5 przerzutów między nogami.",
+            "Zakończ 5 przerzutami za plecami.",
+            "Powtórz od początku bez patrzenia na piłkę."
+          ],
+          "equipment": [
+            "Piłka do koszykówki"
+          ],
+          "location": "Hala lub boisko",
+          "level": "intermediate",
+          "duration": "12 min",
+          "sets": "4 serie",
+          "repetitions": "15 przerzutów",
+          "measurement": "czas + liczba utraconych piłek",
+          "target_pct": null,
+          "common_mistakes": [
+            "Zmiana tempa bez kontroli",
+            "Pionowe kozły",
+            "Brak płynności między ruchami"
+          ],
+          "easier_variant": "Wykonaj wolno i po 3 powtórzenia każdej kombinacji.",
+          "harder_variant": "Dodaj marsz, slalom i obrońcę bez dotyku.",
+          "variants": [
+            "Łatwiej: Wykonaj wolno i po 3 powtórzenia każdej kombinacji.",
+            "Trudniej: Dodaj marsz, slalom i obrońcę bez dotyku."
+          ],
+          "progression": "Najpierw utrzymuj pełną kontrolę 3 cykle z rzędu, potem skracaj czas.",
+          "result_type": "ball_handling",
+          "result_schema": {
+            "result_type": "ball_handling",
+            "label": "Prowadzenie piłki (powtórzenia, błędy, opcj. czas)",
+            "fields": [
+              {
+                "name": "attempts",
+                "label": "Powtórzenia",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 30"
+              },
+              {
+                "name": "errors",
+                "label": "Błędy kontroli",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 0,
+                "max": 1000,
+                "step": "1",
+                "placeholder": "np. 2"
+              },
+              {
+                "name": "time_seconds",
+                "label": "Czas (opcj.)",
+                "type": "float",
+                "unit": "s",
+                "required": false,
+                "min": 0.1,
+                "max": 36000,
+                "step": "0.1",
+                "placeholder": "np. 24.5"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_live_finishing_read",
+        "matched_skill_keys": [
+          "decision_pressure"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Środa",
+            "activity_id": "środa_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Ball handling — kontrola piłki",
+            "location_type": "hala",
+            "participants_count": 4,
+            "saved_parameters": {
+              "sets": "5 serii",
+              "repetitions": "4 wejścia",
+              "duration": "~8 min (szac.)",
+              "estimated_duration_minutes": 8,
+              "participant_variant_applied": "group",
+              "variant_note": "",
+              "measurement": "trafienia / próby i trafna decyzja",
+              "target_criteria": "Cel kontrolny: min. 65% (trafienia / próby i trafna decyzja)",
+              "progression_rule": "Po 70% trafień i trafnych decyzjach przejdź do 2v2 lub live sparing."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_live_finishing_read",
+          "name": "Wykończenie z czytaniem obrońcy",
+          "sport": "koszykówka",
+          "category": "Sytuacje meczowe",
+          "skills": [
+            "reading defender",
+            "finishing",
+            "decision making"
+          ],
+          "goal": "Wybrać layup, floater lub rzut po realnej reakcji obrońcy.",
+          "execution": [
+            "Partner zaczyna z obrońcą i poda piłkę do wejścia.",
+            "Po pierwszym kroku odczytaj pozycję obrońcy i wybierz końcówkę.",
+            "Użyj jednego z trzech wariantów: layup, Euro step lub floater.",
+            "Zapisz trafienie i wskazaną decyzję."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz",
+            "Partner i obrońca"
+          ],
+          "location": "Hala lub boisko",
+          "level": "advanced",
+          "duration": "20 min",
+          "sets": "5 serii",
+          "repetitions": "4 wejścia",
+          "measurement": "trafienia / próby i trafna decyzja",
+          "target_pct": 65,
+          "common_mistakes": [
+            "Nie zmienianie decyzji po ruchu obrońcy",
+            "Wybór kontaktu przy słabym wykończeniu",
+            "Brak ochrony piłki"
+          ],
+          "variants": [
+            "Latwiej z obrońcą pasywnym.",
+            "Trudniej z obrońcą aktywnym i ograniczeniem czasu."
+          ],
+          "progression": "Po 70% trafień i trafnych decyzjach przejdź do 2v2 lub live sparing.",
+          "easier_variant": "Latwiej z obrońcą pasywnym.",
+          "harder_variant": "Trudniej z obrońcą aktywnym i ograniczeniem czasu.",
+          "result_type": "shooting_with_decisions",
+          "result_schema": {
+            "result_type": "shooting_with_decisions",
+            "label": "Skuteczność rzutu i trafność decyzji",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 8"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby rzutów",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 12"
+              },
+              {
+                "name": "correct_decisions",
+                "label": "Trafne decyzje",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "opcjonalnie"
+              },
+              {
+                "name": "decision_attempts",
+                "label": "Sytuacje decyzyjne",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "opcjonalnie"
+              }
+            ]
+          },
+          "participant_mode": "group",
+          "min_participants": 3,
+          "recommended_participants": "3+ osoby (podający + obrońca)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_midrange_pullup",
+        "matched_skill_keys": [
+          "midrange"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Środa",
+            "activity_id": "środa_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Ball handling — kontrola piłki",
+            "location_type": "hala",
+            "participants_count": 4,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 rzutów na stronę",
+              "duration": "~10 min (szac.)",
+              "estimated_duration_minutes": 10,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Cel kontrolny: min. 68% (trafienia / próby)",
+              "progression_rule": "Najpierw porównaj trafienia z obu stron, następnie dodaj obrońcę i ruch po koszu."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_midrange_pullup",
+          "name": "Mid-range pull-up po koźle",
+          "sport": "koszykówka",
+          "category": "Półdystans",
+          "skills": [
+            "hamowanie",
+            "balans",
+            "rzut po kozle"
+          ],
+          "goal": "Oddać równoważny rzut po zatrzymaniu z kozła.",
+          "execution": [
+            "Startuj z triple-threat i wykonaj jeden mocny kozioł.",
+            "Zatrzymaj się jednym krótkim krokiem i ułóż stopy równolegle.",
+            "Przyjmij piłkę do gardy i wykonaj podskok bez odsuwania się.",
+            "Powtórz z obu stron kosza."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz",
+            "Znaczniki"
+          ],
+          "location": "Półdystansowe strefy",
+          "level": "intermediate",
+          "duration": "18 min",
+          "sets": "4 serie",
+          "repetitions": "5 rzutów na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": 68,
+          "common_mistakes": [
+            "Zatrzymanie na palcach bez stabilnej podstawy",
+            "Podnoszenie piłki zbyt wysoko",
+            "Pomijanie końcowego kroku hamującego"
+          ],
+          "variants": [
+            "Latwiej bez obrońcy i z wolnym tempem.",
+            "Trudniej po zmianie kierunku i z ograniczeniem czasu."
+          ],
+          "progression": "Najpierw porównaj trafienia z obu stron, następnie dodaj obrońcę i ruch po koszu.",
+          "easier_variant": "Latwiej bez obrońcy i z wolnym tempem.",
+          "harder_variant": "Trudniej po zmianie kierunku i z ograniczeniem czasu.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_bounce_read",
+        "matched_skill_keys": [
+          "passing_playmaking"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Środa",
+            "activity_id": "środa_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Ball handling — kontrola piłki",
+            "location_type": "hala",
+            "participants_count": 4,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "8 podań",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "partner",
+              "variant_note": "",
+              "measurement": "trafne podania / próby i trafna decyzja",
+              "target_criteria": "Pomiar: trafne podania / próby i trafna decyzja",
+              "progression_rule": "Najpierw zachowaj trafność decyzji, potem skracaj czas."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_bounce_read",
+          "name": "Bounce pass z odczytem dwóch celów",
+          "sport": "koszykówka",
+          "category": "Podania i podejmowanie decyzji",
+          "skills": [
+            "bounce pass",
+            "decyzja",
+            "precyzja"
+          ],
+          "goal": "Wybrać właściwy odbiorcę i podać przez uderzenie o podłogę.",
+          "execution": [
+            "Ustaw dwa znaczniki po obu stronach.",
+            "Partner daje jeden sygnał przed każdym podaniem.",
+            "Wyślij bounce pass do właściwego celu.",
+            "Zapisz trafne podania i błędne decyzje osobno."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Partner",
+            "2 znaczniki"
+          ],
+          "location": "Boisko koszykarskie",
+          "level": "intermediate",
+          "duration": "12 min",
+          "sets": "4 serie",
+          "repetitions": "8 podań",
+          "measurement": "trafne podania / próby i trafna decyzja",
+          "target_pct": null,
+          "common_mistakes": [
+            "Podanie po niewłaściwym kierunku",
+            "Odbicie zbyt daleko od partnera",
+            "Brak szybkiego podniesienia głowy"
+          ],
+          "easier_variant": "Partner nie zmienia sygnału.",
+          "harder_variant": "Dodaj obrońcę i skróć czas do 2 sekund.",
+          "variants": [
+            "Łatwiej: Partner nie zmienia sygnału.",
+            "Trudniej: Dodaj obrońcę i skróć czas do 2 sekund."
+          ],
+          "progression": "Najpierw zachowaj trafność decyzji, potem skracaj czas.",
+          "result_type": "passing_with_decisions",
+          "result_schema": {
+            "result_type": "passing_with_decisions",
+            "label": "Celność podań i trafność decyzji",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Celne podania",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 12"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby podań",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 15"
+              },
+              {
+                "name": "correct_decisions",
+                "label": "Trafne decyzje",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "opcjonalnie"
+              },
+              {
+                "name": "decision_attempts",
+                "label": "Sytuacje decyzyjne",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "opcjonalnie"
+              }
+            ]
+          },
+          "participant_mode": "partner",
+          "min_participants": 2,
+          "recommended_participants": "2+ osoby (partner dający sygnał wyboru)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_free_throw_routine",
+        "matched_skill_keys": [
+          "free_throw"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Środa",
+            "activity_id": "środa_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Ball handling — kontrola piłki",
+            "location_type": "hala",
+            "participants_count": 4,
+            "saved_parameters": {
+              "sets": "5 serii",
+              "repetitions": "4 rzuty",
+              "duration": "~6 min (szac.)",
+              "estimated_duration_minutes": 6,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Cel kontrolny: min. 80% (trafienia / próby)",
+              "progression_rule": "Po 80% trafień przez dwie sesje dodaj bieg i presję czasową."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_free_throw_routine",
+          "name": "Rzuty wolne - seria z rutyną",
+          "sport": "koszykówka",
+          "category": "Rzuty wolne",
+          "skills": [
+            "rutyna",
+            "koncentracja",
+            "mechanika"
+          ],
+          "goal": "Zbudować powtarzalną rutynę rzutu wolnego bez zmian pod presją.",
+          "execution": [
+            "Ustaw stopy wewnątrz linii i wybierz jeden punkt celu.",
+            "Wykonaj 2 spokojne oddechy i 1-3 takie same kroki przygotowawcze.",
+            "Oddaj rzut bez szybkieego zmieniania oceny wyniku w trakcie serii.",
+            "Powtórz 10 rzutów, po czym zapisz trafienia i obserwacje."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Linia rzutów wolnych",
+          "level": "beginner",
+          "duration": "15 min",
+          "sets": "5 serii",
+          "repetitions": "4 rzuty",
+          "measurement": "trafienia / próby",
+          "target_pct": 80,
+          "common_mistakes": [
+            "Różna rutyna przed każdym rzutem",
+            "Zbyt szybki rytm oddechu",
+            "Nieutrzymany łuk"
+          ],
+          "variants": [
+            "Latwiej: 2 oddechy i pelny reset. Trudniej: rzut po krótkim biegu lub pozycjonowaniu obronnym."
+          ],
+          "progression": "Po 80% trafień przez dwie sesje dodaj bieg i presję czasową.",
+          "easier_variant": "2 oddechy i pelny reset. Trudniej: rzut po krótkim biegu lub pozycjonowaniu obronnym.",
+          "harder_variant": "Latwiej: 2 oddechy i pelny reset.  rzut po krótkim biegu lub pozycjonowaniu obronnym.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_layup_right",
+        "matched_skill_keys": [
+          "finishing"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Środa",
+            "activity_id": "środa_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Ball handling — kontrola piłki",
+            "location_type": "hala",
+            "participants_count": 4,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 layupów",
+              "duration": "~4 min (szac.)",
+              "estimated_duration_minutes": 4,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Pomiar: trafienia / próby",
+              "progression_rule": "Powtórz serię po utrzymaniu rytmu i trafności; nie zwiększaj dystansu przy niestabilnym kroku."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_layup_right",
+          "name": "Layup prawą ręką z pełnego rytmu",
+          "sport": "koszykówka",
+          "category": "Layupy prawą i lewą ręką",
+          "skills": [
+            "ręka prawa",
+            "krok",
+            "tablica"
+          ],
+          "goal": "Wykonać stabilny layup prawą ręką z prawej strony kosza.",
+          "execution": [
+            "Startuj z kozła z prawej strony i ustaw ostatnie kroki.",
+            "Wybierz rękę oddaloną od obrońcy.",
+            "Wypchni palcami do kwadratu tablicy.",
+            "Powtórz bez biegu po nadmiernym wykończeniu."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Boisko koszykarskie",
+          "level": "beginner",
+          "duration": "10 min",
+          "sets": "4 serie",
+          "repetitions": "5 layupów",
+          "measurement": "trafienia / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Odbicie tej samej ręki co stopa",
+            "Za wysoka piłka",
+            "Rzut z dużym poślizgiem"
+          ],
+          "easier_variant": "Ćwicz krok po spacerze.",
+          "harder_variant": "Dodaj kozioł z pełnego biegu i bliższy obrońcę.",
+          "variants": [
+            "Łatwiej: Ćwicz krok po spacerze.",
+            "Trudniej: Dodaj kozioł z pełnego biegu i bliższy obrońcę."
+          ],
+          "progression": "Powtórz serię po utrzymaniu rytmu i trafności; nie zwiększaj dystansu przy niestabilnym kroku.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_firststep_cones",
+        "matched_skill_keys": [
+          "ball_handling"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Środa",
+            "activity_id": "środa_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Ball handling — kontrola piłki",
+            "location_type": "hala",
+            "participants_count": 4,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "1 przebieg",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "czas przebiegu + błędy kierunku",
+              "target_criteria": "Pomiar: czas przebiegu + błędy kierunku",
+              "progression_rule": "Porównuj czas dopiero po zachowaniu czystej techniki."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_firststep_cones",
+          "name": "Pierwszy krok slalomem",
+          "sport": "koszykówka",
+          "category": "Atakowanie obrońcy i pierwszy krok",
+          "skills": [
+            "pierwszy krok",
+            "hamowanie",
+            "zmiana kierunku"
+          ],
+          "goal": "Wyćwiczyć gwałtowny pierwszy krok i kontrolę po zmianie kierunku.",
+          "execution": [
+            "Ustaw pachołki po przekątnej.",
+            "Startuj z piłką i przy każdym znaczniku wykonaj mocny pierwszy krok.",
+            "Zmieniaj kierunek bez utraty równowagi.",
+            "Zakończ prostą końcówką pod koszem."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Pachołki",
+            "Kosz"
+          ],
+          "location": "Boisko koszykarskie",
+          "level": "intermediate",
+          "duration": "14 min",
+          "sets": "4 serie",
+          "repetitions": "1 przebieg",
+          "measurement": "czas przebiegu + błędy kierunku",
+          "target_pct": null,
+          "common_mistakes": [
+            "Pierwszy krok za mało gwałtowny",
+            "Krzyżowanie stóp",
+            "Za szybkie podnoszenie tułowia"
+          ],
+          "easier_variant": "Ćwicz słabym tempem bez finalnego rzut.",
+          "harder_variant": "Dodaj pasywnego obrońcę i reakcję na sygnał.",
+          "variants": [
+            "Łatwiej: Ćwicz słabym tempem bez finalnego rzut.",
+            "Trudniej: Dodaj pasywnego obrońcę i reakcję na sygnał."
+          ],
+          "progression": "Porównuj czas dopiero po zachowaniu czystej techniki.",
+          "result_type": "timed",
+          "result_schema": {
+            "result_type": "timed",
+            "label": "Czas przebiegu i błędy",
+            "fields": [
+              {
+                "name": "time_seconds",
+                "label": "Czas",
+                "type": "float",
+                "unit": "s",
+                "required": true,
+                "min": 0.1,
+                "max": 36000,
+                "step": "0.1",
+                "placeholder": "np. 14.2"
+              },
+              {
+                "name": "errors",
+                "label": "Błędy",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 0,
+                "max": 1000,
+                "step": "1",
+                "placeholder": "opcjonalnie"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_midrange_chair",
+        "matched_skill_keys": [
+          "midrange"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Piątek",
+            "activity_id": "piątek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 rzutów na stronę",
+              "duration": "~10 min (szac.)",
+              "estimated_duration_minutes": 10,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Pomiar: trafienia / próby",
+              "progression_rule": "Dodaj dystans dopiero po stabilnym odtworzeniu mechaniki i wyniku z obu stron."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_midrange_chair",
+          "name": "Półdystans z jednego kozła",
+          "sport": "koszykówka",
+          "category": "Półdystans",
+          "skills": [
+            "zatrzymanie",
+            "pull-up",
+            "równowaga"
+          ],
+          "goal": "Wyćwiczyć rzut po jednym kontrolowanym kozle.",
+          "execution": [
+            "Startuj z kozła prosto do kosza.",
+            "Po jednym mocnym kozle wykonaj krótkie zatrzymanie.",
+            "Podnieś piłkę i oddaj rzut bez dodatkowego kroku.",
+            "Powtórz po każdym boku."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz",
+            "Znacznik"
+          ],
+          "location": "Półdystansowa strefa",
+          "level": "beginner",
+          "duration": "12 min",
+          "sets": "4 serie",
+          "repetitions": "5 rzutów na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Dodatkowy kozioł po zatrzymaniu",
+            "Niepełne oddanie ciała",
+            "Opóźniona decyzja o rzucie"
+          ],
+          "easier_variant": "Stań bliżej kosza i kozłuj wolno.",
+          "harder_variant": "Dodaj obrońcę i skróć czas pierwszego kozła.",
+          "variants": [
+            "Łatwiej: Stań bliżej kosza i kozłuj wolno.",
+            "Trudniej: Dodaj obrońcę i skróć czas pierwszego kozła."
+          ],
+          "progression": "Dodaj dystans dopiero po stabilnym odtworzeniu mechaniki i wyniku z obu stron.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_mikan_finish",
+        "matched_skill_keys": [
+          "finishing"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Piątek",
+            "activity_id": "piątek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "2 serie",
+              "repetitions": "10 layupów na stronę",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Cel kontrolny: min. 85% (trafienia / próby)",
+              "progression_rule": "Po 34/40 trafień dodaj odbiór, zbiórkę i naprzemienny start."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_mikan_finish",
+          "name": "Mikan drill - obie strony",
+          "sport": "koszykówka",
+          "category": "Wykończenia spod kosza",
+          "skills": [
+            "layup oburącz",
+            "praca nóg",
+            "zbiórka"
+          ],
+          "goal": "Wykończać oburącz w szybkim rytmie pod koszem.",
+          "execution": [
+            "Stań pod koszem z piłką i zacznij ruch naprzemiennie po lewej i prawej stronie.",
+            "Zrób layup z oddalonej ręki i natychmiast wróć pod kosz.",
+            "Wykończenie prowadz kilka minut bez oplotu.",
+            "Po serii zamień strone startowa."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Obszar pod koszem",
+          "level": "beginner",
+          "duration": "10 min",
+          "sets": "2 serie",
+          "repetitions": "10 layupów na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": 85,
+          "common_mistakes": [
+            "Zarówno krok jak i odbicie są z tej samej strony",
+            "Zbyt wysoki krok",
+            "Szybkie tempo kosztem trafienia"
+          ],
+          "variants": [
+            "Latwiej wolno i bez licznik czasu.",
+            "Trudniej po odbiciu lub zbiórce."
+          ],
+          "progression": "Po 34/40 trafień dodaj odbiór, zbiórkę i naprzemienny start.",
+          "easier_variant": "Latwiej wolno i bez licznik czasu.",
+          "harder_variant": "Trudniej po odbiciu lub zbiórce.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_hesitation_cone",
+        "matched_skill_keys": [
+          "ball_handling"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Piątek",
+            "activity_id": "piątek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "4 przejazdy",
+              "duration": "~5 min (szac.)",
+              "estimated_duration_minutes": 5,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "czas + błędy kontroli",
+              "target_criteria": "Pomiar: czas + błędy kontroli",
+              "progression_rule": "Kontroluj dwa czyste przejazdy, potem skracaj czas o 5-10% bez utraty kontroli."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_hesitation_cone",
+          "name": "Hesitation crossover na slalomie",
+          "sport": "koszykówka",
+          "category": "Zmiany kierunku i tempa",
+          "skills": [
+            "hesitation",
+            "crossover",
+            "pierwszy krok"
+          ],
+          "goal": "Zmienić tempo i natychmiast przyspieszyć po zmianie kierunku.",
+          "execution": [
+            "Ustaw 4 znaczniki w linii co 2-3 metry.",
+            "Prowadź piłkę z równym tempem do każdego znacznika.",
+            "Krótko zwolnij tułów i wykonaj crossover przy znaczniku.",
+            "Przyspiesz po zmianie ręki i obiegnij kolejny marker."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "4 pachołki"
+          ],
+          "location": "Boisko lub hala",
+          "level": "intermediate",
+          "duration": "12 min",
+          "sets": "4 serie",
+          "repetitions": "4 przejazdy",
+          "measurement": "czas + błędy kontroli",
+          "target_pct": null,
+          "common_mistakes": [
+            "Zatrzymanie całego ciała zamiast zmiany tempa",
+            "Przyspieszenie przed zamknięciem crossover",
+            "Patrzenie na piłkę"
+          ],
+          "variants": [
+            "Latwiej wolniejsze pachołki.",
+            "Trudniej z bezdotykowym obrońcą i timerem."
+          ],
+          "progression": "Kontroluj dwa czyste przejazdy, potem skracaj czas o 5-10% bez utraty kontroli.",
+          "easier_variant": "Latwiej wolniejsze pachołki.",
+          "harder_variant": "Trudniej z bezdotykowym obrońcą i timerem.",
+          "result_type": "ball_handling",
+          "result_schema": {
+            "result_type": "ball_handling",
+            "label": "Prowadzenie piłki (powtórzenia, błędy, opcj. czas)",
+            "fields": [
+              {
+                "name": "attempts",
+                "label": "Powtórzenia",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 30"
+              },
+              {
+                "name": "errors",
+                "label": "Błędy kontroli",
+                "type": "int",
+                "unit": "szt.",
+                "required": false,
+                "min": 0,
+                "max": 1000,
+                "step": "1",
+                "placeholder": "np. 2"
+              },
+              {
+                "name": "time_seconds",
+                "label": "Czas (opcj.)",
+                "type": "float",
+                "unit": "s",
+                "required": false,
+                "min": 0.1,
+                "max": 36000,
+                "step": "0.1",
+                "placeholder": "np. 24.5"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_midrange_turn",
+        "matched_skill_keys": [
+          "midrange"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Piątek",
+            "activity_id": "piątek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "5 rzutów na stronę",
+              "duration": "~10 min (szac.)",
+              "estimated_duration_minutes": 10,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Pomiar: trafienia / próby",
+              "progression_rule": "Najpierw utrwal czysty pivot i równowagę, potem zwiększ tempo."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_midrange_turn",
+          "name": "Rzut po obrocie w półdystansie",
+          "sport": "koszykówka",
+          "category": "Półdystans",
+          "skills": [
+            "pivot",
+            "zatrzymanie",
+            "wykończenie"
+          ],
+          "goal": "Zbudować stabilny rzut po obrocie i podbiciu pozycji.",
+          "execution": [
+            "Chwyć piłkę w słabszej pozycji w półdystansie.",
+            "Wykonaj jeden pivot i wyprostuj podstawę.",
+            "Wykonaj szybki rzut bez dodatkowego kozła.",
+            "Zapisz trafienia po obrocie w lewo i prawo."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Półdystansowa strefa",
+          "level": "advanced",
+          "duration": "15 min",
+          "sets": "4 serie",
+          "repetitions": "5 rzutów na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Odbieranie osi pivotu",
+            "Zbyt niski środek ciężkości",
+            "Rzut z nierównych stóp"
+          ],
+          "easier_variant": "Ćwicz pivot bez rzutu.",
+          "harder_variant": "Dodaj obrońcę i presję ograniczenia czasu.",
+          "variants": [
+            "Łatwiej: Ćwicz pivot bez rzutu.",
+            "Trudniej: Dodaj obrońcę i presję ograniczenia czasu."
+          ],
+          "progression": "Najpierw utrwal czysty pivot i równowagę, potem zwiększ tempo.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_two_hand_finish",
+        "matched_skill_keys": [
+          "finishing"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Piątek",
+            "activity_id": "piątek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "3 serie",
+              "repetitions": "8 wykończeń",
+              "duration": "~4 min (szac.)",
+              "estimated_duration_minutes": 4,
+              "participant_variant_applied": "solo",
+              "variant_note": "Wariant solo: bez partnera — wejdź pod kosz z krótkim kozłem lub wyrzutem piłki o tablicę i wykończ oburącz.",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Pomiar: trafienia / próby",
+              "progression_rule": "Stopniowo zwiększaj tempo odbioru i wykończenia."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_two_hand_finish",
+          "name": "Wykończenie oburącz po odbiciu",
+          "sport": "koszykówka",
+          "category": "Wykończenia spod kosza",
+          "skills": [
+            "odbiór",
+            "wykończenie",
+            "równowaga"
+          ],
+          "goal": "Pobrać piłkę i wykończyć oburącz bez dodatkowego kozła.",
+          "execution": [
+            "Stań pod koszem i odbieraj piłkę z partnera.",
+            "Wykonaj prosty krok i utrzymuj piłkę wysoko przy klatce.",
+            "Zakończ oburącz przy koszu bez szarżowania.",
+            "Powtórz po odbiorze z obu boków."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz",
+            "Partner"
+          ],
+          "location": "Obszar pod koszem",
+          "level": "beginner",
+          "duration": "10 min",
+          "sets": "3 serie",
+          "repetitions": "8 wykończeń",
+          "measurement": "trafienia / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Za wcześnie podnoszenie piłki",
+            "Odbiór bez stabilnego kroku",
+            "Szarpnięcie ruchu"
+          ],
+          "easier_variant": "Wykonaj bez odbicia z partnera.",
+          "harder_variant": "Dodaj krótki kozioł i lekką zmianę kierunku.",
+          "variants": [
+            "Łatwiej: Wykonaj bez odbicia z partnera.",
+            "Trudniej: Dodaj krótki kozioł i lekką zmianę kierunku."
+          ],
+          "progression": "Stopniowo zwiększaj tempo odbioru i wykończenia.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo_or_partner",
+          "min_participants": 1,
+          "recommended_participants": "1–2 osoby (solo z kozłem/tablicą lub po podaniu partnera)",
+          "solo_variant": "Wariant solo: bez partnera — wejdź pod kosz z krótkim kozłem lub wyrzutem piłki o tablicę i wykończ oburącz.",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_behindback_stationary",
+        "matched_skill_keys": [
+          "ball_handling"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Piątek",
+            "activity_id": "piątek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "15 przerzutów",
+              "duration": "~3 min (szac.)",
+              "estimated_duration_minutes": 3,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "poprawne przerzuty / próby",
+              "target_criteria": "Pomiar: poprawne przerzuty / próby",
+              "progression_rule": "Opanuj 30 czystych przerzutów, potem zwiększ tempo."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_behindback_stationary",
+          "name": "Behind the back w miejscu",
+          "sport": "koszykówka",
+          "category": "Ball handling",
+          "skills": [
+            "behind the back",
+            "ochrona piłki",
+            "nadgarstek"
+          ],
+          "goal": "Utrwalić niskie prowadzenie za plecami.",
+          "execution": [
+            "Ustaw niską pozycję i prowadź piłkę z jednej strony.",
+            "Przenieś piłkę za plecami nisko i płynnie.",
+            "Złap piłkę po przeciwnej stronie bez skrętu tułowia.",
+            "Powtarzaj naprzemiennie."
+          ],
+          "equipment": [
+            "Piłka do koszykówki"
+          ],
+          "location": "Hala lub boisko",
+          "level": "beginner",
+          "duration": "10 min",
+          "sets": "4 serie",
+          "repetitions": "15 przerzutów",
+          "measurement": "poprawne przerzuty / próby",
+          "target_pct": null,
+          "common_mistakes": [
+            "Wysoka piłka",
+            "Zbyt duży obrót bioder",
+            "Odbicie za daleko od ciała"
+          ],
+          "easier_variant": "Wolne tempo i krótkie przerwy.",
+          "harder_variant": "Przejdź do marszu i zmian kierunku.",
+          "variants": [
+            "Łatwiej: Wolne tempo i krótkie przerwy.",
+            "Trudniej: Przejdź do marszu i zmian kierunku."
+          ],
+          "progression": "Opanuj 30 czystych przerzutów, potem zwiększ tempo.",
+          "result_type": "repetitions",
+          "result_schema": {
+            "result_type": "repetitions",
+            "label": "Poprawne powtórzenia / próby",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Poprawne powtórzenia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 10"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 12"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      },
+      {
+        "drill_id": "bball_eurostep_finish",
+        "matched_skill_keys": [
+          "finishing"
+        ],
+        "scheduled_occurrences": [
+          {
+            "day": "Piątek",
+            "activity_id": "piątek_1_individual_basketball",
+            "activity_type": "individual_basketball",
+            "activity_title": "Sesja indywidualna: Decyzyjność i gra pod presją",
+            "location_type": "hala",
+            "participants_count": 1,
+            "saved_parameters": {
+              "sets": "4 serie",
+              "repetitions": "4 powtórzenia na stronę",
+              "duration": "~4 min (szac.)",
+              "estimated_duration_minutes": 4,
+              "participant_variant_applied": "solo",
+              "variant_note": "",
+              "measurement": "trafienia / próby",
+              "target_criteria": "Cel kontrolny: min. 72% (trafienia / próby)",
+              "progression_rule": "Po 8/10 czystych powtórzeń dodaj pasywny kontakt i szybkie wejście po koźle."
+            },
+            "data_origin": "saved_in_plan"
+          }
+        ],
+        "canonical_catalog_entry": {
+          "id": "bball_eurostep_finish",
+          "name": "Euro step z wykończeniem",
+          "sport": "koszykówka",
+          "category": "Wykończenia kontaktowe",
+          "skills": [
+            "protect ball",
+            "Euro step",
+            "work of feet"
+          ],
+          "goal": "Skutecznie zmienić kierunek i ochronić piłkę przy wykończeniu.",
+          "execution": [
+            "Rozpocznij kozioł po prawej stronie i prowadź prędkość do kosza.",
+            "Zrób pierwszy krok w stronę obrońcy, drugi w przeciwną stronę.",
+            "Przytrzymaj piłkę przy biodrze i użyj tablicy.",
+            "Powtórz z lewej strony."
+          ],
+          "equipment": [
+            "Piłka do koszykówki",
+            "Kosz"
+          ],
+          "location": "Korytarz ataku",
+          "level": "advanced",
+          "duration": "15 min",
+          "sets": "4 serie",
+          "repetitions": "4 powtórzenia na stronę",
+          "measurement": "trafienia / próby",
+          "target_pct": 72,
+          "common_mistakes": [
+            "Zbyt duże kroki bez kontroli",
+            "Prawa ręka zbyt daleko od ciała",
+            "Opóźniony drugi krok"
+          ],
+          "variants": [
+            "Łatwiej: ćwicz bez obrońcy i z wolnym tempem.",
+            "Trudniej: dodaj pasywny kontakt i ogranicz liczbę kroków."
+          ],
+          "progression": "Po 8/10 czystych powtórzeń dodaj pasywny kontakt i szybkie wejście po koźle.",
+          "easier_variant": "ćwicz bez obrońcy i z wolnym tempem.",
+          "harder_variant": "dodaj pasywny kontakt i ogranicz liczbę kroków.",
+          "result_type": "shooting",
+          "result_schema": {
+            "result_type": "shooting",
+            "label": "Skuteczność rzutu (trafienia / próby)",
+            "fields": [
+              {
+                "name": "made",
+                "label": "Trafienia",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 0,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 18"
+              },
+              {
+                "name": "attempts",
+                "label": "Próby",
+                "type": "int",
+                "unit": "szt.",
+                "required": true,
+                "min": 1,
+                "max": 5000,
+                "step": "1",
+                "placeholder": "np. 25"
+              }
+            ]
+          },
+          "participant_mode": "solo",
+          "min_participants": 1,
+          "recommended_participants": "1 osoba (solo)",
+          "solo_variant": "",
+          "participant_uncertainty": false
+        },
+        "catalog_status": "present",
+        "catalog_data_origin": "enriched_from_current_catalog"
+      }
+    ]
+  },
+  "generator_diagnostics": {
+    "confidence": "średnia",
+    "confidence_explanation": "Średnia pewność: kierunek jest dobrze ukierunkowany, ale część źródeł wymaga uzupełnienia. Uwzględniono: pozycja (PG), 3 mecze z Box Score, dostępność tygodniowa. Brakuje / warto dodać: zapisy drillów, check-in regeneracji.",
+    "reliability_warnings": [
+      "Brak wpisanych treningów drużynowych i nadchodzących meczów — jeśli trenujesz w klubie, dodaj je w konfiguracji Sportu i Mecze, aby uniknąć nakładania obciążeń."
+    ],
+    "data_gaps": [
+      {
+        "field": "drills",
+        "title": "Brak historii wykonanych drillów",
+        "why": "Wyniki drillów wyznaczają punkt wyjścia do progresji trudności i mierzenia postępów.",
+        "where": "Sport → Drille / Trening",
+        "nav_target": "drille"
+      },
+      {
+        "field": "recovery",
+        "title": "Brak aktualnych danych regeneracji (check-in)",
+        "why": "Bez check-inu snu, zmęczenia i stresu EVOLVE nie może bezpiecznie skalować obciążenia przed meczem lub po ciężkim tygodniu.",
+        "where": "Regeneracja → Check-in dnia",
+        "nav_target": "recovery"
+      }
+    ],
+    "data_sources": [
+      {
+        "key": "profile",
+        "label": "Profil i pozycja",
+        "value": "Pozycja: PG",
+        "source": "Profil → Profil koszykarski",
+        "is_fallback": false
+      },
+      {
+        "key": "availability",
+        "label": "Dostępność i czas sesji",
+        "value": "Poniedziałek, Środa, Piątek, Sobota · 55 min/sesję (ograniczone bezpiecznie dla ",
+        "source": "Plan → Dostępność treningowa",
+        "is_fallback": false
+      },
+      {
+        "key": "team_schedule",
+        "label": "Treningi drużynowe",
+        "value": "Brak wpisanych treningów drużynowych",
+        "source": "Brak danych klubowych",
+        "is_fallback": true
+      },
+      {
+        "key": "conditions",
+        "label": "Warunki i lokalizacje",
+        "value": "dom, boisko, hala",
+        "source": "Profil → Lokalizacje treningowe (4 zap.)",
+        "is_fallback": false
+      },
+      {
+        "key": "activity_evidence",
+        "label": "Mecze i drille",
+        "value": "3 rozegranych meczów z Box Score · 0 nadchodzących (7 dni) · 0 zapisów drillów",
+        "source": "Sport → Mecze oraz Sport → Drille / Trening",
+        "is_fallback": false
+      },
+      {
+        "key": "recovery",
+        "label": "Regeneracja",
+        "value": "Brak check-inu na dziś (zastosowano pełną objętość bazową)",
+        "source": "Brak dzisiejszego check-inu",
+        "is_fallback": true
+      }
+    ],
+    "categories_without_matching_drills": [],
+    "priority_coverage": [
+      {
+        "skill_key": "free_throw",
+        "label": "Rzuty wolne",
+        "effective_priority": 8,
+        "is_top_3": true,
+        "is_high_priority": true,
+        "covered_in_weekly_schedule": true,
+        "scheduled_drill_count": 3,
+        "scheduled_drill_ids": [
+          "bball_free_makes_before_miss",
+          "bball_free_two_sets",
+          "bball_free_throw_routine"
+        ],
+        "available_catalog_drills_for_conditions": 3,
+        "coverage_status": "covered",
+        "explanation": "Pokryte w bieżącym tygodniu (3 przypisanych wystąpień)."
+      },
+      {
+        "skill_key": "three_point",
+        "label": "Catch & Shoot i rzut za trzy",
+        "effective_priority": 5,
+        "is_top_3": false,
+        "is_high_priority": false,
+        "covered_in_weekly_schedule": false,
+        "scheduled_drill_count": 0,
+        "scheduled_drill_ids": [],
+        "available_catalog_drills_for_conditions": 10,
+        "coverage_status": "low_priority_not_scheduled",
+        "explanation": "Priorytet poniżej progu aktywnej puli (>= 6) lub poza top 3 — pominięty na rzecz wyższych priorytetów."
+      },
+      {
+        "skill_key": "midrange",
+        "label": "Rzut z półdystansu",
+        "effective_priority": 6,
+        "is_top_3": false,
+        "is_high_priority": true,
+        "covered_in_weekly_schedule": true,
+        "scheduled_drill_count": 4,
+        "scheduled_drill_ids": [
+          "bball_midrange_elbow",
+          "bball_midrange_pullup",
+          "bball_midrange_chair",
+          "bball_midrange_turn"
+        ],
+        "available_catalog_drills_for_conditions": 4,
+        "coverage_status": "covered",
+        "explanation": "Pokryte w bieżącym tygodniu (4 przypisanych wystąpień)."
+      },
+      {
+        "skill_key": "pullup",
+        "label": "Rzut po koźle",
+        "effective_priority": 6,
+        "is_top_3": false,
+        "is_high_priority": true,
+        "covered_in_weekly_schedule": true,
+        "scheduled_drill_count": 1,
+        "scheduled_drill_ids": [
+          "bball_floater_contact"
+        ],
+        "available_catalog_drills_for_conditions": 1,
+        "coverage_status": "covered",
+        "explanation": "Pokryte w bieżącym tygodniu (1 przypisanych wystąpień)."
+      },
+      {
+        "skill_key": "finishing",
+        "label": "Finishing — wykończenie spod kosza",
+        "effective_priority": 7,
+        "is_top_3": true,
+        "is_high_priority": true,
+        "covered_in_weekly_schedule": true,
+        "scheduled_drill_count": 6,
+        "scheduled_drill_ids": [
+          "bball_reverse_layup",
+          "bball_layup_left",
+          "bball_layup_right",
+          "bball_mikan_finish",
+          "bball_two_hand_finish",
+          "bball_eurostep_finish"
+        ],
+        "available_catalog_drills_for_conditions": 8,
+        "coverage_status": "covered",
+        "explanation": "Pokryte w bieżącym tygodniu (6 przypisanych wystąpień)."
+      },
+      {
+        "skill_key": "ball_handling",
+        "label": "Ball handling — kontrola piłki",
+        "effective_priority": 6,
+        "is_top_3": true,
+        "is_high_priority": true,
+        "covered_in_weekly_schedule": true,
+        "scheduled_drill_count": 6,
+        "scheduled_drill_ids": [
+          "bball_betweenlegs_walk",
+          "bball_ball_handler_oneball",
+          "bball_combo_one_hand",
+          "bball_firststep_cones",
+          "bball_hesitation_cone",
+          "bball_behindback_stationary"
+        ],
+        "available_catalog_drills_for_conditions": 11,
+        "coverage_status": "covered",
+        "explanation": "Pokryte w bieżącym tygodniu (6 przypisanych wystąpień)."
+      },
+      {
+        "skill_key": "passing_playmaking",
+        "label": "Passing & Playmaking — podania i kreowanie gry",
+        "effective_priority": 6,
+        "is_top_3": false,
+        "is_high_priority": true,
+        "covered_in_weekly_schedule": true,
+        "scheduled_drill_count": 2,
+        "scheduled_drill_ids": [
+          "bball_chest_pass_wall",
+          "bball_bounce_read"
+        ],
+        "available_catalog_drills_for_conditions": 5,
+        "coverage_status": "covered",
+        "explanation": "Pokryte w bieżącym tygodniu (2 przypisanych wystąpień)."
+      },
+      {
+        "skill_key": "defense",
+        "label": "Obrona indywidualna",
+        "effective_priority": 5,
+        "is_top_3": false,
+        "is_high_priority": false,
+        "covered_in_weekly_schedule": false,
+        "scheduled_drill_count": 0,
+        "scheduled_drill_ids": [],
+        "available_catalog_drills_for_conditions": 8,
+        "coverage_status": "low_priority_not_scheduled",
+        "explanation": "Priorytet poniżej progu aktywnej puli (>= 6) lub poza top 3 — pominięty na rzecz wyższych priorytetów."
+      },
+      {
+        "skill_key": "athleticism",
+        "label": "Atletyka — szybkość, dynamika, wyskok i zmiana kierunku",
+        "effective_priority": 5,
+        "is_top_3": false,
+        "is_high_priority": false,
+        "covered_in_weekly_schedule": false,
+        "scheduled_drill_count": 0,
+        "scheduled_drill_ids": [],
+        "available_catalog_drills_for_conditions": 7,
+        "coverage_status": "low_priority_not_scheduled",
+        "explanation": "Priorytet poniżej progu aktywnej puli (>= 6) lub poza top 3 — pominięty na rzecz wyższych priorytetów."
+      },
+      {
+        "skill_key": "decision_pressure",
+        "label": "Decyzyjność i gra pod presją",
+        "effective_priority": 6,
+        "is_top_3": false,
+        "is_high_priority": true,
+        "covered_in_weekly_schedule": true,
+        "scheduled_drill_count": 1,
+        "scheduled_drill_ids": [
+          "bball_live_finishing_read"
+        ],
+        "available_catalog_drills_for_conditions": 4,
+        "coverage_status": "covered",
+        "explanation": "Pokryte w bieżącym tygodniu (1 przypisanych wystąpień)."
+      }
+    ],
+    "skill_distribution_by_week": [
+      {
+        "week": 1,
+        "data_origin": "saved_in_plan",
+        "total_drills": 23,
+        "by_skill_key": {
+          "free_throw": {
+            "label": "Rzuty wolne",
+            "count": 3
+          },
+          "midrange": {
+            "label": "Rzut z półdystansu",
+            "count": 4
+          },
+          "pullup": {
+            "label": "Rzut po koźle",
+            "count": 1
+          },
+          "finishing": {
+            "label": "Finishing — wykończenie spod kosza",
+            "count": 6
+          },
+          "ball_handling": {
+            "label": "Ball handling — kontrola piłki",
+            "count": 6
+          },
+          "passing_playmaking": {
+            "label": "Passing & Playmaking — podania i kreowanie gry",
+            "count": 2
+          },
+          "decision_pressure": {
+            "label": "Decyzyjność i gra pod presją",
+            "count": 1
+          }
+        }
+      }
+    ],
+    "skill_assignment_note": "Generator nie zapisuje osobnego pola matched_skill_key przy każdym drillu w plan_json; powiązanie drill -> kategoria umiejętności w raporcie jest odtwarzane deterministycznie z kanonicznej kategorii drilla i _SKILL_META.",
+    "provenance": {
+      "saved_in_plan": "Pola plan_info, generator_inputs.saved_in_plan, priorities i scheduled_occurrences pochodzą z zapisanego rekordu planu (plan_json).",
+      "enriched_from_current_catalog": "Pełne opisy, instrukcje, sprzęt, błędy i warianty w selected_drills pochodzą z aktualnego katalogu app/sports/drills.py.",
+      "current_db_state": "execution_summary i current_user_profile_context odczytano z aktualnego stanu bazy (bez modyfikacji danych)."
+    }
+  }
+}

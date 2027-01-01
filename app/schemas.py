@@ -932,3 +932,13 @@ class BasketballDevPlanUpdateRequest(BaseModel):
 class BasketballDevPlanAdaptationDecisionRequest(BaseModel):
     note: Optional[str] = Field(default=None, max_length=500)
 
+
+class BasketballDevPlanDrillPatchRequest(BaseModel):
+    activity_id: str = Field(..., min_length=1, max_length=120)
+    drill_index: int = Field(default=0, ge=0, le=50)
+    drill_id: Optional[str] = Field(default=None, max_length=120)
+    variant: Optional[str] = Field(default=None, max_length=32)
+    sets: Optional[str] = Field(default=None, max_length=64)
+    repetitions: Optional[str] = Field(default=None, max_length=120)
+    estimated_duration_minutes: Optional[int] = Field(default=None, ge=1, le=120)
+    replace_with_drill_id: Optional[str] = Field(default=None, max_length=120)
