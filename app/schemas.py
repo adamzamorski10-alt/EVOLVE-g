@@ -911,6 +911,7 @@ class BasketballDevPlanGenerateRequest(BaseModel):
     horizon_weeks: Optional[int] = Field(default=None, ge=4, le=8)
     primary_goal: Optional[str] = Field(default=None, max_length=240)
     priority_overrides: Optional[list[str]] = None
+    priority_ratings: Optional[dict[str, int]] = None
     preferred_locations: Optional[list[str]] = None
     day_modes: Optional[dict[str, str]] = None
     day_activities: Optional[dict[str, list[BasketballDayActivityInput]]] = None
@@ -920,6 +921,7 @@ class BasketballDevPlanUpdateRequest(BaseModel):
     primary_goal: Optional[str] = Field(default=None, min_length=1, max_length=240)
     current_week: Optional[int] = Field(default=None, ge=1, le=8)
     priority_overrides: Optional[list[str]] = None
+    priority_ratings: Optional[dict[str, int]] = None
     five_on_five_note: Optional[dict[str, str]] = None
     day_activities: Optional[dict[str, list[BasketballDayActivityInput]]] = None
 

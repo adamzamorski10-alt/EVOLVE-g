@@ -43622,7 +43622,24 @@
     _bballWizardCtx = ctx;
     var cfg = ctx.configuration_summary || {};
     var proposed = Array.isArray(ctx.proposed_priorities) ? ctx.proposed_priorities : [];
-    var skills = Array.isArray(ctx.available_skills) ? ctx.available_skills : [];
+    var profileItems = Array.isArray(ctx.priority_profile) && ctx.priority_profile.length
+      ? ctx.priority_profile
+      : (Array.isArray(ctx.available_skills) ? ctx.available_skills.map(function (s) {
+          return {
+            skill_key: s.skill_key,
+            label: s.label,
+            description: s.description || '',
+            metrics: s.metrics || '',
+            recommended_priority: 5,
+            user_priority: 5,
+            is_manual_override: false,
+            is_unassessed: true,
+            confidence: 'nieoceniona',
+            sources: [],
+            rationale: 'Brak danych — wartość bazowa.',
+            available_drills_count: 1
+          };
+        }) : []);
     var gaps = Array.isArray(ctx.data_gaps) ? ctx.data_gaps : [];
     var warnings = Array.isArray(ctx.reliability_warnings) ? ctx.reliability_warnings : [];
     var dataSources = Array.isArray(ctx.data_sources) ? ctx.data_sources : [];
@@ -43630,17 +43647,47 @@
     var weekdays = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
     _bballWizardActivities = _bballInitActivityMapFromPlan(_bballActiveDevPlan && _bballActiveDevPlan.plan, cfg);
 
-    var prioritySelects = [0, 1, 2].map(function (idx) {
-      var defKey = (proposed[idx] && proposed[idx].skill_key) || (skills[idx] && skills[idx].skill_key) || '';
-      var rationale = (proposed[idx] && proposed[idx].rationale) || '';
-      var opts = skills.map(function (s) {
-        return '<option value="' + _basketballEscape(s.skill_key) + '"' + (s.skill_key === defKey ? ' selected' : '') + '>' + _basketballEscape(s.label) + '</option>';
-      }).join('');
-      return '<div class="rounded-2xl p-3 space-y-1.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">' +
-        '<label class="block text-[10px] font-bold uppercase tracking-wider text-cyan-300">Priorytet #' + (idx + 1) +
-        '<select data-bball-priority-idx="' + idx + '" class="mt-1.5 w-full rounded-xl px-2.5 py-2 text-xs text-white" style="background:#0f172a;border:1px solid rgba(255,255,255,.14);">' + opts + '</select></label>' +
-        (rationale ? '<p class="text-[11px] text-gray-400">' + _basketballEscape(rationale) + '</p>' : '') +
-        '</div>';
+    var priorityCards = profileItems.map(function (item) {
+      var sk = item.skill_key || '';
+      var recVal = Number(item.recommended_priority || 5);
+      var usrVal = Number(item.user_priority || recVal);
+      var isManual = Boolean(item.is_manual_override) || (usrVal !== recVal);
+      var conf = item.confidence || 'nieoceniona';
+      var confBadgeStyle = conf === 'wysoka'
+        ? 'background:rgba(16,185,129,.16);color:#6ee7b7;'
+        : (conf === 'średnia'
+          ? 'background:rgba(0,229,255,.14);color:#67e8f9;'
+          : (conf === 'nieoceniona'
+            ? 'background:rgba(148,163,184,.16);color:#cbd5e1;'
+            : 'background:rgba(245,158,11,.16);color:#fcd34d;'));
+      var sourcesList = Array.isArray(item.sources) ? item.sources : [];
+      var noDrillsWarn = (item.available_drills_count === 0)
+        ? '<p class="text-[11px] text-amber-300">⚠️ Brak pasujących drillów w katalogu dla obecnych warunków.</p>'
+        : '';
+
+      return '<div class="rounded-2xl p-4 space-y-2.5" data-bball-priority-card="' + _basketballEscape(sk) + '" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);">' +
+        '<div class="flex items-start justify-between gap-2">' +
+        '<div>' +
+        '<h4 class="text-xs font-extrabold text-white">' + _basketballEscape(item.label || sk) + '</h4>' +
+        (item.description ? '<p class="text-[11px] text-gray-400 mt-0.5">' + _basketballEscape(item.description) + '</p>' : '') +
+        '</div>' +
+        '<span class="rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0" style="' + confBadgeStyle + '">Pewność: ' + _basketballEscape(conf) + '</span>' +
+        '</div>' +
+        (item.metrics ? '<p class="text-[10px] text-cyan-300/90">Metryki: ' + _basketballEscape(item.metrics) + '</p>' : '') +
+        '<p class="text-[11px] text-gray-300 leading-relaxed">' + _basketballEscape(item.rationale || '') + '</p>' +
+        (sourcesList.length ? '<p class="text-[10px] text-gray-400">Źródła: ' + _basketballEscape(sourcesList.join(' · ')) + '</p>' : '') +
+        noDrillsWarn +
+        '<div class="pt-1.5 border-t border-white/10 space-y-1.5">' +
+        '<div class="flex items-center justify-between gap-2 text-[11px]">' +
+        '<span class="text-gray-400">Propozycja systemu: <strong class="text-gray-200">' + _basketballEscape(recVal) + '/10</strong></span>' +
+        '<div class="flex items-center gap-2">' +
+        '<span data-bball-manual-badge="' + _basketballEscape(sk) + '" class="' + (isManual ? '' : 'hidden ') + 'rounded-full px-2 py-0.5 text-[9px] font-bold bg-violet-500/20 text-violet-300">Zmieniono ręcznie</span>' +
+        '<span data-bball-rating-val="' + _basketballEscape(sk) + '" class="text-xs font-extrabold text-cyan-300">' + _basketballEscape(usrVal) + '/10</span>' +
+        '</div></div>' +
+        '<div class="flex items-center gap-2">' +
+        '<input type="range" min="1" max="10" step="1" value="' + _basketballEscape(usrVal) + '" data-bball-priority-rating="' + _basketballEscape(sk) + '" data-bball-recommended="' + _basketballEscape(recVal) + '" oninput="_bballOnPriorityRatingInput(this)" class="w-full accent-cyan-400">' +
+        '<button type="button" data-bball-reset-btn="' + _basketballEscape(sk) + '" onclick="_bballResetPriorityRating(\'' + _basketballEscape(sk) + '\')" class="' + (usrVal !== recVal ? '' : 'hidden ') + 'btn-ghost px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0">Przywróć</button>' +
+        '</div></div></div>';
     }).join('');
 
     var dayModeRows = weekdays.map(function (d) {
@@ -43681,7 +43728,7 @@
       (warnings.length ? '<div class="space-y-1">' + warnings.map(function (w) { return '<p class="text-xs text-amber-200">⚠️ ' + _basketballEscape(w) + '</p>'; }).join('') + '</div>' : '') +
       (gapsHtml ? '<div class="space-y-2"><p class="text-xs font-bold text-white">Brakujące dane (plan nadal powstanie):</p><div class="grid md:grid-cols-2 gap-2">' + gapsHtml + '</div></div>' : '') +
 
-      '<div class="space-y-2"><p class="text-xs font-bold text-white">Proponowane priorytety (możesz zmienić przed generowaniem):</p><div class="grid md:grid-cols-3 gap-2.5">' + prioritySelects + '</div></div>' +
+      '<div class="space-y-2"><div class="flex items-center justify-between gap-2 flex-wrap"><p class="text-xs font-bold text-white">10 kategorii priorytetów (skala 1–10 — możesz zmienić każdą wartość ręcznie):</p><span class="text-[11px] text-gray-400">Generator wybierze top 3 obszary do harmonogramu, zachowując pełny profil.</span></div><div class="grid md:grid-cols-2 gap-3">' + priorityCards + '</div></div>' +
       '<div class="space-y-2"><p class="text-xs font-bold text-white">Harmonogram tygodnia (możesz dodać kilka aktywności jednego dnia z osobnymi godzinami):</p><div class="grid md:grid-cols-2 gap-2">' + dayModeRows + '</div></div>' +
 
       '<div id="basketballDevPlanWizardError" class="hidden text-xs text-red-300 font-semibold" role="alert"></div>' +
@@ -43689,6 +43736,26 @@
       '<button type="button" id="bballDevPlanConfirmGenerateBtn" onclick="generateBasketballDevelopmentPlan()" class="btn-neon px-5 py-2.5 rounded-xl text-xs font-bold">Wygeneruj plan rozwoju</button>' +
       '</div></section>';
   }
+
+  window._bballOnPriorityRatingInput = function (inputEl) {
+    if (!inputEl) return;
+    var sk = inputEl.getAttribute('data-bball-priority-rating');
+    var rec = Number(inputEl.getAttribute('data-bball-recommended') || 5);
+    var val = Number(inputEl.value || rec);
+    var valEl = document.querySelector('[data-bball-rating-val="' + sk + '"]');
+    var badgeEl = document.querySelector('[data-bball-manual-badge="' + sk + '"]');
+    var resetBtn = document.querySelector('[data-bball-reset-btn="' + sk + '"]');
+    if (valEl) valEl.textContent = val + '/10';
+    if (badgeEl) badgeEl.classList.toggle('hidden', val === rec);
+    if (resetBtn) resetBtn.classList.toggle('hidden', val === rec);
+  };
+
+  window._bballResetPriorityRating = function (sk) {
+    var inputEl = document.querySelector('[data-bball-priority-rating="' + sk + '"]');
+    if (!inputEl) return;
+    inputEl.value = inputEl.getAttribute('data-bball-recommended') || '5';
+    window._bballOnPriorityRatingInput(inputEl);
+  };
 
   window.openBasketballDevPlanWizard = async function () {
     _bballSetStatus('Wczytywanie danych profilu, meczów i dostępności...');
@@ -44307,13 +44374,15 @@
     var wizErr = document.getElementById('basketballDevPlanWizardError');
     if (wizErr) { wizErr.classList.add('hidden'); wizErr.textContent = ''; }
     var payload = {};
-    var prioSelects = document.querySelectorAll('[data-bball-priority-idx]');
-    if (prioSelects.length) {
-      var overrides = [];
-      prioSelects.forEach(function (sel) {
-        if (sel.value && overrides.indexOf(sel.value) === -1) overrides.push(sel.value);
+    var ratingInputs = document.querySelectorAll('[data-bball-priority-rating]');
+    if (ratingInputs.length) {
+      var ratingsMap = {};
+      ratingInputs.forEach(function (inp) {
+        var sk = inp.getAttribute('data-bball-priority-rating');
+        var val = parseInt(inp.value, 10);
+        if (sk && !isNaN(val)) ratingsMap[sk] = Math.max(1, Math.min(10, val));
       });
-      if (overrides.length) payload.priority_overrides = overrides;
+      if (Object.keys(ratingsMap).length) payload.priority_ratings = ratingsMap;
     }
     var dayActivities = _bballCollectDayActivitiesPayload('wizard');
     if (Object.keys(dayActivities).length) payload.day_activities = dayActivities;

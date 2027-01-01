@@ -22,6 +22,7 @@ def _today_warsaw() -> date:
     return datetime.now(_TZ_WARSAW).date()
 
 from app.models import (
+    AssessmentDB,
     BasketballDevelopmentPlanDB,
     BasketballGameDB,
     DailyLogDB,
@@ -46,62 +47,110 @@ WEEKDAYS_PL = [
 ]
 
 _SKILL_META: dict[str, dict[str, Any]] = {
-    "three_point": {
-        "label": "Rzut za 3 punkty i catch-and-shoot",
-        "categories": ("Rzuty za 3 punkty", "Catch and shoot", "Mechanika i powtarzalność rzutu"),
-        "default_goal": "Podnieść powtarzalność i skuteczność rzutu za 3 punkty w warunkach zbliżonych do meczu.",
-        "evaluation": "Skuteczność % w drillach rzutowych za 3 pkt (cel wg drilla) oraz transfer na próby meczowe.",
-    },
-    "midrange_pullup": {
-        "label": "Półdystans i rzut po koźle",
-        "categories": ("Półdystans", "Rzuty po koźle"),
-        "default_goal": "Zbudować stabilne zatrzymanie i rzut po koźle z półdystansu z obu stron.",
-        "evaluation": "Skuteczność rzutów po zatrzymaniu (min. 2 serie kontrolne/tyg.) i balans lewa/prawa strona.",
-    },
     "free_throw": {
-        "label": "Rzuty wolne i rutyna pod presją",
+        "label": "Rzuty wolne",
+        "description": "Powtarzalna rutyna, mechanika i skuteczność z linii rzutów wolnych również na zmęczeniu.",
         "categories": ("Rzuty wolne",),
+        "metrics": "Skuteczność % (trafienia / próby), serie bez pudła.",
         "default_goal": "Ustabilizować rutynę rzutu wolnego i skuteczność na zmęczeniu.",
         "evaluation": "Procent trafień z linii rzutów wolnych (cel >= 75-80% w seriach po 20 prób).",
     },
+    "three_point": {
+        "label": "Catch & Shoot i rzut za trzy",
+        "description": "Rzut po podaniu, przygotowanie stóp przed chwytem i powtarzalność rzutu za 3 punkty.",
+        "categories": ("Rzuty za 3 punkty", "Catch and shoot", "Mechanika i powtarzalność rzutu"),
+        "metrics": "Skuteczność % (trafienia / próby), transfer trening vs mecz.",
+        "default_goal": "Podnieść powtarzalność i skuteczność rzutu za 3 punkty po podaniu i w ruchu.",
+        "evaluation": "Skuteczność % w drillach rzutowych za 3 pkt (cel wg drilla) oraz transfer na próby meczowe.",
+    },
+    "midrange": {
+        "label": "Rzut z półdystansu",
+        "description": "Rzut z półdystansu z wyskoku, z łokcia, po zejściu bez piłki i z wyjścia z zasłon.",
+        "categories": ("Półdystans",),
+        "metrics": "Skuteczność % z półdystansu (trafienia / próby), balans lewa/prawa strona.",
+        "default_goal": "Zwiększyć skuteczność i pewność rzutów z półdystansu z obu stron boiska.",
+        "evaluation": "Skuteczność rzutów z półdystansu w seriach kontrolnych oraz w meczach.",
+    },
+    "pullup": {
+        "label": "Rzut po koźle",
+        "description": "Zatrzymanie na 1–2 tempa, separacja po koźle, floater i rzut po wyprowadzeniu piłki.",
+        "categories": ("Rzuty po koźle",),
+        "metrics": "Skuteczność % po koźle (trafienia / próby), stabilność zatrzymania.",
+        "default_goal": "Zbudować szybkie zatrzymanie i pewny rzut po koźle przeciwko cofającej się obronie.",
+        "evaluation": "Skuteczność rzutów po koźle w obu kierunkach przy zachowaniu równowagi.",
+    },
     "finishing": {
-        "label": "Wykończenia pod koszem i w kontakcie",
+        "label": "Finishing — wykończenie spod kosza",
+        "description": "Dwutakty prawą i lewą ręką, wykończenia w kontakcie, eurostep i ochrona piłki przy obręczy.",
         "categories": ("Wykończenia spod kosza", "Wykończenia kontaktowe", "Layupy prawą i lewą ręką"),
+        "metrics": "Skuteczność % wykończeń obiema rękami, jakość kontroli w kontakcie.",
         "default_goal": "Poprawić wykończenia lewą i prawą ręką oraz kontrolę piłki przy kontakcie.",
         "evaluation": "Skuteczność wykończeń obiema rękami oraz ograniczenie strat przy wejściach pod kosz.",
     },
     "ball_handling": {
-        "label": "Ball handling, zmiany tempa i pierwszy krok",
+        "label": "Ball handling — kontrola piłki",
+        "description": "Prowadzenie piłki obiema rękami, zmiany tempa, zmiany kierunku i pierwszy krok w ataku.",
         "categories": ("Ball handling", "Zmiany kierunku i tempa", "Atakowanie obrońcy i pierwszy krok"),
+        "metrics": "Czas wykonania (s), liczba błędów kontroli na serię.",
         "default_goal": "Zwiększyć pewność prowadzenia piłki słabszą ręką i szybkość zmian kierunku.",
         "evaluation": "Czas wykonania drillów kozłowania przy <= 1-2 błędach kontroli na serię.",
     },
-    "passing_decisions": {
-        "label": "Podania i podejmowanie decyzji",
-        "categories": ("Podania i podejmowanie decyzji", "Sytuacje meczowe"),
-        "default_goal": "Poprawić dokładność podań i trafność decyzji pod presją czasu.",
-        "evaluation": "Procent celnych podań i trafnych decyzji oraz redukcja strat w meczach.",
+    "passing_playmaking": {
+        "label": "Passing & Playmaking — podania i kreowanie gry",
+        "description": "Precyzja i timing podań po kozle, outlet pass, drive-and-kick oraz kreowanie przewag.",
+        "categories": ("Podania i podejmowanie decyzji",),
+        "metrics": "Celność podań %, asysty i straty w meczach (AST/TO).",
+        "default_goal": "Poprawić dokładność podań i kreowanie czystych pozycji dla partnerów.",
+        "evaluation": "Procent celnych podań w drillach oraz stosunek asyst do strat w meczach.",
     },
-    "defense_footwork": {
-        "label": "Obrona na nogach i footwork",
+    "defense": {
+        "label": "Obrona indywidualna",
+        "description": "Praca na nogach, pozycja obronna, poślizgi boczne, closeouty i obrona 1 na 1.",
         "categories": ("Obrona", "Footwork"),
+        "metrics": "Czas reakcji/pracy (s), czyste zatrzymania, przechwyty i faule w meczach.",
         "default_goal": "Poprawić pracę stóp w closeoutach, poślizgach obronnych i zatrzymaniach.",
         "evaluation": "Liczba czystych reakcji/powtórzeń oraz czas pracy obronnej bez utraty balansu.",
     },
     "athleticism": {
-        "label": "Szybkość, zwinność i przygotowanie atletyczne",
+        "label": "Atletyka — szybkość, dynamika, wyskok i zmiana kierunku",
+        "description": "Przyspieszenie, zwinność boiskowa, wyskok dosiężny oraz bezpieczna mechanika lądowania.",
         "categories": ("Szybkość i zwinność", "Wyskok i przygotowanie atletyczne"),
+        "metrics": "Czas testów szybkości/zwinności (s), wyskok dosiężny (cm), zasięg.",
         "default_goal": "Rozwijać zwinność na boisku i bezpieczną dynamikę wyskoku bez przeciążania.",
         "evaluation": "Czas testów zwinności (lane agility) oraz powtarzalna jakość lądowania i wyskoku.",
     },
+    "decision_pressure": {
+        "label": "Decyzyjność i gra pod presją",
+        "description": "Czytanie obrony na żywo, decyzje w sytuacjach meczowych i utrzymanie jakości pod presją czasu.",
+        "categories": ("Sytuacje meczowe",),
+        "metrics": "Trafność decyzji %, skuteczność pod presją vs na treningu, straty pod presją.",
+        "default_goal": "Poprawić szybkość i trafność decyzji w sytuacjach meczowych oraz pod presją obrońcy.",
+        "evaluation": "Skuteczność i liczba błędów w drillach sytuacyjnych oraz redukcja strat w meczach.",
+    },
 }
 
+_LEGACY_SKILL_ALIASES: dict[str, str] = {
+    "midrange_pullup": "midrange",
+    "passing_decisions": "passing_playmaking",
+    "defense_footwork": "defense",
+}
+
+
+def _normalize_skill_key(raw: Any) -> Optional[str]:
+    if not isinstance(raw, str):
+        return None
+    key = raw.strip()
+    if key in _SKILL_META:
+        return key
+    return _LEGACY_SKILL_ALIASES.get(key)
+
+
 _POSITION_WEIGHTS: dict[str, dict[str, float]] = {
-    "PG": {"ball_handling": 1.3, "passing_decisions": 1.3, "three_point": 1.15, "midrange_pullup": 1.1, "defense_footwork": 1.05, "free_throw": 1.0, "finishing": 1.0, "athleticism": 0.95},
-    "SG": {"three_point": 1.3, "midrange_pullup": 1.2, "ball_handling": 1.1, "finishing": 1.05, "defense_footwork": 1.05, "free_throw": 1.05, "passing_decisions": 0.95, "athleticism": 0.95},
-    "SF": {"three_point": 1.2, "finishing": 1.2, "defense_footwork": 1.15, "midrange_pullup": 1.05, "ball_handling": 1.0, "athleticism": 1.05, "passing_decisions": 0.95, "free_throw": 1.0},
-    "PF": {"finishing": 1.25, "defense_footwork": 1.2, "athleticism": 1.15, "midrange_pullup": 1.05, "free_throw": 1.05, "three_point": 0.95, "passing_decisions": 0.9, "ball_handling": 0.85},
-    "C": {"finishing": 1.3, "defense_footwork": 1.2, "athleticism": 1.15, "free_throw": 1.1, "passing_decisions": 0.95, "midrange_pullup": 0.9, "ball_handling": 0.75, "three_point": 0.75},
+    "PG": {"ball_handling": 1.25, "passing_playmaking": 1.25, "decision_pressure": 1.2, "three_point": 1.1, "pullup": 1.1, "midrange": 1.0, "defense": 1.05, "free_throw": 1.0, "finishing": 1.0, "athleticism": 0.95},
+    "SG": {"three_point": 1.25, "pullup": 1.15, "midrange": 1.15, "ball_handling": 1.1, "finishing": 1.05, "defense": 1.05, "free_throw": 1.05, "passing_playmaking": 0.95, "decision_pressure": 1.05, "athleticism": 0.95},
+    "SF": {"three_point": 1.15, "finishing": 1.2, "defense": 1.15, "midrange": 1.05, "pullup": 1.0, "ball_handling": 1.0, "athleticism": 1.05, "passing_playmaking": 0.95, "decision_pressure": 1.0, "free_throw": 1.0},
+    "PF": {"finishing": 1.25, "defense": 1.2, "athleticism": 1.15, "midrange": 1.05, "pullup": 0.95, "free_throw": 1.05, "three_point": 0.95, "passing_playmaking": 0.9, "decision_pressure": 0.95, "ball_handling": 0.85},
+    "C": {"finishing": 1.3, "defense": 1.2, "athleticism": 1.15, "free_throw": 1.1, "passing_playmaking": 0.95, "midrange": 0.95, "pullup": 0.85, "decision_pressure": 0.95, "ball_handling": 0.75, "three_point": 0.75},
 }
 
 
@@ -159,23 +208,29 @@ def _windows_overlap(win_a: Optional[dict[str, Any]], win_b: Optional[dict[str, 
 
 _FIVE_ON_FIVE_INTENTIONS: dict[str, str] = {
     "three_point": "Szukaj rzutów za 3 pkt po szybkim przemieszczeniu bez piłki i utrzymuj gotowość stóp przed podaniem.",
-    "midrange_pullup": "Obserwuj zatrzymania na 1–2 tempa i selekcję rzutu po koźle przeciwko cofającej się obronie.",
+    "midrange": "Szukaj wolnych przestrzeni w półdystansie i stabilnego wyjścia w górę bez wymuszania.",
+    "pullup": "Obserwuj zatrzymania na 1–2 tempa i selekcję rzutu po koźle przeciwko cofającej się obronie.",
     "free_throw": "Przy każdym faulu stosuj identyczną rutynę oddechu i ustawienia stóp na linii.",
     "finishing": "Zwróć uwagę na wykorzystanie słabszej ręki i ochronę piłki przy wejściach w kontakt pod koszem.",
     "ball_handling": "Kontroluj tempo kozła pod presją na całym boisku i unikaj zbędnego zatrzymywania piłki w narożnikach.",
-    "passing_decisions": "W sytuacjach pick-and-roll i po minięciu pierwszej linii szukaj najprostszego podania przed wymuszonym rzutem.",
-    "defense_footwork": "Pilnuj kontroli closeoutów bez faulu i utrzymania pozycji między piłką a koszem.",
+    "passing_playmaking": "W sytuacjach pick-and-roll i po minięciu pierwszej linii szukaj najprostszego podania przed wymuszonym rzutem.",
+    "defense": "Pilnuj kontroli closeoutów bez faulu i utrzymania pozycji między piłką a koszem.",
     "athleticism": "Utrzymuj szybki powrót do obrony po stracie lub rzucie oraz agresywne zbieranie w ataku.",
+    "decision_pressure": "Podejmuj decyzję w pierwszej sekundzie po otrzymaniu piłki i nie zatrzymuj kozła bez planu.",
 }
 
 
 def _five_on_five_intentions(priorities: list[dict[str, Any]]) -> list[str]:
-    keys = [p.get("skill_key") for p in priorities if p.get("skill_key") in _FIVE_ON_FIVE_INTENTIONS]
-    intentions = [_FIVE_ON_FIVE_INTENTIONS[k] for k in keys[:3]]
+    keys = [
+        _normalize_skill_key(p.get("skill_key"))
+        for p in priorities
+        if _normalize_skill_key(p.get("skill_key")) in _FIVE_ON_FIVE_INTENTIONS
+    ]
+    intentions = [_FIVE_ON_FIVE_INTENTIONS[k] for k in keys[:3] if k]
     if not intentions:
         intentions = [
-            _FIVE_ON_FIVE_INTENTIONS["passing_decisions"],
-            _FIVE_ON_FIVE_INTENTIONS["defense_footwork"],
+            _FIVE_ON_FIVE_INTENTIONS["passing_playmaking"],
+            _FIVE_ON_FIVE_INTENTIONS["defense"],
         ]
     return intentions
 
@@ -517,6 +572,366 @@ def _build_data_sources(
     ]
 
 
+def _evaluate_priority_profile(
+    *,
+    user: UserDB,
+    bball_profile: dict[str, Any],
+    analytics: dict[str, Any],
+    goals: list[GoalDB],
+    assessment: Optional[AssessmentDB] = None,
+    catalog: Optional[list[dict[str, Any]]] = None,
+    conditions: Optional[list[str]] = None,
+    priority_overrides: Optional[list[str]] = None,
+    priority_ratings: Optional[dict[str, int]] = None,
+    saved_manual_ratings: Optional[dict[str, int]] = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Evaluate all 10 canonical basketball categories with recommendations, confidence, and manual overrides."""
+    position = (bball_profile.get("primary_position") or user.basketball_position or "").upper()
+    weights = _POSITION_WEIGHTS.get(position, {k: 1.0 for k in _SKILL_META})
+    summary = analytics.get("summary") or {}
+    game_shooting = summary.get("game_shooting") or {}
+    training_shooting = summary.get("training_shooting") or {}
+    drills_analytics = analytics.get("drills") or {}
+    drill_items = drills_analytics.get("items") or drills_analytics.get("drills") or []
+    physical_data = analytics.get("physical") or {}
+
+    # Base neutral rating = 5; position is a soft signal (±1), never a rigid template
+    raw_ratings: dict[str, float] = {k: 5.0 for k in _SKILL_META}
+    reasons: dict[str, list[str]] = {k: [] for k in _SKILL_META}
+    sources_map: dict[str, list[str]] = {k: [] for k in _SKILL_META}
+    confidences: dict[str, str] = {k: "nieoceniona" for k in _SKILL_META}
+    has_evidence: dict[str, bool] = {k: False for k in _SKILL_META}
+
+    if position and position in _POSITION_WEIGHTS:
+        for k in _SKILL_META:
+            w = weights.get(k, 1.0)
+            if w >= 1.2:
+                raw_ratings[k] += 1.0
+                reasons[k].append(f"Pozycja {position} zwiększa zapotrzebowanie na ten element (sygnał pomocniczy).")
+                sources_map[k].append(f"Profil (pozycja {position})")
+            elif w <= 0.85:
+                raw_ratings[k] -= 0.5
+                sources_map[k].append(f"Profil (pozycja {position})")
+
+    # 1. AssessmentDB signals (only when actual numeric fields exist)
+    if assessment is not None:
+        if assessment.free_throw_pct is not None:
+            has_evidence["free_throw"] = True
+            confidences["free_throw"] = "średnia"
+            sources_map["free_throw"].append(f"Ocena umiejętności (FT {assessment.free_throw_pct:.0f}%)")
+            if assessment.free_throw_pct < 70.0:
+                raw_ratings["free_throw"] += 2.0
+                reasons["free_throw"].append(f"Ocena rzutów wolnych wynosi {assessment.free_throw_pct:.0f}% — wymaga ustabilizowania.")
+            elif assessment.free_throw_pct >= 82.0:
+                raw_ratings["free_throw"] -= 0.5
+                reasons["free_throw"].append(f"Stabilny wynik rzutów wolnych w ocenie ({assessment.free_throw_pct:.0f}%).")
+        if assessment.shooting_pct is not None:
+            has_evidence["three_point"] = True
+            has_evidence["midrange"] = True
+            confidences["three_point"] = "średnia"
+            confidences["midrange"] = "średnia"
+            sources_map["three_point"].append(f"Ocena umiejętności (rzut {assessment.shooting_pct:.0f}%)")
+            sources_map["midrange"].append(f"Ocena umiejętności (rzut {assessment.shooting_pct:.0f}%)")
+            if assessment.shooting_pct < 45.0:
+                raw_ratings["three_point"] += 1.5
+                raw_ratings["midrange"] += 1.0
+                reasons["three_point"].append(f"Ogólna skuteczność rzutowa w ocenie wynosi {assessment.shooting_pct:.0f}%.")
+                reasons["midrange"].append(f"Ogólna skuteczność rzutowa w ocenie wynosi {assessment.shooting_pct:.0f}%.")
+        if assessment.vertical_jump_cm is not None or assessment.sprint_30m_seconds is not None:
+            has_evidence["athleticism"] = True
+            confidences["athleticism"] = "średnia"
+            parts = []
+            if assessment.vertical_jump_cm is not None:
+                parts.append(f"wyskok {assessment.vertical_jump_cm:.0f} cm")
+            if assessment.sprint_30m_seconds is not None:
+                parts.append(f"sprint 30m {assessment.sprint_30m_seconds:.2f} s")
+            sources_map["athleticism"].append(f"Ocena sprawności ({', '.join(parts)})")
+            if (assessment.vertical_jump_cm is not None and assessment.vertical_jump_cm < 45.0) or (
+                assessment.sprint_30m_seconds is not None and assessment.sprint_30m_seconds > 4.6
+            ):
+                raw_ratings["athleticism"] += 1.5
+                reasons["athleticism"].append(f"Wyniki testu sprawności ({', '.join(parts)}) dają wyraźną rezerwę.")
+
+    # 2. Physical measurements (BasketballMeasurementDB)
+    meas_obs = int(physical_data.get("observations") or 0)
+    if meas_obs >= 1:
+        has_evidence["athleticism"] = True
+        confidences["athleticism"] = "wysoka" if meas_obs >= 2 else "średnia"
+        sources_map["athleticism"].append(f"Pomiary wyskoku ({meas_obs} zapis.)")
+
+    # 3. Drill results with sample size & measurement type guard
+    # Aggregate drill history per canonical category
+    cat_to_skill: dict[str, str] = {}
+    for sk, meta in _SKILL_META.items():
+        for cat in meta["categories"]:
+            cat_to_skill[cat] = sk
+
+    drill_stats_by_skill: dict[str, dict[str, Any]] = {
+        k: {"obs": 0, "attempts": 0, "pcts": [], "target_pcts": [], "result_types": set()}
+        for k in _SKILL_META
+    }
+    catalog_by_id = {d["id"]: d for d in (catalog or list_basketball_drills())}
+    for item in drill_items:
+        cat = item.get("category")
+        sk = cat_to_skill.get(str(cat or ""))
+        if not sk:
+            continue
+        hist = item.get("history") or []
+        d_info = catalog_by_id.get(item.get("drill_id") or "")
+        t_pct = d_info.get("target_pct") if d_info else None
+        for h in hist:
+            drill_stats_by_skill[sk]["obs"] += 1
+            att = int(h.get("total_attempts") or 0)
+            drill_stats_by_skill[sk]["attempts"] += att
+            if h.get("accuracy_pct") is not None:
+                drill_stats_by_skill[sk]["pcts"].append(float(h["accuracy_pct"]))
+            if t_pct is not None:
+                drill_stats_by_skill[sk]["target_pcts"].append(float(t_pct))
+            if h.get("result_type"):
+                drill_stats_by_skill[sk]["result_types"].add(str(h["result_type"]))
+
+    for sk, st in drill_stats_by_skill.items():
+        obs = st["obs"]
+        att = st["attempts"]
+        if obs == 0:
+            continue
+        # Guard: do NOT draw conclusions from a single small measurement
+        sufficient_sample = obs >= 2 or att >= 20
+        if not sufficient_sample:
+            confidences[sk] = "niska" if confidences[sk] == "nieoceniona" else confidences[sk]
+            sources_map[sk].append(f"Drille (1 mała próbka: {obs} zapis, {att} prób)")
+            reasons[sk].append("Pojedynczy, mały pomiar drillu — za mało danych, by wyciągać mocny wniosek.")
+            continue
+
+        has_evidence[sk] = True
+        confidences[sk] = "wysoka" if (obs >= 4 or att >= 50) else "średnia"
+        sources_map[sk].append(f"Drille ({obs} zapisów" + (f", {att} prób" if att else "") + ")")
+        if st["pcts"]:
+            avg_pct = sum(st["pcts"]) / len(st["pcts"])
+            avg_target = (sum(st["target_pcts"]) / len(st["target_pcts"])) if st["target_pcts"] else 65.0
+            if avg_pct < avg_target - 10.0:
+                raw_ratings[sk] += 2.0
+                reasons[sk].append(f"Średnia skuteczność w drillach to {avg_pct:.0f}% (poniżej progu {avg_target:.0f}% na {obs} zapisach).")
+            elif avg_pct >= avg_target + 5.0:
+                raw_ratings[sk] -= 0.5
+                reasons[sk].append(f"Dobra powtarzalność w drillach ({avg_pct:.0f}% vs próg {avg_target:.0f}%).")
+            else:
+                reasons[sk].append(f"Stabilne wyniki w drillach ({avg_pct:.0f}% na {obs} zapisach).")
+        else:
+            reasons[sk].append(f"Zarejestrowano {obs} sesji drillów w tej kategorii.")
+
+    # 4. Game Box Score signals (only with sufficient sample)
+    three_stats = game_shooting.get("three") or {}
+    if int(three_stats.get("attempts") or 0) >= 12 and three_stats.get("pct") is not None:
+        pct_3 = float(three_stats["pct"])
+        has_evidence["three_point"] = True
+        confidences["three_point"] = "wysoka" if int(three_stats["attempts"]) >= 25 else "średnia"
+        sources_map["three_point"].append(f"Box Score (3P {three_stats['made']}/{three_stats['attempts']})")
+        if pct_3 < 32.0:
+            raw_ratings["three_point"] += 2.5
+            reasons["three_point"].append(f"Skuteczność meczowa za 3 wynosi {pct_3}% ({three_stats['made']}/{three_stats['attempts']}) — wyraźna przestrzeń do poprawy.")
+        elif training_shooting.get("pct") and (float(training_shooting["pct"]) - pct_3) >= 18.0:
+            raw_ratings["three_point"] += 1.5
+            raw_ratings["decision_pressure"] += 2.0
+            has_evidence["decision_pressure"] = True
+            confidences["decision_pressure"] = "średnia"
+            sources_map["decision_pressure"].append("Porównanie trening vs mecz")
+            reasons["three_point"].append(f"Różnica między treningiem ({training_shooting['pct']}%) a meczem ({pct_3}%) wymaga pracy nad rzutem pod presją.")
+            reasons["decision_pressure"].append(f"Spadek skuteczności w meczu ({pct_3}% vs {training_shooting['pct']}% na treningu) wskazuje na potrzebę pracy pod presją.")
+
+    ft_stats = game_shooting.get("free_throw") or {}
+    if int(ft_stats.get("attempts") or 0) >= 10 and ft_stats.get("pct") is not None:
+        pct_ft = float(ft_stats["pct"])
+        has_evidence["free_throw"] = True
+        confidences["free_throw"] = "wysoka" if int(ft_stats["attempts"]) >= 20 else "średnia"
+        sources_map["free_throw"].append(f"Box Score (FT {ft_stats['made']}/{ft_stats['attempts']})")
+        if pct_ft < 72.0:
+            raw_ratings["free_throw"] += 2.5
+            reasons["free_throw"].append(f"Rzuty wolne w meczach na poziomie {pct_ft}% ({ft_stats['made']}/{ft_stats['attempts']}) — łatwe punkty do odzyskania.")
+
+    two_stats = game_shooting.get("two") or {}
+    if int(two_stats.get("attempts") or 0) >= 15 and two_stats.get("pct") is not None:
+        pct_2 = float(two_stats["pct"])
+        has_evidence["finishing"] = True
+        has_evidence["midrange"] = True
+        confidences["finishing"] = "średnia"
+        confidences["midrange"] = "średnia"
+        sources_map["finishing"].append(f"Box Score (2P {two_stats['made']}/{two_stats['attempts']})")
+        sources_map["midrange"].append(f"Box Score (2P {two_stats['made']}/{two_stats['attempts']})")
+        if pct_2 < 46.0:
+            raw_ratings["finishing"] += 2.0
+            raw_ratings["midrange"] += 1.5
+            raw_ratings["pullup"] += 1.0
+            reasons["finishing"].append(f"Skuteczność za 2 w meczach wynosi {pct_2}% ({two_stats['made']}/{two_stats['attempts']}).")
+            reasons["midrange"].append(f"Skuteczność za 2 w meczach wynosi {pct_2}% — warto ustabilizować rzuty z półdystansu.")
+
+    recent_games = (analytics.get("shooting") or {}).get("games") or []
+    user_game_rows = [g.get("user_stats") for g in recent_games if g.get("user_stats")]
+    if len(user_game_rows) >= 2:
+        n_g = len(user_game_rows)
+        avg_to = sum(int(r.get("turnovers") or 0) for r in user_game_rows) / n_g
+        avg_ast = sum(int(r.get("assists") or 0) for r in user_game_rows) / n_g
+        avg_stl = sum(int(r.get("steals") or 0) for r in user_game_rows) / n_g
+        avg_pf = sum(int(r.get("fouls") or 0) for r in user_game_rows) / n_g
+
+        has_evidence["ball_handling"] = True
+        has_evidence["passing_playmaking"] = True
+        has_evidence["decision_pressure"] = True
+        has_evidence["defense"] = True
+        for k_g in ("ball_handling", "passing_playmaking", "decision_pressure", "defense"):
+            if confidences[k_g] in {"nieoceniona", "niska"}:
+                confidences[k_g] = "średnia"
+            sources_map[k_g].append(f"Box Score ({n_g} mecze)")
+
+        if avg_to >= 3.0 or (avg_to > avg_ast and avg_to >= 2.0):
+            raw_ratings["ball_handling"] += 2.0
+            raw_ratings["passing_playmaking"] += 1.5
+            raw_ratings["decision_pressure"] += 2.0
+            reasons["ball_handling"].append(f"Średnio {avg_to:.1f} strat na mecz w ostatnich {n_g} spotkaniach.")
+            reasons["passing_playmaking"].append(f"Stosunek asyst ({avg_ast:.1f}) do strat ({avg_to:.1f}) wskazuje na potrzebę precyzyjniejszych podań.")
+            reasons["decision_pressure"].append(f"Średnio {avg_to:.1f} strat w {n_g} meczach — praca nad decyzjami pod presją.")
+        if avg_pf >= 3.5 or avg_stl < 0.8:
+            raw_ratings["defense"] += 1.5
+            reasons["defense"].append(f"Średnio {avg_pf:.1f} fauli i {avg_stl:.1f} przechwytów w ostatnich {n_g} meczach.")
+
+    # 5. Active user goals & profile focus
+    goal_text = " ".join(
+        f"{g.title} {g.description}".casefold()
+        for g in goals
+    ) + " " + " ".join(str(x).casefold() for x in (bball_profile.get("focus_areas") or []))
+    goal_tokens = {
+        "free_throw": ("woln", "osobist", "free throw"),
+        "three_point": ("3", "trój", "troj", "catch", "za trzy"),
+        "midrange": ("półdystans", "poldystans", "midrange", "łokieć", "lokiec"),
+        "pullup": ("po koźle", "po kozle", "pull", "floater", "zatrzyman"),
+        "finishing": ("wykończ", "wykoncz", "layup", "dwutakt", "kontakt", "kosz", "finishing"),
+        "ball_handling": ("kozł", "kozl", "handling", "dribl", "piłk", "pierwszy krok"),
+        "passing_playmaking": ("podani", "asyst", "kreowan", "playmaking"),
+        "defense": ("obron", "closeout", "footwork", "stóp", "1 na 1"),
+        "athleticism": ("wyskok", "szybk", "zwin", "kondyc", "atlet", "dynamik"),
+        "decision_pressure": ("decyzj", "presj", "meczow", "czytani"),
+    }
+    for k, tokens in goal_tokens.items():
+        if any(tok in goal_text for tok in tokens):
+            raw_ratings[k] += 1.5
+            reasons[k].append("Zgodne z zadeklarowanymi celami zawodnika.")
+            sources_map[k].append("Cele / fokus profilu")
+            if confidences[k] == "nieoceniona":
+                confidences[k] = "niska"
+
+    # Normalize manual ratings (priority_ratings > saved_manual_ratings > legacy priority_overrides)
+    effective_manual: dict[str, int] = {}
+    if saved_manual_ratings:
+        for raw_k, val in saved_manual_ratings.items():
+            nk = _normalize_skill_key(raw_k)
+            if nk and isinstance(val, (int, float)):
+                effective_manual[nk] = max(1, min(10, int(round(val))))
+
+    if priority_ratings is not None:
+        for raw_k, val in priority_ratings.items():
+            nk = _normalize_skill_key(raw_k)
+            if nk is None:
+                continue
+            try:
+                iv = int(val)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Nieprawidłowa wartość priorytetu dla {raw_k}.") from exc
+            if iv < 1 or iv > 10:
+                raise ValueError(f"Priorytet dla {nk} musi być w zakresie 1–10.")
+            effective_manual[nk] = iv
+
+    legacy_override_order: list[str] = []
+    if priority_overrides:
+        for raw_k in priority_overrides:
+            nk = _normalize_skill_key(raw_k)
+            if nk and nk not in legacy_override_order:
+                legacy_override_order.append(nk)
+                if nk not in effective_manual:
+                    effective_manual[nk] = max(8, 10 - len(legacy_override_order) + 1)
+
+    cat_list = catalog or list_basketball_drills()
+    active_conds = conditions or ["boisko"]
+
+    profile_entries: list[dict[str, Any]] = []
+    for key, meta in _SKILL_META.items():
+        rec_val = max(1, min(10, int(round(raw_ratings[key]))))
+        user_val = effective_manual.get(key, rec_val)
+        is_manual = key in effective_manual and (
+            key in (priority_ratings or {})
+            or key in (saved_manual_ratings or {})
+            or key in legacy_override_order
+        )
+        is_unassessed = not has_evidence[key]
+        if is_unassessed and confidences[key] == "nieoceniona":
+            base_msg = "Brak wystarczających danych (testów, drillów lub statystyk meczowych) — wartość bazowa, nie oznacza słabego wyniku."
+            why = (" ".join(reasons[key]) + " " + base_msg).strip() if reasons[key] else base_msg
+        else:
+            why = " ".join(reasons[key]) if reasons[key] else "Ocena na podstawie dostępnych danych profilu."
+        if is_manual:
+            why = f"Ustawiono ręcznie przez zawodnika ({user_val}/10; propozycja systemu: {rec_val}/10). {why}"
+
+        # Count matching drills in catalog for active conditions
+        cat_set = set(meta["categories"])
+        matching_drills = [d for d in cat_list if d.get("category") in cat_set]
+        compat_drills = [
+            d for d in matching_drills
+            if any(_drill_compatible_with_condition(d, c) for c in active_conds)
+        ]
+
+        profile_entries.append({
+            "skill_key": key,
+            "label": meta["label"],
+            "description": meta["description"],
+            "metrics": meta["metrics"],
+            "categories": list(meta["categories"]),
+            "recommended_priority": rec_val,
+            "user_priority": user_val,
+            "effective_priority": user_val,
+            "is_manual_override": is_manual,
+            "is_unassessed": is_unassessed,
+            "confidence": confidences[key],
+            "sources": list(dict.fromkeys(sources_map[key])),
+            "rationale": why,
+            "expected_outcome": meta["default_goal"],
+            "evaluation_criteria": meta["evaluation"],
+            "available_drills_count": len(compat_drills) if active_conds else len(matching_drills),
+            "total_catalog_drills_count": len(matching_drills),
+        })
+
+    # Sort top priorities: explicit legacy order first, then trainable/manually overridden, then highest effective_priority
+    override_rank = {k: idx for idx, k in enumerate(legacy_override_order)}
+    ranked = sorted(
+        profile_entries,
+        key=lambda e: (
+            override_rank.get(e["skill_key"], 999),
+            0 if (e["available_drills_count"] > 0 or e["is_manual_override"]) else 1,
+            -int(e["effective_priority"]),
+            0 if e["is_manual_override"] else 1,
+            -int(e["recommended_priority"]),
+            e["skill_key"],
+        ),
+    )
+
+    top_priorities: list[dict[str, Any]] = []
+    for idx, entry in enumerate(ranked[:3], start=1):
+        top_priorities.append({
+            "rank": idx,
+            "skill_key": entry["skill_key"],
+            "label": entry["label"],
+            "confidence": entry["confidence"],
+            "recommended_priority": entry["recommended_priority"],
+            "user_priority": entry["user_priority"],
+            "effective_priority": entry["effective_priority"],
+            "is_manual_override": entry["is_manual_override"],
+            "is_unassessed": entry["is_unassessed"],
+            "sources": entry["sources"],
+            "rationale": entry["rationale"],
+            "expected_outcome": entry["expected_outcome"],
+            "evaluation_criteria": entry["evaluation_criteria"],
+        })
+    return profile_entries, top_priorities
+
+
 def _select_priorities(
     *,
     user: UserDB,
@@ -524,133 +939,20 @@ def _select_priorities(
     analytics: dict[str, Any],
     goals: list[GoalDB],
     priority_overrides: Optional[list[str]] = None,
+    priority_ratings: Optional[dict[str, int]] = None,
+    saved_manual_ratings: Optional[dict[str, int]] = None,
 ) -> list[dict[str, Any]]:
-    """Deterministically rank skill priorities using position, stats, goals, and overrides."""
-    position = (bball_profile.get("primary_position") or user.basketball_position or "").upper()
-    weights = _POSITION_WEIGHTS.get(position, {k: 1.0 for k in _SKILL_META})
-    summary = analytics.get("summary") or {}
-    game_shooting = summary.get("game_shooting") or {}
-    training_shooting = summary.get("training_shooting") or {}
-    skills_list = analytics.get("skills") or []
-    skills_by_name = {str(s.get("name") or ""): s for s in skills_list}
-
-    scores: dict[str, float] = {k: 50.0 * weights.get(k, 1.0) for k in _SKILL_META}
-    reasons: dict[str, list[str]] = {k: [] for k in _SKILL_META}
-    confidences: dict[str, str] = {k: "niska" for k in _SKILL_META}
-
-    if position:
-        for k in _SKILL_META:
-            if weights.get(k, 1.0) >= 1.2:
-                reasons[k].append(f"Kluczowy obszar dla pozycji {position}.")
-
-    # Game shooting signals (only when sample >= 12 attempts)
-    three_stats = game_shooting.get("three") or {}
-    if int(three_stats.get("attempts") or 0) >= 12 and three_stats.get("pct") is not None:
-        pct_3 = float(three_stats["pct"])
-        confidences["three_point"] = "wysoka" if int(three_stats["attempts"]) >= 25 else "średnia"
-        if pct_3 < 32.0:
-            scores["three_point"] += 25.0
-            reasons["three_point"].append(f"Skuteczność meczowa za 3 wynosi {pct_3}% ({three_stats['made']}/{three_stats['attempts']}) — wyraźna przestrzeń do poprawy.")
-        elif training_shooting.get("pct") and (float(training_shooting["pct"]) - pct_3) >= 18.0:
-            scores["three_point"] += 20.0
-            reasons["three_point"].append(f"Różnica między treningiem ({training_shooting['pct']}%) a meczem ({pct_3}%) wymaga pracy nad rzutem pod presją.")
-
-    ft_stats = game_shooting.get("free_throw") or {}
-    if int(ft_stats.get("attempts") or 0) >= 10 and ft_stats.get("pct") is not None:
-        pct_ft = float(ft_stats["pct"])
-        confidences["free_throw"] = "średnia"
-        if pct_ft < 72.0:
-            scores["free_throw"] += 22.0
-            reasons["free_throw"].append(f"Rzuty wolne w meczach na poziomie {pct_ft}% ({ft_stats['made']}/{ft_stats['attempts']}) — łatwe punkty do odzyskania.")
-
-    two_stats = game_shooting.get("two") or {}
-    if int(two_stats.get("attempts") or 0) >= 15 and two_stats.get("pct") is not None:
-        pct_2 = float(two_stats["pct"])
-        confidences["finishing"] = "średnia"
-        if pct_2 < 46.0:
-            scores["finishing"] += 20.0
-            scores["midrange_pullup"] += 12.0
-            reasons["finishing"].append(f"Skuteczność za 2 w meczach wynosi {pct_2}% ({two_stats['made']}/{two_stats['attempts']}).")
-
-    # Box score turnovers / assists / defense signals from recent games
-    recent_games = (analytics.get("shooting") or {}).get("games") or []
-    user_game_rows = [g.get("user_stats") for g in recent_games if g.get("user_stats")]
-    if len(user_game_rows) >= 2:
-        avg_to = sum(int(r.get("turnovers") or 0) for r in user_game_rows) / len(user_game_rows)
-        avg_ast = sum(int(r.get("assists") or 0) for r in user_game_rows) / len(user_game_rows)
-        if avg_to >= 3.0 or (avg_to > avg_ast and avg_to >= 2.0):
-            scores["ball_handling"] += 18.0
-            scores["passing_decisions"] += 18.0
-            confidences["ball_handling"] = "średnia"
-            confidences["passing_decisions"] = "średnia"
-            reasons["ball_handling"].append(f"Średnio {avg_to:.1f} strat na mecz w ostatnich {len(user_game_rows)} spotkaniach.")
-            reasons["passing_decisions"].append(f"Stosunek asyst ({avg_ast:.1f}) do strat ({avg_to:.1f}) wskazuje na potrzebę pracy nad decyzjami pod presją.")
-
-    # Drill & skill observation gaps
-    skill_map = {
-        "Ball handling": "ball_handling",
-        "Wykończenie": "finishing",
-        "Obrona": "defense_footwork",
-        "Podania i decyzje": "passing_decisions",
-        "Wyskok i atletyka": "athleticism",
-    }
-    for s_name, s_key in skill_map.items():
-        s_obj = skills_by_name.get(s_name)
-        if s_obj and s_obj.get("sufficient"):
-            confidences[s_key] = "średnia"
-
-    # Active user goals & profile focus
-    goal_text = " ".join(
-        f"{g.title} {g.description}".casefold()
-        for g in goals
-    ) + " " + " ".join(str(x).casefold() for x in (bball_profile.get("focus_areas") or []))
-    goal_tokens = {
-        "three_point": ("3", "trój", "troj", "rzut", "shoot", "catch"),
-        "free_throw": ("woln", "osobist", "free throw"),
-        "midrange_pullup": ("półdystans", "poldystans", "pull", "koźl", "kozl"),
-        "finishing": ("wykończ", "wykoncz", "layup", "dwutakt", "kontakt", "kosz"),
-        "ball_handling": ("kozł", "kozl", "handling", "dribl", "piłk"),
-        "passing_decisions": ("podani", "decyzj", "asyst", "przegląd"),
-        "defense_footwork": ("obron", "closeout", "footwork", "stóp"),
-        "athleticism": ("wyskok", "szybk", "zwin", "kondyc", "atlet"),
-    }
-    for k, tokens in goal_tokens.items():
-        if any(tok in goal_text for tok in tokens):
-            scores[k] += 16.0
-            reasons[k].append("Zgodne z zadeklarowanymi celami zawodnika.")
-
-    # Explicit user overrides come first
-    ordered_keys: list[str] = []
-    if priority_overrides:
-        for k in priority_overrides:
-            if k in _SKILL_META and k not in ordered_keys:
-                ordered_keys.append(k)
-                reasons[k].insert(0, "Wybrane ręcznie przez zawodnika jako priorytet.")
-                scores[k] += 100.0
-
-    remaining = sorted(
-        [k for k in _SKILL_META if k not in ordered_keys],
-        key=lambda k: (-scores[k], k),
+    """Return top 3 ranked skill priorities (backward-compatible wrapper around _evaluate_priority_profile)."""
+    _, top = _evaluate_priority_profile(
+        user=user,
+        bball_profile=bball_profile,
+        analytics=analytics,
+        goals=goals,
+        priority_overrides=priority_overrides,
+        priority_ratings=priority_ratings,
+        saved_manual_ratings=saved_manual_ratings,
     )
-    ordered_keys.extend(remaining)
-    selected = ordered_keys[:3]
-
-    priorities: list[dict[str, Any]] = []
-    for idx, key in enumerate(selected, start=1):
-        meta = _SKILL_META[key]
-        why = " ".join(reasons[key]) if reasons[key] else (
-            "Dobór bazowy dla profilu zawodnika; brak jeszcze wystarczających danych meczowych lub drillowych."
-        )
-        priorities.append({
-            "rank": idx,
-            "skill_key": key,
-            "label": meta["label"],
-            "confidence": confidences[key],
-            "rationale": why,
-            "expected_outcome": meta["default_goal"],
-            "evaluation_criteria": meta["evaluation"],
-        })
-    return priorities
+    return top
 
 
 def _choose_horizon_weeks(
@@ -689,7 +991,10 @@ def _pick_drills_for_skill(
     exclude_ids: Optional[set[str]] = None,
 ) -> list[dict[str, Any]]:
     """Select concrete canonical drills matching skill categories and training condition."""
-    cats = set(_SKILL_META[skill_key]["categories"])
+    norm_key = _normalize_skill_key(skill_key) or skill_key
+    if norm_key not in _SKILL_META:
+        return []
+    cats = set(_SKILL_META[norm_key]["categories"])
     excluded = exclude_ids or set()
     candidates = [
         d for d in catalog
@@ -1001,7 +1306,7 @@ def _build_weekly_schedule(
                     primary_skill = skill_cycle[skill_idx % len(skill_cycle)]
                     secondary_skill = skill_cycle[(skill_idx + 1) % len(skill_cycle)]
                     skill_idx += 1
-                    day_cond = home_cond if (primary_skill in {"ball_handling", "defense_footwork"} and "dom" in conditions and skill_idx % 2 == 0) else court_cond
+                    day_cond = home_cond if (primary_skill in {"ball_handling", "defense"} and "dom" in conditions and skill_idx % 2 == 0) else court_cond
                     max_main = 2 if volume_multiplier >= 0.8 else 1
                     drills = _pick_drills_for_skill(
                         skill_key=primary_skill,
@@ -1204,7 +1509,7 @@ def _build_weekly_schedule(
 
             if is_pre_game:
                 # Day before game: light activation only (shooting/FT, no heavy athleticism)
-                light_skill = next((s for s in skill_cycle if s in {"free_throw", "three_point", "midrange_pullup"}), "free_throw")
+                light_skill = next((s for s in skill_cycle if s in {"free_throw", "three_point", "midrange", "pullup"}), "free_throw")
                 drills = _pick_drills_for_skill(
                     skill_key=light_skill,
                     condition=court_cond,
@@ -1230,8 +1535,13 @@ def _build_weekly_schedule(
             secondary_skill = skill_cycle[(skill_idx + 1) % len(skill_cycle)]
             skill_idx += 1
 
-            # Alternate home condition if user has both court & home and we need a home-compatible slot
-            day_cond = home_cond if (primary_skill in {"ball_handling", "defense_footwork"} and "dom" in conditions and skill_idx % 2 == 0) else court_cond
+            # Alternate home condition only if user has both court & home and the skill has home-compatible drills
+            has_home_drills = any(
+                d.get("category") in set(_SKILL_META.get(primary_skill, {}).get("categories", ()))
+                and _drill_compatible_with_condition(d, "dom")
+                for d in catalog
+            )
+            day_cond = home_cond if (primary_skill in {"ball_handling", "defense"} and "dom" in conditions and has_home_drills and skill_idx % 2 == 0) else court_cond
             max_main = 2 if volume_multiplier >= 0.8 else 1
             drills = _pick_drills_for_skill(
                 skill_key=primary_skill,
@@ -1241,19 +1551,6 @@ def _build_weekly_schedule(
                 difficulty_bias=difficulty_bias,
                 exclude_ids=used_drill_ids,
             )
-            if not drills and day_cond == "dom":
-                for fallback_skill in ("ball_handling", "defense_footwork", "athleticism"):
-                    drills = _pick_drills_for_skill(
-                        skill_key=fallback_skill,
-                        condition="dom",
-                        catalog=catalog,
-                        max_drills=max_main,
-                        difficulty_bias=difficulty_bias,
-                        exclude_ids=used_drill_ids,
-                    )
-                    if drills:
-                        primary_skill = fallback_skill
-                        break
             if not drills:
                 drills = _pick_drills_for_skill(
                     skill_key=primary_skill,
@@ -1287,9 +1584,13 @@ def _build_weekly_schedule(
                 "team_practice_window": t_win,
                 "drills": drills,
                 "notes": (
-                    "Objętość zmniejszona automatycznie z uwagi na aktualną regenerację."
-                    if constraint != "none"
-                    else f"Warunki: {day_cond}. Zapisz wyniki drillów po sesji, aby uruchomić adaptację tygodniową."
+                    f"Brak pasujących drillów z kategorii „{_SKILL_META[primary_skill]['label']}” dla warunków: {day_cond}. Zmień lokalizację lub dodaj własny drill w bibliotece."
+                    if not drills
+                    else (
+                        "Objętość zmniejszona automatycznie z uwagi na aktualną regenerację."
+                        if constraint != "none"
+                        else f"Warunki: {day_cond}. Zapisz wyniki drillów po sesji, aby uruchomić adaptację tygodniową."
+                    )
                 ),
             })
             continue
@@ -1350,6 +1651,8 @@ def generate_basketball_development_plan(
     horizon_weeks: Optional[int] = None,
     primary_goal: Optional[str] = None,
     priority_overrides: Optional[list[str]] = None,
+    priority_ratings: Optional[dict[str, int]] = None,
+    saved_manual_ratings: Optional[dict[str, int]] = None,
     preferred_locations: Optional[list[str]] = None,
     day_modes: Optional[dict[str, str]] = None,
     day_activities: Optional[dict[str, Any]] = None,
@@ -1360,6 +1663,12 @@ def generate_basketball_development_plan(
     bball_profile = user.get_dict("basketball_profile_json")
     analytics = build_basketball_analytics(session, user.id)
     recovery = recovery_for_date(session, user.id, today)
+    latest_assessment = session.exec(
+        select(AssessmentDB)
+        .where(AssessmentDB.user_id == user.id)
+        .where(AssessmentDB.status == "completed")
+        .order_by(AssessmentDB.assessment_date.desc(), AssessmentDB.assessment_version.desc())
+    ).first()
 
     upcoming_games = list(
         session.exec(
@@ -1395,13 +1704,30 @@ def generate_basketball_development_plan(
         locations_list=locations_list,
     )
 
-    priorities = _select_priorities(
+    catalog = list_basketball_drills()
+    priority_profile, priorities = _evaluate_priority_profile(
         user=user,
         bball_profile=bball_profile,
         analytics=analytics,
         goals=goals,
+        assessment=latest_assessment,
+        catalog=catalog,
+        conditions=conditions,
         priority_overrides=priority_overrides,
+        priority_ratings=priority_ratings,
+        saved_manual_ratings=saved_manual_ratings,
     )
+    user_priority_overrides = {
+        e["skill_key"]: int(e["user_priority"])
+        for e in priority_profile
+        if e.get("is_manual_override")
+    }
+    for p in priorities:
+        prof_entry = next((e for e in priority_profile if e["skill_key"] == p["skill_key"]), None)
+        if prof_entry and prof_entry.get("available_drills_count", 0) == 0:
+            reliability_warnings.append(
+                f"Brak pasujących drillów w katalogu dla priorytetu „{p['label']}” w obecnych warunkach ({', '.join(conditions)})."
+            )
 
     chosen_weeks, horizon_reason = _choose_horizon_weeks(
         requested_weeks=horizon_weeks,
@@ -1415,7 +1741,6 @@ def generate_basketball_development_plan(
         priorities[0]["expected_outcome"] if priorities else "Systematyczny rozwój umiejętności koszykarskich."
     )
 
-    catalog = list_basketball_drills()
     weekly_schedule = _build_weekly_schedule(
         priorities=priorities,
         availability=availability,
@@ -1483,6 +1808,8 @@ def generate_basketball_development_plan(
         "day_modes": day_modes or {},
         "day_activities": serialized_day_activities,
         "priorities": priorities,
+        "priority_profile": priority_profile,
+        "user_priority_overrides": user_priority_overrides,
         "phases": phases,
         "weekly_schedule": weekly_schedule,
         "data_gaps": data_gaps,
@@ -1900,6 +2227,10 @@ def build_weekly_adaptation_proposal(
     proposed_plan["current_week"] = next_week
     proposed_plan["weekly_schedule"] = updated_schedule
     proposed_plan["last_adapted_on"] = today.isoformat()
+    if "priority_profile" in plan_payload:
+        proposed_plan["priority_profile"] = plan_payload["priority_profile"]
+    if "user_priority_overrides" in plan_payload:
+        proposed_plan["user_priority_overrides"] = plan_payload["user_priority_overrides"]
 
     return {
         "has_changes": True,
@@ -1957,11 +2288,43 @@ def build_wizard_context(
         team_days=team_days,
         locations_list=locations_list,
     )
-    proposed_priorities = _select_priorities(
+    latest_assessment = session.exec(
+        select(AssessmentDB)
+        .where(AssessmentDB.user_id == user.id)
+        .where(AssessmentDB.status == "completed")
+        .order_by(AssessmentDB.assessment_date.desc(), AssessmentDB.assessment_version.desc())
+    ).first()
+    active_plan_row = session.exec(
+        select(BasketballDevelopmentPlanDB)
+        .where(BasketballDevelopmentPlanDB.user_id == user.id)
+        .where(BasketballDevelopmentPlanDB.status == "active")
+        .order_by(BasketballDevelopmentPlanDB.updated_at.desc())
+    ).first()
+    saved_manual_ratings: dict[str, int] = {}
+    if active_plan_row is not None:
+        saved_plan = _safe_json_loads(active_plan_row.plan_json, {})
+        raw_overrides = saved_plan.get("user_priority_overrides")
+        if isinstance(raw_overrides, dict):
+            for k, v in raw_overrides.items():
+                nk = _normalize_skill_key(k)
+                if nk and isinstance(v, (int, float)):
+                    saved_manual_ratings[nk] = max(1, min(10, int(round(v))))
+        for item in saved_plan.get("priority_profile") or []:
+            if isinstance(item, dict) and item.get("is_manual_override"):
+                nk = _normalize_skill_key(item.get("skill_key"))
+                val = item.get("user_priority")
+                if nk and isinstance(val, (int, float)):
+                    saved_manual_ratings[nk] = max(1, min(10, int(round(val))))
+
+    priority_profile, proposed_priorities = _evaluate_priority_profile(
         user=user,
         bball_profile=bball_profile,
         analytics=analytics,
         goals=goals,
+        assessment=latest_assessment,
+        catalog=list_basketball_drills(),
+        conditions=conditions,
+        saved_manual_ratings=saved_manual_ratings or None,
     )
     auto_weeks, horizon_reason = _choose_horizon_weeks(
         requested_weeks=None,
@@ -2021,8 +2384,16 @@ def build_wizard_context(
             "drill_observations": "Liczba zapisanych prób i wyników drillów koszykarskich w historii.",
         },
         "proposed_priorities": proposed_priorities,
+        "priority_profile": priority_profile,
         "available_skills": [
-            {"skill_key": key, "label": meta["label"], "default_goal": meta["default_goal"]}
+            {
+                "skill_key": key,
+                "label": meta["label"],
+                "description": meta["description"],
+                "metrics": meta["metrics"],
+                "categories": list(meta["categories"]),
+                "default_goal": meta["default_goal"],
+            }
             for key, meta in _SKILL_META.items()
         ],
         "data_gaps": data_gaps,

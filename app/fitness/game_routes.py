@@ -839,20 +839,6 @@ def generate_and_save_basketball_development_plan(
     user: UserDB = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    try:
-        generated = generate_basketball_development_plan(
-            session,
-            user,
-            horizon_weeks=payload.horizon_weeks,
-            primary_goal=payload.primary_goal,
-            priority_overrides=payload.priority_overrides,
-            preferred_locations=payload.preferred_locations,
-            day_modes=payload.day_modes,
-            day_activities=payload.day_activities,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    plan_payload = generated["plan"]
     existing = list(
         session.exec(
             select(BasketballDevelopmentPlanDB)
@@ -860,6 +846,31 @@ def generate_and_save_basketball_development_plan(
             .where(BasketballDevelopmentPlanDB.status == "active")
         ).all()
     )
+    saved_manual_ratings: dict[str, int] = {}
+    if payload.priority_ratings is None and existing:
+        prev_payload = _safe_json_dict(existing[0].plan_json)
+        raw_ov = prev_payload.get("user_priority_overrides")
+        if isinstance(raw_ov, dict):
+            saved_manual_ratings.update({
+                str(k): int(v) for k, v in raw_ov.items() if isinstance(v, (int, float))
+            })
+
+    try:
+        generated = generate_basketball_development_plan(
+            session,
+            user,
+            horizon_weeks=payload.horizon_weeks,
+            primary_goal=payload.primary_goal,
+            priority_overrides=payload.priority_overrides,
+            priority_ratings=payload.priority_ratings,
+            saved_manual_ratings=saved_manual_ratings or None,
+            preferred_locations=payload.preferred_locations,
+            day_modes=payload.day_modes,
+            day_activities=payload.day_activities,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    plan_payload = generated["plan"]
     next_version = 1
     for item in existing:
         next_version = max(next_version, int(item.version or 1) + 1)
@@ -904,13 +915,23 @@ def update_basketball_development_plan(
     if not patch:
         raise HTTPException(status_code=422, detail="Nie podano zmian do zapisania.")
 
-    if "priority_overrides" in patch and patch["priority_overrides"] is not None or "day_activities" in patch and patch["day_activities"] is not None:
+    if (
+        "priority_overrides" in patch and patch["priority_overrides"] is not None
+        or "priority_ratings" in patch and patch["priority_ratings"] is not None
+        or "day_activities" in patch and patch["day_activities"] is not None
+    ):
         existing_payload = _safe_json_dict(row.plan_json)
         effective_priorities = (
             patch.get("priority_overrides")
             if "priority_overrides" in patch and patch["priority_overrides"] is not None
-            else [p.get("skill_key") for p in (existing_payload.get("priorities") or []) if p.get("skill_key")]
+            else None
         )
+        effective_ratings = (
+            patch.get("priority_ratings")
+            if "priority_ratings" in patch and patch["priority_ratings"] is not None
+            else None
+        )
+        saved_manual = existing_payload.get("user_priority_overrides") if isinstance(existing_payload.get("user_priority_overrides"), dict) else None
         effective_day_activities = (
             patch.get("day_activities")
             if "day_activities" in patch and patch["day_activities"] is not None
@@ -922,7 +943,9 @@ def update_basketball_development_plan(
                 user,
                 horizon_weeks=row.horizon_weeks,
                 primary_goal=patch.get("primary_goal") or row.primary_goal,
-                priority_overrides=effective_priorities or None,
+                priority_overrides=effective_priorities,
+                priority_ratings=effective_ratings,
+                saved_manual_ratings=saved_manual,
                 day_modes=existing_payload.get("day_modes") or None,
                 day_activities=effective_day_activities,
             )

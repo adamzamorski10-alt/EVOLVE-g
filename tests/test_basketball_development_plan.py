@@ -926,3 +926,224 @@ def test_execution_metrics_linked_session_drills_and_off_plan_separation():
     assert after["total_drill_entries"] == 1
 
 
+def test_stage2a_ten_canonical_priorities_and_recommendations():
+    """Verify all 10 canonical priorities, split categories, unassessed vs data-backed recommendations."""
+    user_id, headers = _seed_user(position="PG", availability={"days": ["Poniedziałek", "Środa"]})
+
+    # 1. Without data: all 10 categories present, unassessed categories marked explicitly
+    ctx_empty = client.get("/app/basketball/development-plan/wizard-context", headers=headers).json()
+    expected_keys = {
+        "free_throw", "three_point", "midrange", "pullup", "finishing",
+        "ball_handling", "passing_playmaking", "defense", "athleticism", "decision_pressure",
+    }
+    profile_empty = ctx_empty["priority_profile"]
+    assert {e["skill_key"] for e in profile_empty} == expected_keys
+    assert {s["skill_key"] for s in ctx_empty["available_skills"]} == expected_keys
+    by_key_empty = {e["skill_key"]: e for e in profile_empty}
+    assert by_key_empty["midrange"]["categories"] == ["Półdystans"]
+    assert by_key_empty["pullup"]["categories"] == ["Rzuty po koźle"]
+    assert by_key_empty["passing_playmaking"]["categories"] == ["Podania i podejmowanie decyzji"]
+    assert by_key_empty["decision_pressure"]["categories"] == ["Sytuacje meczowe"]
+    assert by_key_empty["free_throw"]["is_unassessed"] is True
+    assert by_key_empty["free_throw"]["confidence"] == "nieoceniona"
+
+    # 2. Single tiny drill sample must not produce high/medium confidence conclusions
+    from app.models import AssessmentDB
+    today = _today_warsaw()
+    with Session(engine) as session:
+        session.add(
+            SportAttemptDB(
+                user_id=user_id,
+                drill_id="bball_midrange_pullup",
+                result_type="shot_percentage",
+                attempt_date=today,
+                source="sport_drill",
+                category="Półdystans",
+                made=1,
+                attempts=5,
+                drill_name="Rzut po koźle z półdystansu",
+                client_id=str(uuid.uuid4()),
+            )
+        )
+        session.commit()
+
+    ctx_tiny = client.get("/app/basketball/development-plan/wizard-context", headers=headers).json()
+    mid_tiny = next(e for e in ctx_tiny["priority_profile"] if e["skill_key"] == "midrange")
+    assert mid_tiny["is_unassessed"] is True
+    assert mid_tiny["confidence"] == "niska"
+    assert "za mało danych" in mid_tiny["rationale"].casefold()
+
+    # 3. Real evidence (Assessment + Box Score + Drill sample) raises priority & confidence
+    with Session(engine) as session:
+        session.add(
+            AssessmentDB(
+                user_id=user_id,
+                assessment_version=1,
+                status="completed",
+                assessment_date=today,
+                free_throw_pct=58.0,
+                shooting_pct=40.0,
+            )
+        )
+        game = BasketballGameDB(
+            user_id=user_id,
+            opponent="Box Score Test",
+            game_date=datetime.combine(today - timedelta(days=2), datetime.min.time()),
+            status="played",
+            own_score=60,
+            opponent_score=62,
+        )
+        session.add(game)
+        session.commit()
+        session.refresh(game)
+        session.add(
+            BasketballBoxScoreDB(
+                game_id=game.id,
+                user_id=user_id,
+                team_side="own",
+                team_name="Own",
+                row_index=0,
+                is_user=True,
+                player_name="Player",
+                points=12,
+                ftm=5,
+                fta=12,
+                three_pm=2,
+                three_pa=14,
+                two_pm=3,
+                two_pa=10,
+                def_rebounds=2,
+                off_rebounds=1,
+                rebounds=3,
+                turnovers=4,
+                assists=2,
+                blocks=0,
+                steals=1,
+                fouls=2,
+                efficiency=8,
+            )
+        )
+        session.commit()
+
+    ctx_rich = client.get("/app/basketball/development-plan/wizard-context", headers=headers).json()
+    by_key_rich = {e["skill_key"]: e for e in ctx_rich["priority_profile"]}
+    assert by_key_rich["free_throw"]["is_unassessed"] is False
+    assert by_key_rich["free_throw"]["confidence"] in {"średnia", "wysoka"}
+    assert by_key_rich["free_throw"]["recommended_priority"] >= 8
+    assert by_key_rich["three_point"]["is_unassessed"] is False
+    assert by_key_rich["three_point"]["recommended_priority"] >= 7
+    assert any("Box Score" in s for s in by_key_rich["three_point"]["sources"])
+
+
+def test_stage2a_manual_priority_ratings_persistence_and_drill_selection():
+    """Manual 1-10 ratings for all 10 categories persist across wizard, PATCH, regeneration, and guide drill selection."""
+    user_id, headers = _seed_user(
+        position="C",
+        availability={"days": ["Poniedziałek", "Środa", "Piątek"]},
+        locations=[{"id": "court", "name": "Boisko", "equipment": ["Piłka", "Kosz"]}],
+    )
+
+    # Validation rejects out-of-range rating
+    bad_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={"priority_ratings": {"midrange": 11}},
+    )
+    assert bad_res.status_code == 422
+
+    manual_ratings = {
+        "free_throw": 2,
+        "three_point": 3,
+        "midrange": 10,
+        "pullup": 9,
+        "finishing": 4,
+        "ball_handling": 3,
+        "passing_playmaking": 2,
+        "defense": 1,
+        "athleticism": 2,
+        "decision_pressure": 8,
+    }
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={"priority_ratings": manual_ratings},
+    )
+    assert gen_res.status_code == 200
+    dev_plan = gen_res.json()["development_plan"]
+    plan = dev_plan["plan"]
+
+    assert [p["skill_key"] for p in plan["priorities"]] == ["midrange", "pullup", "decision_pressure"]
+    profile_by_key = {e["skill_key"]: e for e in plan["priority_profile"]}
+    assert len(profile_by_key) == 10
+    for k, val in manual_ratings.items():
+        assert profile_by_key[k]["user_priority"] == val
+        assert profile_by_key[k]["is_manual_override"] is True
+        assert 1 <= profile_by_key[k]["recommended_priority"] <= 10
+
+    # Scheduled drills must belong strictly to the selected categories
+    allowed_cats = {"Półdystans", "Rzuty po koźle", "Sytuacje meczowe"}
+    drills = [d for day in plan["weekly_schedule"] for d in day["drills"]]
+    assert len(drills) >= 1
+    assert all(d["category"] in allowed_cats for d in drills)
+
+    # Wizard context & PATCH & regeneration without priority_ratings preserve manual choices
+    ctx_after = client.get("/app/basketball/development-plan/wizard-context", headers=headers).json()
+    ctx_by_key = {e["skill_key"]: e for e in ctx_after["priority_profile"]}
+    assert ctx_by_key["midrange"]["user_priority"] == 10
+    assert ctx_by_key["midrange"]["is_manual_override"] is True
+
+    patch_res = client.patch(
+        "/app/basketball/development-plan",
+        headers=headers,
+        json={"day_activities": {"Poniedziałek": [{"mode": "individual", "start": "18:00", "end": "19:00"}]}},
+    )
+    assert patch_res.status_code == 200
+    assert [p["skill_key"] for p in patch_res.json()["development_plan"]["plan"]["priorities"]] == [
+        "midrange", "pullup", "decision_pressure"
+    ]
+
+    regen_res = client.post("/app/basketball/development-plan/generate", headers=headers, json={})
+    assert regen_res.status_code == 200
+    assert [p["skill_key"] for p in regen_res.json()["development_plan"]["plan"]["priorities"]] == [
+        "midrange", "pullup", "decision_pressure"
+    ]
+
+    # Home-only with manual rating for category without home drills: must NOT substitute unrelated drills
+    home_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "preferred_locations": ["dom"],
+            "priority_ratings": {**manual_ratings, "free_throw": 10, "midrange": 9, "pullup": 8},
+        },
+    )
+    assert home_res.status_code == 200
+    home_plan = home_res.json()["development_plan"]["plan"]
+    assert any("Brak pasujących drillów" in w for w in home_plan.get("reliability_warnings", []))
+    home_drills = [d for day in home_plan["weekly_schedule"] for d in day["drills"]]
+    assert home_drills == []
+
+    # Legacy saved plan without priority_profile still loads cleanly
+    import json as _json
+    from app.models import BasketballDevelopmentPlanDB
+    from sqlmodel import select
+
+    with Session(engine) as session:
+        row = session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.user_id == user_id)
+            .where(BasketballDevelopmentPlanDB.status == "active")
+        ).first()
+        assert row is not None
+        raw = _json.loads(row.plan_json)
+        raw.pop("priority_profile", None)
+        raw["priorities"] = [{"rank": 1, "skill_key": "midrange_pullup", "label": "Legacy", "confidence": "niska", "rationale": "x", "expected_outcome": "y", "evaluation_criteria": "z"}]
+        row.plan_json = _json.dumps(raw, ensure_ascii=False)
+        session.add(row)
+        session.commit()
+
+    legacy_get = client.get("/app/basketball/development-plan", headers=headers)
+    assert legacy_get.status_code == 200
+    assert legacy_get.json()["has_plan"] is True
+
+
