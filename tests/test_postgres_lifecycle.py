@@ -161,3 +161,57 @@ def test_postgres_full_training_lifecycle_integration():
     assert len(read_data["sets"]) == 3
     assert [s["client_id"] for s in read_data["sets"]] == client_ids
 
+    # 8. Dane koszykarskie + pełny eksport danych na PostgreSQL
+    meas_res = client.post(
+        "/app/basketball/measurements",
+        json={
+            "date": "2026-03-01",
+            "test_run_id": f"pg-run-{unique_suffix}",
+            "measurements": [
+                {
+                    "measurement_type": "standing_reach",
+                    "value": 232.0,
+                    "unit": "cm",
+                    "client_id": f"pg-reach-{unique_suffix}",
+                }
+            ],
+        },
+        headers=headers,
+    )
+    assert meas_res.status_code == 200, f"Pomiar koszykarski: {meas_res.text}"
+
+    export_res = client.get("/app/export", headers=headers)
+    assert export_res.status_code == 200, f"Eksport danych: {export_res.text}"
+    exported = export_res.json()
+    assert exported["user_id"] == user_id
+    assert "hashed_password" not in exported.get("profile", {})
+    assert len(exported["training_sessions"]) >= 1
+    assert len(exported["training_set_results"]) == 3
+    assert len(exported["basketball_measurements"]) == 1
+
+    # 9. Usunięcie konta na PostgreSQL (weryfikacja FK i braku osieroconych rekordów)
+    del_res = client.request(
+        "DELETE",
+        "/auth/me",
+        json={"password": test_password},
+        headers=headers,
+    )
+    assert del_res.status_code == 200, f"Usunięcie konta: {del_res.text}"
+
+    with direct_engine.connect() as conn:
+        for table_name, col_name in (
+            ("users", "id"),
+            ("training_sessions", "user_id"),
+            ("training_set_results", "user_id"),
+            ("exercise_results", "user_id"),
+            ("basketball_measurements", "user_id"),
+            ("diagnostic_traces", "user_id"),
+        ):
+            remaining = conn.execute(
+                text(f"SELECT COUNT(*) FROM {table_name} WHERE {col_name} = :uid"),
+                {"uid": user_id},
+            ).scalar_one()
+            assert remaining == 0, f"Osierocone rekordy w {table_name} dla user_id={user_id}: {remaining}"
+
+    assert client.get("/auth/me", headers=headers).status_code == 401
+
