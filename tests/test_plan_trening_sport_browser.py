@@ -327,9 +327,12 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         assert int(ft_slider.input_value()) == ft_rec
         assert page.locator('[data-bball-manual-badge="free_throw"]').is_hidden()
 
-        # Set free_throw to 10 and generate plan -> modal closes, schedule view renders
-        ft_slider.fill("10")
+        # Set free_throw to 8 and three_point to 10 and generate plan -> modal closes, schedule view renders
+        ft_slider.fill("8")
         ft_slider.dispatch_event("input")
+        tp_slider = page.locator('input[data-bball-priority-rating="three_point"]')
+        tp_slider.fill("10")
+        tp_slider.dispatch_event("input")
         page.locator("#bballDevPlanConfirmGenerateBtn").click()
         modal.wait_for(state="hidden", timeout=15000)
         page.wait_for_selector("text=Struktura tygodnia i konkretne drille", timeout=15000)
@@ -387,6 +390,7 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         first_drill_card.click()
         detail_modal = page.locator("#bballPlanDrillDetailModal")
         detail_modal.wait_for(state="visible", timeout=10000)
+        detail_modal.locator("#bballDrillSaveEditBtn").wait_for(state="visible", timeout=10000)
         detail_text = detail_modal.inner_text().upper()
         assert "CEL ĆWICZENIA I ROZWIJANE UMIEJĘTNOŚCI" in detail_text
         assert "INSTRUKCJA WYKONANIA KROK PO KROKU" in detail_text
@@ -399,17 +403,26 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         detail_modal.wait_for(state="visible", timeout=10000)
         assert detail_modal.locator("#bballDrillEditSets").input_value() == "5 serii"
 
-        # 4c. Load compatible alternatives and swap drill
+        # 4c. Load compatible alternatives and swap drill (must find & swap, never skip silently)
+        orig_drill_name = detail_modal.locator("h3").inner_text().strip()
         detail_modal.locator("#bballLoadAlternativesBtn").click()
         alts_box = detail_modal.locator("#bballDrillAlternativesList")
         alts_box.wait_for(state="visible", timeout=10000)
         swap_btn = alts_box.locator("button:has-text('Zamień')").first
-        if swap_btn.count() > 0:
-            swap_btn.click()
-            detail_modal.wait_for(state="visible", timeout=10000)
+        swap_btn.wait_for(state="visible", timeout=10000)
+        assert swap_btn.count() >= 1
+        swap_btn.click()
+        page.wait_for_function(
+            "(orig) => { const h = document.querySelector('#bballPlanDrillDetailModal h3'); return h && h.textContent.trim() !== orig; }",
+            arg=orig_drill_name,
+            timeout=10000,
+        )
+        new_drill_name = detail_modal.locator("h3").inner_text().strip()
+        assert new_drill_name and new_drill_name != orig_drill_name
 
         detail_modal.locator("button:has-text('Zamknij')").first.click()
         detail_modal.wait_for(state="hidden", timeout=10000)
+        assert page.locator("#basketballDevPlanContent").locator(f"text={new_drill_name}").first.is_visible()
 
         # 5. Diagnostic export JSON & TXT buttons are visible and download valid files
         export_json_btn = page.locator("#bballDevPlanExportJsonBtn")

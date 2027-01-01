@@ -1610,9 +1610,15 @@ def _build_weekly_schedule(
                 if a["mode"] == "team_practice":
                     resolved_team_win = a["time_window"] or team_windows.get(day)
                     break
-            if resolved_team_win is None and is_team:
-                resolved_team_win = team_windows.get(day)
-                if not has_explicit_team_in_day and has_micro_in_day:
+            if resolved_team_win is None and not has_explicit_team_in_day and has_micro_in_day:
+                if is_team:
+                    resolved_team_win = team_windows.get(day)
+                else:
+                    for a in custom_list:
+                        if a["mode"] == "pre_post_micro" and isinstance(a.get("time_window"), dict) and (a.get("duration_override") or 0) > 15:
+                            resolved_team_win = a["time_window"]
+                            break
+                if is_team or resolved_team_win is not None:
                     t_dur = 90
                     if isinstance(resolved_team_win, dict):
                         s_t = _parse_time_minutes(resolved_team_win.get("start"))
