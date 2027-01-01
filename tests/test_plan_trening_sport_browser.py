@@ -278,3 +278,107 @@ def test_trening_no_plan_sport_plan_routing_and_linked_session(browser_e2e_serve
         page.wait_for_selector("#evolveBasketballExecutionModal", state="detached", timeout=10000)
     finally:
         context.close()
+
+
+def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browser_e2e_server, pw_browser):
+    """Verify Plan -> Plan sportowy modal wizard UX, accessibility, 10 priorities, error handling, and schedule-focused view."""
+    token, prof = _register_and_seed(browser_e2e_server)
+    context, page = _open_authenticated_page(pw_browser, browser_e2e_server, token, prof)
+    try:
+        # 1. Open Plan -> Plan sportowy in empty state
+        page.locator('a[data-tab="training"]').click()
+        page.wait_for_selector("#panel-trening-plan.active", timeout=10000)
+        page.locator('#planTopTabBar button:has-text("Plan sportowy")').click()
+        page.wait_for_selector("#panel-trening-sport.active", timeout=10000)
+        page.wait_for_selector("#bballDevPlanStartWizardBtn", timeout=10000)
+
+        # Open wizard modal from empty state, test 10 priorities + manual override + reset
+        page.locator("#bballDevPlanStartWizardBtn").click()
+        modal = page.locator("#basketballDevPlanModal")
+        modal.wait_for(state="visible", timeout=10000)
+        assert modal.get_attribute("role") == "dialog"
+        assert modal.get_attribute("aria-modal") == "true"
+        assert page.evaluate("() => document.body.style.overflow") == "hidden"
+        assert page.locator("[data-bball-priority-card]").count() == 10
+
+        # Empty state remains intact behind modal
+        assert page.locator("#basketballDevPlanContent #bballDevPlanStartWizardBtn").count() == 1
+
+        # Close via Escape -> returns to empty state, restores overflow
+        page.keyboard.press("Escape")
+        modal.wait_for(state="hidden", timeout=10000)
+        assert page.evaluate("() => document.body.style.overflow") == ""
+        assert page.locator("#basketballDevPlanContent #bballDevPlanStartWizardBtn").is_visible()
+
+        # Re-open, adjust a priority slider, reset it, adjust again, then generate plan
+        page.locator("#bballDevPlanBtn, #bballDevPlanStartWizardBtn").first.click()
+        modal.wait_for(state="visible", timeout=10000)
+
+        ft_slider = page.locator('input[data-bball-priority-rating="free_throw"]')
+        ft_rec = int(ft_slider.get_attribute("data-bball-recommended") or "5")
+        new_val = 10 if ft_rec != 10 else 9
+        ft_slider.fill(str(new_val))
+        ft_slider.dispatch_event("input")
+        assert page.locator('[data-bball-manual-badge="free_throw"]').is_visible()
+        assert page.locator('[data-bball-reset-btn="free_throw"]').is_visible()
+
+        # Test reset button restores recommended value
+        page.locator('[data-bball-reset-btn="free_throw"]').click()
+        assert int(ft_slider.input_value()) == ft_rec
+        assert page.locator('[data-bball-manual-badge="free_throw"]').is_hidden()
+
+        # Set free_throw to 10 and generate plan -> modal closes, schedule view renders
+        ft_slider.fill("10")
+        ft_slider.dispatch_event("input")
+        page.locator("#bballDevPlanConfirmGenerateBtn").click()
+        modal.wait_for(state="hidden", timeout=15000)
+        page.wait_for_selector("text=Struktura tygodnia i konkretne drille", timeout=15000)
+
+        # Verify Plan -> Plan sportowy does NOT render heavy dashboard cards
+        assert page.locator("#basketballDevPlanContent:has-text('Wiarygodność i brakujące dane')").count() == 0
+        assert page.locator("#basketballDevPlanContent:has-text('Priorytety umiejętności i uzasadnienie')").count() == 0
+        assert page.locator("#basketballDevPlanContent:has-text('Etapy progresji')").count() == 0
+
+        # 2. Open wizard on existing active plan: schedule remains visible behind modal, overwrite warning shown
+        page.locator("#bballDevPlanWizardBtn").click()
+        modal.wait_for(state="visible", timeout=10000)
+        assert page.locator("#basketballDevPlanContent:has-text('Struktura tygodnia i konkretne drille')").count() == 1
+        assert modal.locator("text=Wygenerowanie nowego planu zarchiwizuje obecny plan").is_visible()
+
+        # Close via close button & Cancel button
+        page.locator("#bballDevPlanModalCloseBtn").click()
+        modal.wait_for(state="hidden", timeout=10000)
+        assert page.locator("#basketballDevPlanContent:has-text('Struktura tygodnia i konkretne drille')").is_visible()
+
+        page.locator("#bballDevPlanWizardBtn").click()
+        modal.wait_for(state="visible", timeout=10000)
+        page.locator("#bballDevPlanModalCancelBtn").click()
+        modal.wait_for(state="hidden", timeout=10000)
+
+        # 3. Error on generate keeps modal open and preserves edited slider values
+        page.locator("#bballDevPlanWizardBtn").click()
+        modal.wait_for(state="visible", timeout=10000)
+        mid_slider = page.locator('input[data-bball-priority-rating="midrange"]')
+        mid_slider.fill("8")
+        mid_slider.dispatch_event("input")
+
+        def _abort_generate(route):
+            route.fulfill(
+                status=500,
+                content_type="application/json",
+                body=json.dumps({"detail": "Symulowany błąd serwera"}),
+            )
+
+        page.route("**/app/basketball/development-plan/generate", _abort_generate)
+        page.locator("#bballDevPlanConfirmGenerateBtn").click()
+        page.wait_for_selector("#basketballDevPlanWizardError:not(.hidden)", timeout=10000)
+        assert "Symulowany błąd serwera" in page.locator("#basketballDevPlanWizardError").inner_text()
+        assert modal.is_visible()
+        assert mid_slider.input_value() == "8"
+        page.unroute("**/app/basketball/development-plan/generate")
+
+        # Close cleanly
+        page.locator("#bballDevPlanModalCloseBtn").click()
+        modal.wait_for(state="hidden", timeout=10000)
+    finally:
+        context.close()

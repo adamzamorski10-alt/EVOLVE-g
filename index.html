@@ -43616,9 +43616,48 @@
     }).join('') + '</div>';
   }
 
+  var _bballModalPrevFocus = null;
+  var _bballModalEscHandler = null;
+
+  function _ensureBasketballDevPlanModal() {
+    var modal = document.getElementById('basketballDevPlanModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'basketballDevPlanModal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'basketballDevPlanModalTitle');
+    modal.className = 'hidden fixed inset-0 z-[9980] flex items-center justify-center p-4 sm:p-6';
+    modal.style.cssText = 'background:rgba(4,7,14,.84);backdrop-filter:blur(8px);';
+    modal.addEventListener('click', function (ev) {
+      if (ev.target === modal) {
+        window.closeBasketballDevPlanWizard();
+      }
+    });
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.closeBasketballDevPlanWizard = function () {
+    var modal = document.getElementById('basketballDevPlanModal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.innerHTML = '';
+    }
+    document.body.style.overflow = '';
+    if (_bballModalEscHandler) {
+      document.removeEventListener('keydown', _bballModalEscHandler);
+      _bballModalEscHandler = null;
+    }
+    if (_bballModalPrevFocus && typeof _bballModalPrevFocus.focus === 'function') {
+      try { _bballModalPrevFocus.focus(); } catch (e) {}
+    }
+    _bballModalPrevFocus = null;
+  };
+
   function _renderBasketballDevPlanWizard(ctx) {
-    var root = document.getElementById('basketballDevPlanContent');
-    if (!root || !ctx) return;
+    if (!ctx) return;
+    var modal = _ensureBasketballDevPlanModal();
     _bballWizardCtx = ctx;
     var cfg = ctx.configuration_summary || {};
     var proposed = Array.isArray(ctx.proposed_priorities) ? ctx.proposed_priorities : [];
@@ -43646,6 +43685,7 @@
     var actExp = ctx.activity_summary_explanation || {};
     var weekdays = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
     _bballWizardActivities = _bballInitActivityMapFromPlan(_bballActiveDevPlan && _bballActiveDevPlan.plan, cfg);
+    var hasActivePlan = Boolean(_bballActiveDevPlan && _bballActiveDevPlan.plan);
 
     var priorityCards = profileItems.map(function (item) {
       var sk = item.skill_key || '';
@@ -43665,11 +43705,12 @@
         ? '<p class="text-[11px] text-amber-300">⚠️ Brak pasujących drillów w katalogu dla obecnych warunków.</p>'
         : '';
 
-      return '<div class="rounded-2xl p-4 space-y-2.5" data-bball-priority-card="' + _basketballEscape(sk) + '" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);">' +
+      return '<div class="rounded-2xl p-4 space-y-2.5 flex flex-col justify-between" data-bball-priority-card="' + _basketballEscape(sk) + '" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);">' +
+        '<div class="space-y-2">' +
         '<div class="flex items-start justify-between gap-2">' +
         '<div>' +
         '<h4 class="text-xs font-extrabold text-white">' + _basketballEscape(item.label || sk) + '</h4>' +
-        (item.description ? '<p class="text-[11px] text-gray-400 mt-0.5">' + _basketballEscape(item.description) + '</p>' : '') +
+        (item.description ? '<p class="text-[11px] text-gray-400 mt-0.5 leading-snug">' + _basketballEscape(item.description) + '</p>' : '') +
         '</div>' +
         '<span class="rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0" style="' + confBadgeStyle + '">Pewność: ' + _basketballEscape(conf) + '</span>' +
         '</div>' +
@@ -43677,7 +43718,8 @@
         '<p class="text-[11px] text-gray-300 leading-relaxed">' + _basketballEscape(item.rationale || '') + '</p>' +
         (sourcesList.length ? '<p class="text-[10px] text-gray-400">Źródła: ' + _basketballEscape(sourcesList.join(' · ')) + '</p>' : '') +
         noDrillsWarn +
-        '<div class="pt-1.5 border-t border-white/10 space-y-1.5">' +
+        '</div>' +
+        '<div class="pt-2 border-t border-white/10 space-y-1.5">' +
         '<div class="flex items-center justify-between gap-2 text-[11px]">' +
         '<span class="text-gray-400">Propozycja systemu: <strong class="text-gray-200">' + _basketballEscape(recVal) + '/10</strong></span>' +
         '<div class="flex items-center gap-2">' +
@@ -43704,37 +43746,104 @@
       return '<div class="rounded-xl p-3 flex items-start justify-between gap-2" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);">' +
         '<div><p class="text-xs font-bold text-white">' + _basketballEscape(g.title) + '</p>' +
         '<p class="text-[11px] text-gray-400 mt-0.5">' + _basketballEscape(g.why) + '</p></div>' +
-        (g.nav_target ? '<button type="button" onclick="_navigateBasketballGap(\'' + _basketballEscape(g.nav_target) + '\')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">' + _basketballEscape(g.where) + '</button>' : '') +
+        (g.nav_target ? '<button type="button" onclick="closeBasketballDevPlanWizard(); _navigateBasketballGap(\'' + _basketballEscape(g.nav_target) + '\')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">' + _basketballEscape(g.where) + '</button>' : '') +
         '</div>';
     }).join('');
 
-    root.innerHTML =
-      '<section class="glass rounded-3xl p-6 space-y-6" id="basketballDevPlanWizard">' +
-      '<div class="flex items-start justify-between gap-3 flex-wrap">' +
-      '<div><p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Kreator planu rozwoju</p>' +
-      '<h3 class="text-lg font-extrabold text-white mt-0.5">Podsumowanie konfiguracji przed wygenerowaniem</h3>' +
-      '<p class="text-xs text-gray-400 mt-1">Horyzont zostanie dobrany automatycznie (' + _basketballEscape(cfg.auto_horizon_weeks || 6) + ' tyg.): ' + _basketballEscape(cfg.horizon_reason || '') + '</p></div>' +
-      '<button type="button" onclick="loadBasketballDevelopmentPlan()" class="btn-ghost px-3 py-1.5 rounded-lg text-xs font-bold">Anuluj</button>' +
+    var overwriteWarningHtml = hasActivePlan
+      ? '<div class="rounded-xl px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);">' +
+        '<span>⚠️ Masz już aktywny plan (v' + _basketballEscape(_bballActiveDevPlan.version || 1) + '). Wygenerowanie nowego planu zarchiwizuje obecny plan i zastąpi go nową wersją.</span>' +
+        '</div>'
+      : '';
+
+    modal.innerHTML =
+      '<div id="basketballDevPlanWizard" class="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-3xl overflow-hidden" style="background:#0a101b;border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 80px rgba(0,0,0,.65);">' +
+      // 1. Sticky Modal Header
+      '<div class="flex items-start justify-between gap-4 px-6 py-4 border-b border-white/10 shrink-0" style="background:rgba(255,255,255,.02);">' +
+      '<div>' +
+      '<p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Kreator planu sportowego</p>' +
+      '<h3 id="basketballDevPlanModalTitle" class="text-lg font-extrabold text-white mt-0.5">Konfiguracja planu koszykarskiego (4–8 tygodni)</h3>' +
+      '<p class="text-xs text-gray-400 mt-0.5">Horyzont zostanie dobrany automatycznie (' + _basketballEscape(cfg.auto_horizon_weeks || 6) + ' tyg.): ' + _basketballEscape(cfg.horizon_reason || '') + '</p>' +
+      '</div>' +
+      '<button type="button" id="bballDevPlanModalCloseBtn" onclick="closeBasketballDevPlanWizard()" aria-label="Zamknij kreator planu" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">✕ Zamknij</button>' +
       '</div>' +
 
-      '<div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">' +
-      '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] text-gray-400 uppercase">Pozycja</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape(cfg.position || 'Nieustawiona') + '</p></div>' +
-      '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] text-gray-400 uppercase">Warunki</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape((cfg.conditions || []).join(', ') || 'boisko') + '</p></div>' +
-      '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] text-gray-400 uppercase">Mecze / Drille</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape((cfg.played_games_count || 0) + ' meczów · ' + (cfg.drill_observations || 0) + ' drillów') + '</p><p class="text-[10px] text-gray-400 mt-1">' + _basketballEscape(actExp.played_games || 'Mecze z Box Score (30 dni) i zapisane próby drillów.') + '</p></div>' +
-      '<div class="rounded-xl p-3" style="background:rgba(255,255,255,.03);"><p class="text-[10px] text-gray-400 uppercase">Pewność danych</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape(cfg.confidence || 'niska') + '</p><p class="text-[10px] text-gray-400 mt-1">' + _basketballEscape(cfg.confidence_explanation || '') + '</p></div>' +
+      // Scrollable Modal Body
+      '<div class="p-6 overflow-y-auto space-y-6 flex-1">' +
+
+      // 2. Configuration Summary
+      '<div class="grid grid-cols-2 md:grid-cols-4 gap-3">' +
+      '<div class="rounded-xl p-3.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);"><p class="text-[10px] text-gray-400 uppercase">Pozycja</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape(cfg.position || 'Nieustawiona') + '</p></div>' +
+      '<div class="rounded-xl p-3.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);"><p class="text-[10px] text-gray-400 uppercase">Warunki</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape((cfg.conditions || []).join(', ') || 'boisko') + '</p></div>' +
+      '<div class="rounded-xl p-3.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);"><p class="text-[10px] text-gray-400 uppercase">Mecze / Drille</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape((cfg.played_games_count || 0) + ' meczów · ' + (cfg.drill_observations || 0) + ' drillów') + '</p><p class="text-[10px] text-gray-400 mt-1">' + _basketballEscape(actExp.played_games || 'Box Score (30 dni) i zapisy drillów.') + '</p></div>' +
+      '<div class="rounded-xl p-3.5" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);"><p class="text-[10px] text-gray-400 uppercase">Pewność danych</p><p class="text-sm font-bold text-white mt-0.5">' + _basketballEscape(cfg.confidence || 'niska') + '</p><p class="text-[10px] text-gray-400 mt-1">' + _basketballEscape(cfg.confidence_explanation || '') + '</p></div>' +
       '</div>' +
 
-      (dataSources.length ? '<div class="space-y-2"><p class="text-xs font-bold text-white">Źródła danych wykorzystywane przez plan:</p>' + _bballRenderDataSourcesHtml(dataSources) + '</div>' : '') +
-      (warnings.length ? '<div class="space-y-1">' + warnings.map(function (w) { return '<p class="text-xs text-amber-200">⚠️ ' + _basketballEscape(w) + '</p>'; }).join('') + '</div>' : '') +
-      (gapsHtml ? '<div class="space-y-2"><p class="text-xs font-bold text-white">Brakujące dane (plan nadal powstanie):</p><div class="grid md:grid-cols-2 gap-2">' + gapsHtml + '</div></div>' : '') +
+      // 3. Compact expandable sections for data sources & missing info
+      ((dataSources.length || gaps.length || warnings.length)
+        ? '<div class="space-y-2.5">' +
+          (dataSources.length
+            ? '<details class="rounded-2xl p-3.5" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);">' +
+              '<summary class="cursor-pointer text-xs font-bold text-white select-none">Źródła danych wykorzystywane przez plan (' + dataSources.length + ')</summary>' +
+              '<div class="mt-3">' + _bballRenderDataSourcesHtml(dataSources) + '</div>' +
+              '</details>'
+            : '') +
+          ((gaps.length || warnings.length)
+            ? '<details class="rounded-2xl p-3.5" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);">' +
+              '<summary class="cursor-pointer text-xs font-bold text-amber-200 select-none">Brakujące dane i uwagi wiarygodności (' + (gaps.length + warnings.length) + ' — plan nadal powstanie)</summary>' +
+              '<div class="mt-3 space-y-2.5">' +
+              (warnings.length ? '<div class="space-y-1">' + warnings.map(function (w) { return '<p class="text-xs text-amber-200">⚠️ ' + _basketballEscape(w) + '</p>'; }).join('') + '</div>' : '') +
+              (gapsHtml ? '<div class="grid md:grid-cols-2 gap-2">' + gapsHtml + '</div>' : '') +
+              '</div></details>'
+            : '') +
+          '</div>'
+        : '') +
 
-      '<div class="space-y-2"><div class="flex items-center justify-between gap-2 flex-wrap"><p class="text-xs font-bold text-white">10 kategorii priorytetów (skala 1–10 — możesz zmienić każdą wartość ręcznie):</p><span class="text-[11px] text-gray-400">Generator wybierze top 3 obszary do harmonogramu, zachowując pełny profil.</span></div><div class="grid md:grid-cols-2 gap-3">' + priorityCards + '</div></div>' +
-      '<div class="space-y-2"><p class="text-xs font-bold text-white">Harmonogram tygodnia (możesz dodać kilka aktywności jednego dnia z osobnymi godzinami):</p><div class="grid md:grid-cols-2 gap-2">' + dayModeRows + '</div></div>' +
+      // 4. 10 Priority Categories
+      '<div class="space-y-2.5">' +
+      '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+      '<p class="text-xs font-bold text-white">10 kategorii priorytetów (skala 1–10 — możesz zmienić każdą wartość ręcznie):</p>' +
+      '<span class="text-[11px] text-gray-400">Generator wybierze top 3 obszary do harmonogramu, zachowując pełny profil.</span>' +
+      '</div>' +
+      '<div class="grid md:grid-cols-2 gap-3">' + priorityCards + '</div>' +
+      '</div>' +
 
+      // 5. Weekly Schedule Configuration
+      '<div class="space-y-2.5">' +
+      '<p class="text-xs font-bold text-white">Harmonogram tygodnia (możesz dodać kilka aktywności jednego dnia z osobnymi godzinami):</p>' +
+      '<div class="grid md:grid-cols-2 gap-2.5">' + dayModeRows + '</div>' +
+      '</div>' +
+
+      '</div>' + // End scrollable body
+
+      // 6. Sticky Modal Footer
+      '<div class="px-6 py-4 border-t border-white/10 space-y-3 shrink-0" style="background:rgba(255,255,255,.02);">' +
+      overwriteWarningHtml +
       '<div id="basketballDevPlanWizardError" class="hidden text-xs text-red-300 font-semibold" role="alert"></div>' +
-      '<div class="flex items-center justify-end gap-2 pt-2">' +
-      '<button type="button" id="bballDevPlanConfirmGenerateBtn" onclick="generateBasketballDevelopmentPlan()" class="btn-neon px-5 py-2.5 rounded-xl text-xs font-bold">Wygeneruj plan rozwoju</button>' +
-      '</div></section>';
+      '<div class="flex items-center justify-end gap-2.5">' +
+      '<button type="button" id="bballDevPlanModalCancelBtn" onclick="closeBasketballDevPlanWizard()" class="btn-ghost px-4 py-2 rounded-xl text-xs font-bold">Anuluj</button>' +
+      '<button type="button" id="bballDevPlanConfirmGenerateBtn" onclick="generateBasketballDevelopmentPlan()" class="btn-neon px-5 py-2.5 rounded-xl text-xs font-bold">' + (hasActivePlan ? 'Wygeneruj nowy plan' : 'Wygeneruj plan rozwoju') + '</button>' +
+      '</div></div>' +
+      '</div>';
+
+    _bballModalPrevFocus = document.activeElement;
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+
+    if (_bballModalEscHandler) {
+      document.removeEventListener('keydown', _bballModalEscHandler);
+    }
+    _bballModalEscHandler = function (ev) {
+      if (ev.key === 'Escape') {
+        window.closeBasketballDevPlanWizard();
+      }
+    };
+    document.addEventListener('keydown', _bballModalEscHandler);
+
+    var closeBtn = document.getElementById('bballDevPlanModalCloseBtn');
+    if (closeBtn && typeof closeBtn.focus === 'function') {
+      closeBtn.focus();
+    }
   }
 
   window._bballOnPriorityRatingInput = function (inputEl) {
@@ -43838,26 +43947,17 @@
 
     var html = '';
 
-    // 1. Summary header card
-    html += '<section class="glass rounded-3xl p-5 space-y-4">' +
-      '<div class="flex items-start justify-between gap-4 flex-wrap">' +
-      '<div class="space-y-1.5 max-w-2xl">' +
-      '<div class="flex items-center gap-2 flex-wrap">' +
+    // 1. Compact cycle & focus bar (schedule management header — full analytics live in Sport -> Plan rozwoju)
+    var topPriorityChips = priorities.map(function (p) {
+      return '<span class="rounded-full px-2.5 py-0.5 text-[10px] font-semibold" style="background:rgba(255,255,255,.06);color:#e2e8f0;">#' + _basketballEscape(p.rank) + ' ' + _basketballEscape(p.label) + '</span>';
+    }).join('');
+    html += '<section class="glass rounded-2xl px-5 py-3.5 flex items-center justify-between gap-3 flex-wrap">' +
+      '<div class="flex items-center gap-2.5 flex-wrap">' +
       '<span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider" style="background:rgba(0,229,255,.12);color:#22d3ee;">Tydzień ' + _basketballEscape(devPlan.current_week) + ' / ' + _basketballEscape(devPlan.horizon_weeks) + '</span>' +
-      '<span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider" style="background:rgba(255,255,255,.07);color:#cbd5e1;">Pewność rekomendacji: ' + _basketballEscape(plan.confidence || 'niska') + '</span>' +
-      '<span class="text-[11px] text-gray-400">Warunki: ' + _basketballEscape((plan.conditions || []).join(', ') || 'boisko') + '</span>' +
+      '<span class="text-[11px] text-gray-400">Warunki: <strong class="text-gray-200">' + _basketballEscape((plan.conditions || []).join(', ') || 'boisko') + '</strong></span>' +
+      (topPriorityChips ? '<div class="flex items-center gap-1.5 flex-wrap">' + topPriorityChips + '</div>' : '') +
       '</div>' +
-      '<h3 class="text-lg font-extrabold text-white mt-1">' + _basketballEscape(devPlan.primary_goal || plan.primary_goal) + '</h3>' +
-      '<p class="text-xs" style="color:var(--muted);">' + _basketballEscape(plan.horizon_reason || '') + '</p>' +
-      (plan.confidence_explanation ? '<p class="text-[11px] text-gray-300 leading-relaxed">' + _basketballEscape(plan.confidence_explanation) + '</p>' : '') +
-      '</div>' +
-      '<div class="rounded-2xl px-4 py-3 min-w-[220px] max-w-[280px]" style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);">' +
-      '<p class="text-[10px] uppercase tracking-wider text-gray-400">Realizacja (7 dni)</p>' +
-      '<p class="text-xl font-extrabold text-white mt-0.5">' + _basketballEscape(exec.completed_sessions || 0) + ' / ' + _basketballEscape(exec.planned_individual_sessions || 0) + ' <span class="text-xs font-normal text-gray-400">(' + _basketballEscape(adherencePct) + ')</span></p>' +
-      '<p class="text-[11px] text-gray-400 mt-0.5">Zapisy drillów z planu: ' + _basketballEscape(exec.drill_entries || 0) + (exec.off_plan_entries ? ' · poza planem: ' + _basketballEscape(exec.off_plan_entries) : '') + '</p>' +
-      '<p class="text-[10px] text-gray-400 mt-1 leading-snug">' + _basketballEscape(actExp.planned_vs_completed || 'Liczy ukończone sesje indywidualne i mikro-prace z planu w Treningu.') + '</p>' +
-      '</div></div>' +
-      (dataSources.length ? '<div class="pt-2 border-t border-white/10 space-y-2"><p class="text-xs font-bold text-white">Źródła danych i dostępności wykorzystane w planie</p>' + _bballRenderDataSourcesHtml(dataSources) + '</div>' : '') +
+      '<button type="button" onclick="showTab(\'sport\'); switchPlanTab(\'sport\', \'rozwoj\');" class="text-[11px] font-semibold text-cyan-300 hover:underline">Pełna analiza i postępy w Sport → Plan rozwoju →</button>' +
       '</section>';
 
     // 2. Pending weekly adaptation card
@@ -43881,43 +43981,7 @@
         '</section>';
     }
 
-    // 3. Data gaps & reliability warnings
-    if (gaps.length || warnings.length) {
-      var gapsHtml = gaps.map(function (g) {
-        return '<div class="rounded-xl p-3 flex items-start justify-between gap-2" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);">' +
-          '<div><p class="text-xs font-bold text-white">' + _basketballEscape(g.title) + '</p>' +
-          '<p class="text-[11px] text-gray-400 mt-1">' + _basketballEscape(g.why) + '</p></div>' +
-          (g.nav_target ? '<button type="button" onclick="_navigateBasketballGap(\'' + _basketballEscape(g.nav_target) + '\')" class="btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">' + _basketballEscape(g.where) + '</button>' : '') +
-          '</div>';
-      }).join('');
-      var warnHtml = warnings.map(function (w) {
-        return '<p class="text-xs text-amber-200">⚠️ ' + _basketballEscape(w) + '</p>';
-      }).join('');
-      html += '<section class="glass rounded-3xl p-5 space-y-3">' +
-        '<h3 class="text-sm font-extrabold text-white">Wiarygodność i brakujące dane</h3>' +
-        (warnHtml ? '<div class="space-y-1.5">' + warnHtml + '</div>' : '') +
-        (gapsHtml ? '<div class="grid md:grid-cols-2 gap-2.5">' + gapsHtml + '</div>' : '') +
-        '</section>';
-    }
-
-    // 4. Priorities
-    html += '<section class="glass rounded-3xl p-5 space-y-3">' +
-      '<h3 class="text-sm font-extrabold text-white">Priorytety umiejętności i uzasadnienie</h3>' +
-      '<div class="grid md:grid-cols-3 gap-3">' +
-      priorities.map(function (p) {
-        return '<div class="rounded-2xl p-4 space-y-2" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">' +
-          '<div class="flex items-center justify-between gap-2">' +
-          '<span class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Priorytet #' + _basketballEscape(p.rank) + '</span>' +
-          '<span class="text-[10px] text-gray-400">pewność: ' + _basketballEscape(p.confidence) + '</span>' +
-          '</div>' +
-          '<h4 class="text-sm font-bold text-white">' + _basketballEscape(p.label) + '</h4>' +
-          '<p class="text-xs text-gray-300 leading-relaxed">' + _basketballEscape(p.rationale) + '</p>' +
-          '<p class="text-[11px] text-emerald-300">Kryterium: ' + _basketballEscape(p.evaluation_criteria) + '</p>' +
-          '</div>';
-      }).join('') +
-      '</div></section>';
-
-    // 5. Weekly schedule (grouped by weekday; supports multiple activities per day)
+    // 3. Weekly schedule (grouped by weekday; supports multiple activities per day)
     var weekdays = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
     var scheduleByDay = {};
     weekdays.forEach(function (d) { scheduleByDay[d] = []; });
@@ -44023,21 +44087,6 @@
           '</div>';
       }).join('') +
       '</div></section>';
-
-    // 6. Phases roadmap
-    if (phases.length) {
-      html += '<section class="glass rounded-3xl p-5 space-y-3">' +
-        '<h3 class="text-sm font-extrabold text-white">Etapy progresji (' + _basketballEscape(devPlan.horizon_weeks) + ' tygodni)</h3>' +
-        '<div class="grid md:grid-cols-3 gap-3">' +
-        phases.map(function (ph) {
-          return '<div class="rounded-2xl p-4" style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);">' +
-            '<p class="text-[10px] font-bold uppercase tracking-wider text-violet-300">Tygodnie ' + _basketballEscape(ph.weeks) + '</p>' +
-            '<p class="text-xs font-bold text-white mt-1">' + _basketballEscape(ph.focus) + '</p>' +
-            '<p class="text-[11px] text-gray-400 mt-1">' + _basketballEscape(ph.criteria) + '</p>' +
-            '</div>';
-        }).join('') +
-        '</div></section>';
-    }
 
     root.innerHTML = html;
     if (document.getElementById('panel-sport-rozwoj')?.classList.contains('active')) {
@@ -44373,6 +44422,12 @@
   window.generateBasketballDevelopmentPlan = async function () {
     var wizErr = document.getElementById('basketballDevPlanWizardError');
     if (wizErr) { wizErr.classList.add('hidden'); wizErr.textContent = ''; }
+    var confirmBtn = document.getElementById('bballDevPlanConfirmGenerateBtn');
+    var prevBtnText = confirmBtn ? confirmBtn.textContent : '';
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Generowanie...';
+    }
     var payload = {};
     var ratingInputs = document.querySelectorAll('[data-bball-priority-rating]');
     if (ratingInputs.length) {
@@ -44393,6 +44448,7 @@
         body: JSON.stringify(payload)
       });
       _bballScheduleEditOpen = false;
+      window.closeBasketballDevPlanWizard();
       _renderBasketballDevPlan(data.development_plan || null);
       _bballSetStatus('Plan rozwoju został zapisany.');
     } catch (error) {
@@ -44401,6 +44457,11 @@
         wizErr.classList.remove('hidden');
       }
       _bballSetStatus(error.message, true);
+    } finally {
+      if (confirmBtn && document.body.contains(confirmBtn)) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = prevBtnText;
+      }
     }
   };
 
