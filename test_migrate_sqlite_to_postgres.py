@@ -112,6 +112,14 @@ def create_synthetic_sqlite_db(
     assessments: Optional[list[dict[str, Any]]] = None,
     refresh_tokens: Optional[list[dict[str, Any]]] = None,
     sport_attempts: Optional[list[dict[str, Any]]] = None,
+    exercise_progressions: Optional[list[dict[str, Any]]] = None,
+    basketball_measurements: Optional[list[dict[str, Any]]] = None,
+    basketball_games: Optional[list[dict[str, Any]]] = None,
+    basketball_box_scores: Optional[list[dict[str, Any]]] = None,
+    basketball_development_plans: Optional[list[dict[str, Any]]] = None,
+    diagnostic_traces: Optional[list[dict[str, Any]]] = None,
+    diagnostic_trace_events: Optional[list[dict[str, Any]]] = None,
+    diagnostic_trace_input_snapshots: Optional[list[dict[str, Any]]] = None,
 ) -> None:
     """Tworzy syntetyczną bazę SQLite ze wskazanymi danymi testowymi."""
     engine = create_engine(f"sqlite:///{db_path.as_posix()}")
@@ -148,6 +156,22 @@ def create_synthetic_sqlite_db(
                 conn.execute(SQLModel.metadata.tables["refresh_tokens"].insert(), rt)
             for sa in sport_attempts or []:
                 conn.execute(SQLModel.metadata.tables["sport_attempts"].insert(), sa)
+            for ep in exercise_progressions or []:
+                conn.execute(SQLModel.metadata.tables["exercise_progressions"].insert(), ep)
+            for bm in basketball_measurements or []:
+                conn.execute(SQLModel.metadata.tables["basketball_measurements"].insert(), bm)
+            for bg in basketball_games or []:
+                conn.execute(SQLModel.metadata.tables["basketball_games"].insert(), bg)
+            for bbs in basketball_box_scores or []:
+                conn.execute(SQLModel.metadata.tables["basketball_box_scores"].insert(), bbs)
+            for bdp in basketball_development_plans or []:
+                conn.execute(SQLModel.metadata.tables["basketball_development_plans"].insert(), bdp)
+            for dt in diagnostic_traces or []:
+                conn.execute(SQLModel.metadata.tables["diagnostic_traces"].insert(), dt)
+            for dte in diagnostic_trace_events or []:
+                conn.execute(SQLModel.metadata.tables["diagnostic_trace_events"].insert(), dte)
+            for dtis in diagnostic_trace_input_snapshots or []:
+                conn.execute(SQLModel.metadata.tables["diagnostic_trace_input_snapshots"].insert(), dtis)
     engine.dispose()
 
 
@@ -873,14 +897,14 @@ def alembic_downgrade_to(pg_url: str, revision: str) -> None:
 def reset_target_for_migration_tests(pg_url: str) -> Engine:
     """Przywraca pusty cel zbudowany wyłącznie przez RZECZISTE migracje Alembic.
 
-    Dane są usuwane przez TRUNCATE (bez ręcznego DDL), a schemat jest potwierdzany
-    komendą `alembic upgrade head` — narzędzie migracji nie tworzy schematu samo.
+    Najpierw doprowadza schemat do `head` (aby wszystkie tabele z TABLE_ORDER istniały,
+    również po teście downgrade'u), a następnie czyści dane przez TRUNCATE.
     """
+    alembic_upgrade_to_head(pg_url)
     engine = create_engine(pg_url)
     truncate_list = ", ".join(TABLE_ORDER)
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE TABLE {truncate_list} RESTART IDENTITY CASCADE"))
-    alembic_upgrade_to_head(pg_url)
     return engine
 
 
@@ -1049,6 +1073,111 @@ def full_migration_fixture_rows() -> dict[str, list[dict[str, Any]]]:
             "client_id": "client-uuid-1",
             "created_at": datetime.datetime(2026, 5, 10, 18, 0),
         }],
+        "exercise_progressions": [{
+            "id": "ep-uuid-1",
+            "user_id": "user-uuid-1",
+            "exercise_key": "squat",
+            "exercise_name": "Przysiad ze sztangą",
+            "working_weight_kg": 100.0,
+            "current_reps": 8,
+            "reps_at_current_weight": 8,
+            "sessions_without_progress": 0,
+            "target_reps_min": 6,
+            "target_reps_max": 10,
+            "target_rir": 2,
+            "calibrated": 1,
+            "last_session_date": datetime.date(2026, 5, 10),
+            "deload_count": 0,
+            "created_at": datetime.datetime(2026, 5, 10, 17, 25),
+            "updated_at": datetime.datetime(2026, 5, 10, 17, 25),
+        }],
+        "basketball_measurements": [{
+            "id": "bm-uuid-1",
+            "user_id": "user-uuid-1",
+            "test_run_id": "bm-run-1",
+            "measurement_type": "standing_reach",
+            "value": 235.0,
+            "unit": "cm",
+            "measured_on": datetime.date(2026, 5, 10),
+            "source": "manual",
+            "notes": "",
+            "client_id": "bm-client-1",
+            "created_at": datetime.datetime(2026, 5, 10, 18, 5),
+        }],
+        "basketball_games": [{
+            "id": "bg-uuid-1",
+            "user_id": "user-uuid-1",
+            "opponent": "KS Rywal",
+            "game_date": datetime.datetime(2026, 5, 10, 19, 0),
+            "status": "played",
+            "own_score": 74,
+            "opponent_score": 68,
+            "opponent_observations_json": "[]",
+            "notes": "",
+            "source": "manual",
+            "client_id": "bg-client-1",
+            "created_at": datetime.datetime(2026, 5, 10, 21, 0),
+            "updated_at": datetime.datetime(2026, 5, 10, 21, 0),
+        }],
+        "basketball_box_scores": [{
+            "id": "bbs-uuid-1",
+            "user_id": "user-uuid-1",
+            "game_id": "bg-uuid-1",
+            "team_side": "own",
+            "row_index": 0,
+            "player_name": "Jan Kowalski",
+            "is_user": 1,
+            "points": 18,
+            "two_pm": 5,
+            "two_pa": 9,
+            "three_pm": 2,
+            "three_pa": 5,
+            "ftm": 2,
+            "fta": 2,
+            "def_rebounds": 4,
+            "off_rebounds": 1,
+            "rebounds": 5,
+            "assists": 4,
+            "blocks": 1,
+            "steals": 2,
+            "turnovers": 2,
+            "fouls": 2,
+            "created_at": datetime.datetime(2026, 5, 10, 21, 5),
+        }],
+        "basketball_development_plans": [{
+            "id": "bdp-uuid-1",
+            "user_id": "user-uuid-1",
+            "status": "active",
+            "version": 1,
+            "horizon_weeks": 6,
+            "current_week": 1,
+            "primary_goal": "Poprawa rzutu",
+            "plan_json": "{}",
+            "adaptation_history_json": "[]",
+            "created_at": datetime.datetime(2026, 5, 10, 21, 10),
+            "updated_at": datetime.datetime(2026, 5, 10, 21, 10),
+        }],
+        "diagnostic_traces": [{
+            "id": "dt-uuid-1",
+            "user_id": "user-uuid-1",
+            "run_id": "dt-run-1",
+            "trace_type": "generation",
+            "trace_json": "{}",
+            "created_at": datetime.datetime(2026, 5, 10, 21, 15),
+        }],
+        "diagnostic_trace_events": [{
+            "id": "dte-uuid-1",
+            "trace_id": "dt-uuid-1",
+            "stage": "select",
+            "timestamp": datetime.datetime(2026, 5, 10, 21, 16),
+            "event_json": "{}",
+        }],
+        "diagnostic_trace_input_snapshots": [{
+            "id": "dtis-uuid-1",
+            "trace_id": "dt-uuid-1",
+            "snapshot_json": "{}",
+            "created_at": datetime.datetime(2026, 5, 10, 21, 15),
+        }],
     }
 
 
@@ -1071,6 +1200,14 @@ def build_migration_source_db(db_path: Path) -> None:
         assessments=rows["assessments"],
         refresh_tokens=rows.get("refresh_tokens"),
         sport_attempts=rows.get("sport_attempts"),
+        exercise_progressions=rows.get("exercise_progressions"),
+        basketball_measurements=rows.get("basketball_measurements"),
+        basketball_games=rows.get("basketball_games"),
+        basketball_box_scores=rows.get("basketball_box_scores"),
+        basketball_development_plans=rows.get("basketball_development_plans"),
+        diagnostic_traces=rows.get("diagnostic_traces"),
+        diagnostic_trace_events=rows.get("diagnostic_trace_events"),
+        diagnostic_trace_input_snapshots=rows.get("diagnostic_trace_input_snapshots"),
     )
 
 
@@ -1190,11 +1327,12 @@ def test_postgres_integration_rejects_target_not_at_alembic_head(tmp_path):
     try:
         config = Config(str(REPO_ROOT / "alembic.ini"))
         config.set_main_option("sqlalchemy.url", pg_url)
-        command.downgrade(config, "evolve24_sport_training_schedule")
+        command.downgrade(config, "evolve40basketballdevplan")
+        report, data = run_preflight(sqlite_file, pg_url)
     finally:
         app_config.DATABASE_URL = previous_url
+        reset_target_for_migration_tests(pg_url)
 
-    report, data = run_preflight(sqlite_file, pg_url)
     assert report.success is False
     assert any(
         "alembic_version" in e or "headu" in e for e in report.errors
