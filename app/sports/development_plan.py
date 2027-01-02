@@ -1428,6 +1428,110 @@ def _resolve_difficulty_bias(user: UserDB, bball_profile: dict[str, Any]) -> str
     return "standard"
 
 
+def _derive_session_title(
+    drills: list[dict[str, Any]],
+    *,
+    fallback_skill: str,
+    priority_scores: Optional[dict[str, int]] = None,
+) -> str:
+    """Derive a session title from the actual selected drills so title always matches content."""
+    if not drills:
+        label = (_SKILL_META.get(fallback_skill) or {}).get("label") or "Rozwój indywidualny"
+        return f"Sesja indywidualna: {label}"
+
+    minutes_by_skill: dict[str, int] = {}
+    counts_by_skill: dict[str, int] = {}
+    for d in drills:
+        if not isinstance(d, dict):
+            continue
+        est = max(1, int(d.get("estimated_duration_minutes") or 5))
+        matched = _skill_keys_for_category(d.get("category"))
+        for sk in matched:
+            minutes_by_skill[sk] = minutes_by_skill.get(sk, 0) + est
+            counts_by_skill[sk] = counts_by_skill.get(sk, 0) + 1
+
+    if not minutes_by_skill:
+        label = (_SKILL_META.get(fallback_skill) or {}).get("label") or "Rozwój indywidualny"
+        return f"Sesja indywidualna: {label}"
+
+    scores = priority_scores or {}
+    ranked = sorted(
+        minutes_by_skill.keys(),
+        key=lambda sk: (
+            -minutes_by_skill[sk],
+            -counts_by_skill.get(sk, 0),
+            -int(scores.get(sk, 5)),
+            0 if sk == fallback_skill else 1,
+            sk,
+        ),
+    )
+    total_min = sum(minutes_by_skill.values())
+    dom_sk = ranked[0]
+    dom_label = (_SKILL_META.get(dom_sk) or {}).get("label") or dom_sk
+    if len(ranked) >= 2 and total_min > 0 and (minutes_by_skill[dom_sk] / total_min) < 0.55:
+        sec_sk = ranked[1]
+        sec_label = (_SKILL_META.get(sec_sk) or {}).get("label") or sec_sk
+        return f"Sesja indywidualna: {dom_label} + {sec_label}"
+    return f"Sesja indywidualna: {dom_label}"
+
+
+def _build_cycle_priority_plan(
+    *,
+    horizon_weeks: int,
+    weekly_schedule: list[dict[str, Any]],
+    priority_profile: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Build a deterministic week-by-week priority rotation plan across the 4-8 week cycle."""
+    week1_skills: list[str] = []
+    for act in weekly_schedule:
+        if not isinstance(act, dict):
+            continue
+        for d in (act.get("drills") or []):
+            if not isinstance(d, dict):
+                continue
+            for sk in _skill_keys_for_category(d.get("category")):
+                if sk not in week1_skills:
+                    week1_skills.append(sk)
+
+    high_pool = [
+        str(e["skill_key"])
+        for e in sorted(
+            priority_profile,
+            key=lambda x: (-int(x.get("effective_priority") or 0), str(x.get("skill_key") or "")),
+        )
+        if int(e.get("effective_priority") or 0) >= 6 and int(e.get("available_drills_count") or 0) > 0
+    ]
+    medium_pool = [
+        str(e["skill_key"])
+        for e in sorted(
+            priority_profile,
+            key=lambda x: (-int(x.get("effective_priority") or 0), str(x.get("skill_key") or "")),
+        )
+        if int(e.get("effective_priority") or 0) == 5 and int(e.get("available_drills_count") or 0) > 0
+    ]
+
+    weeks_plan: list[dict[str, Any]] = []
+    for wk in range(1, max(1, int(horizon_weeks)) + 1):
+        if wk == 1:
+            focus_skills = list(week1_skills)
+        else:
+            focus_skills = list(high_pool[:4])
+            if medium_pool:
+                rot_med = medium_pool[(wk - 2) % len(medium_pool)]
+                if rot_med not in focus_skills:
+                    focus_skills.append(rot_med)
+            if len(high_pool) > 4:
+                rot_high = high_pool[4 + ((wk - 2) % (len(high_pool) - 4))]
+                if rot_high not in focus_skills:
+                    focus_skills.append(rot_high)
+        weeks_plan.append({
+            "week": wk,
+            "focus_skill_keys": focus_skills,
+            "focus_labels": [(_SKILL_META.get(sk) or {}).get("label") or sk for sk in focus_skills],
+        })
+    return weeks_plan
+
+
 def _select_session_drills(
     *,
     ranked_skills: list[str],
@@ -1477,6 +1581,19 @@ def _select_session_drills(
     n_skills = len(eligible_skills)
     rotated_skills = [eligible_skills[(primary_idx + offset) % n_skills] for offset in range(n_skills)]
     top_focus_skills = rotated_skills[:min(3, len(rotated_skills))]
+
+    # When 2+ participants are available, prioritize high-priority partner/group skills (e.g. decision_pressure)
+    if participants_count >= 2 and not is_micro and not is_pre_game and priority_scores:
+        for sk in rotated_skills:
+            if int(priority_scores.get(sk) or 0) >= 6 and sk not in top_focus_skills:
+                sk_cats = set((_SKILL_META.get(sk) or {}).get("categories") or ())
+                has_partner_only = any(
+                    d.get("category") in sk_cats and int(d.get("min_participants") or 1) >= 2
+                    for d in catalog
+                )
+                if has_partner_only:
+                    top_focus_skills.insert(min(1, len(top_focus_skills)), sk)
+                    break
 
     selected: list[dict[str, Any]] = []
     selected_ids: set[str] = set()
@@ -1974,7 +2091,11 @@ def _build_weekly_schedule(
                     day_entries.append({
                         "day": day,
                         "activity_type": "individual_basketball",
-                        "title": custom_title or f"Sesja indywidualna: {_SKILL_META[primary_skill]['label']}",
+                        "title": custom_title or _derive_session_title(
+                            drills,
+                            fallback_skill=primary_skill,
+                            priority_scores=priority_scores,
+                        ),
                         "location_type": day_cond,
                         "time_window": win,
                         "duration_minutes": time_breakdown["total_estimated_minutes"] if drills else 0,
@@ -2242,7 +2363,11 @@ def _build_weekly_schedule(
             schedule.append({
                 "day": day,
                 "activity_type": "individual_basketball",
-                "title": f"Sesja indywidualna: {_SKILL_META[primary_skill]['label']}",
+                "title": _derive_session_title(
+                    drills,
+                    fallback_skill=primary_skill,
+                    priority_scores=priority_scores,
+                ),
                 "location_type": day_cond,
                 "time_window": a_win,
                 "duration_minutes": time_breakdown["total_estimated_minutes"] if drills else target_dur,
@@ -2447,6 +2572,11 @@ def generate_basketball_development_plan(
                 reliability_warnings.append(msg)
 
     phases = _build_phases(chosen_weeks, priorities)
+    cycle_priority_plan = _build_cycle_priority_plan(
+        horizon_weeks=chosen_weeks,
+        weekly_schedule=weekly_schedule,
+        priority_profile=priority_profile,
+    )
     fp = _source_fingerprint(user, priorities, chosen_weeks)
     summary = analytics.get("summary") or {}
     game_obs = int(summary.get("game_observations") or 0)
@@ -2504,6 +2634,7 @@ def generate_basketball_development_plan(
         "priority_profile": priority_profile,
         "user_priority_overrides": user_priority_overrides,
         "phases": phases,
+        "cycle_priority_plan": cycle_priority_plan,
         "weekly_schedule": weekly_schedule,
         "data_gaps": data_gaps,
         "reliability_warnings": reliability_warnings,
@@ -3408,8 +3539,24 @@ def build_basketball_plan_diagnostic_export(
         "drills": list(drills_map.values()),
     }
 
-    # E. Diagnostyka generatora + kontrola pokrycia priorytetów (w tym three_point)
+    # E. Diagnostyka generatora + kontrola pokrycia priorytetów (tydzień vs cały cykl)
     active_conds = saved_conditions or _detect_available_conditions(user, None)
+    saved_cycle_plan = reconciled_plan.get("cycle_priority_plan")
+    if not isinstance(saved_cycle_plan, list) or not saved_cycle_plan:
+        saved_cycle_plan = _build_cycle_priority_plan(
+            horizon_weeks=int(row.horizon_weeks or 6),
+            weekly_schedule=weekly_schedule,
+            priority_profile=all_priorities_report,
+        )
+    cycle_weeks_by_skill: dict[str, list[int]] = {sk: [] for sk in _SKILL_META}
+    for wk_entry in saved_cycle_plan:
+        if not isinstance(wk_entry, dict):
+            continue
+        wk_num = int(wk_entry.get("week") or 0)
+        for sk in (wk_entry.get("focus_skill_keys") or []):
+            if sk in cycle_weeks_by_skill and wk_num > 0 and wk_num not in cycle_weeks_by_skill[sk]:
+                cycle_weeks_by_skill[sk].append(wk_num)
+
     categories_without_drills: list[dict[str, Any]] = []
     priority_coverage: list[dict[str, Any]] = []
 
@@ -3419,6 +3566,7 @@ def build_basketball_plan_diagnostic_export(
         is_top = bool(p_entry.get("is_top_3"))
         is_high = eff is not None and int(eff) >= 6
         scheduled_items = skill_to_scheduled_drills.get(sk, [])
+        planned_weeks = cycle_weeks_by_skill.get(sk, [])
         cat_set = set(_SKILL_META[sk]["categories"])
         matching_catalog = [d for d in catalog if d.get("category") in cat_set]
         compat_catalog = [
@@ -3445,14 +3593,25 @@ def build_basketball_plan_diagnostic_export(
             )
         elif is_top or is_high:
             cov_status = "not_covered_budget_or_rotation"
+            cycle_note = (
+                f" Zaplanowana w rotacji na tygodnie cyklu: {', '.join(str(w) for w in planned_weeks)}."
+                if planned_weeks
+                else ""
+            )
             cov_reason = (
-                "Kategoria ma wysoki priorytet, ale nie zmieściła się w budżecie czasu lub liczbie sesji "
-                "bieżącego tygodnia (rotacja priorytetów zaczyna od najwyżej ocenionych kategorii)."
+                "Kategoria ma wysoki priorytet, ale nie zmieściła się w budżecie czasu lub dostępności uczestników "
+                f"bieżącego tygodnia.{cycle_note}"
+            )
+        elif planned_weeks:
+            cov_status = "rotated_in_cycle"
+            cov_reason = (
+                f"Kategoria celowo rotowana w cyklu (zaplanowana na tygodnie: {', '.join(str(w) for w in planned_weeks)}) "
+                "— nie jest pominięta, nie zwiększa sztucznie objętości tygodnia 1."
             )
         else:
             cov_status = "low_priority_not_scheduled"
             cov_reason = (
-                "Niższy priorytet — nie trafił do bieżącego tygodnia (może być rotowany w kolejnych tygodniach cyklu bez zwiększania objętości)."
+                "Niższy priorytet (< 5) — pominięty na rzecz wyższych priorytetów bez sztucznego zwiększania objętości."
                 if eff is not None
                 else "Brak zapisanej wartości priorytetu w starszym planie."
             )
@@ -3464,12 +3623,28 @@ def build_basketball_plan_diagnostic_export(
             "is_top_3": is_top,
             "is_high_priority": is_high,
             "covered_in_weekly_schedule": bool(scheduled_items),
+            "covered_in_cycle": bool(scheduled_items or planned_weeks),
+            "planned_cycle_weeks": planned_weeks,
             "scheduled_drill_count": len(scheduled_items),
             "scheduled_drill_ids": [item["drill_id"] for item in scheduled_items],
             "available_catalog_drills_for_conditions": len(compat_catalog),
             "coverage_status": cov_status,
             "explanation": cov_reason,
         })
+
+    cycle_coverage_summary = {
+        "cycle_weeks": int(row.horizon_weeks or 6),
+        "covered_this_week_count": sum(1 for c in priority_coverage if c["coverage_status"] == "covered"),
+        "rotated_in_cycle_count": sum(1 for c in priority_coverage if c["coverage_status"] == "rotated_in_cycle"),
+        "high_priority_not_in_week_count": sum(
+            1 for c in priority_coverage if c["is_high_priority"] and c["coverage_status"] == "not_covered_budget_or_rotation"
+        ),
+        "high_priority_skipped_count": sum(
+            1 for c in priority_coverage
+            if c["is_high_priority"] and not c["covered_in_cycle"]
+        ),
+        "cycle_priority_plan": saved_cycle_plan,
+    }
 
     skill_distribution_by_week = [
         {
@@ -3495,6 +3670,7 @@ def build_basketball_plan_diagnostic_export(
         "data_sources": reconciled_plan.get("data_sources") if isinstance(reconciled_plan.get("data_sources"), list) else [],
         "categories_without_matching_drills": categories_without_drills,
         "priority_coverage": priority_coverage,
+        "cycle_coverage_summary": cycle_coverage_summary,
         "skill_distribution_by_week": skill_distribution_by_week,
         "skill_assignment_note": (
             "Generator nie zapisuje osobnego pola matched_skill_key przy każdym drillu w plan_json; "

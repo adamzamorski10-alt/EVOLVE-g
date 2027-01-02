@@ -2248,3 +2248,80 @@ def test_tuesday_inferred_and_wednesday_pre_team_60min_window_and_time_sum():
     rep = export_res.json()
     plan_team_days = rep["generator_inputs"]["saved_in_plan"]["team_training_days_in_plan"]
     assert "Wtorek" in plan_team_days and "Środa" in plan_team_days
+
+
+def test_session_title_matches_content_and_cycle_rotation_diagnostics():
+    """Verify dominant-skill session naming, decision_pressure in 4p session, and 6-week cycle rotation diagnostics."""
+    _, headers = _seed_user(
+        position="PG",
+        team_days=[],
+        team_schedule={},
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "horizon_weeks": 6,
+            "priority_ratings": {
+                "free_throw": 8,
+                "finishing": 7,
+                "ball_handling": 6,
+                "midrange": 6,
+                "pullup": 6,
+                "passing_playmaking": 6,
+                "decision_pressure": 6,
+                "three_point": 5,
+                "defense": 5,
+                "athleticism": 5,
+            },
+            "day_participants": {
+                "Poniedziałek": 1,
+                "Wtorek": 2,
+                "Środa": 4,
+                "Piątek": 1,
+            },
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:30", "end": "18:30", "participants_count": 1}],
+                "Wtorek": [{"mode": "pre_post_micro", "start": "19:30", "end": "20:30", "participants_count": 2}],
+                "Środa": [
+                    {"mode": "individual", "start": "16:00", "end": "17:00", "participants_count": 4},
+                    {"mode": "team_practice", "start": "17:00", "end": "18:00"},
+                ],
+                "Piątek": [{"mode": "individual", "start": "17:30", "end": "18:30", "participants_count": 1}],
+                "Sobota": [{"mode": "five_on_five", "start": "11:00", "end": "12:30"}],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    plan = gen_res.json()["development_plan"]["plan"]
+    sched = plan["weekly_schedule"]
+
+    # 1. Friday (1 person solo) must NOT have title "Decyzyjność i gra pod presją" if it has 0 decision_pressure drills
+    fri = next(a for a in sched if a["day"] == "Piątek")
+    fri_cats = {d["category"] for d in fri["drills"]}
+    if "Sytuacje meczowe" not in fri_cats:
+        assert "Decyzyjność" not in fri["title"]
+
+    # 2. Wednesday (4 people) covers decision_pressure (6/10)
+    wed_ind = next(a for a in sched if a["day"] == "Środa" and a["activity_type"] == "individual_basketball")
+    assert any(d["category"] == "Sytuacje meczowe" for d in wed_ind["drills"])
+
+    # 3. 6-week cycle_priority_plan rotates medium priorities (e.g. three_point 5/10) without bloating Week 1
+    cycle_plan = plan.get("cycle_priority_plan") or []
+    assert len(cycle_plan) == 6
+    all_cycle_skills = {sk for wk in cycle_plan for sk in wk["focus_skill_keys"]}
+    assert "three_point" in all_cycle_skills
+    assert "decision_pressure" in all_cycle_skills
+
+    # 4. Diagnostics distinguish week coverage vs cycle rotation
+    export_res = client.get("/app/basketball/development-plan/export?format=json", headers=headers)
+    assert export_res.status_code == 200
+    dg = export_res.json()["generator_diagnostics"]
+    cov_by_key = {c["skill_key"]: c for c in dg["priority_coverage"]}
+    assert cov_by_key["decision_pressure"]["coverage_status"] == "covered"
+    assert cov_by_key["three_point"]["covered_in_cycle"] is True
+    if not cov_by_key["three_point"]["covered_in_weekly_schedule"]:
+        assert cov_by_key["three_point"]["coverage_status"] == "rotated_in_cycle"
+    assert dg["cycle_coverage_summary"]["cycle_weeks"] == 6
+    assert dg["cycle_coverage_summary"]["high_priority_skipped_count"] == 0
