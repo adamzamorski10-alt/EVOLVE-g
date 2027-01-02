@@ -2163,12 +2163,12 @@ def test_strict_time_windows_adjacent_team_practice_and_diagnostic_consistency()
     )
     assert len(mon["drills"]) <= 7  # strictly bounded, avoids excessive fragmentation
 
-    # 2. Wednesday individual session before team practice: moderated volume (<= 45 min, <= 3 drills) & <= 60 min
+    # 2. Wednesday individual session before team practice: moderated volume (<= 55 min, <= 5 drills) & <= 60 min
     wed_ind = next(a for a in sched if a["day"] == "Środa" and a["activity_type"] == "individual_basketball")
     wed_tb = wed_ind["time_breakdown"]
-    assert wed_ind["duration_minutes"] <= 48
+    assert wed_ind["duration_minutes"] <= 55
     assert wed_tb["total_estimated_minutes"] == wed_ind["duration_minutes"] <= 60
-    assert len(wed_ind["drills"]) <= 3
+    assert 3 <= len(wed_ind["drills"]) <= 5
     assert "trening drużynowy" in wed_ind["notes"].casefold()
 
     # 3. Diagnostic consistency: plan-level team_practice is recognized, no false "Brak wpisanych treningów drużynowych"
@@ -2189,3 +2189,62 @@ def test_strict_time_windows_adjacent_team_practice_and_diagnostic_consistency()
     for cov in rep["generator_diagnostics"]["priority_coverage"]:
         for did in cov["scheduled_drill_ids"]:
             assert did in scheduled_ids
+
+
+def test_tuesday_inferred_and_wednesday_pre_team_60min_window_and_time_sum():
+    """Production regression (2027-01-02): Tuesday micro + Wednesday 16-17 before 17-18 team practice."""
+    _, headers = _seed_user(
+        position="PG",
+        team_days=[],
+        team_schedule={},
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {
+                "free_throw": 8,
+                "finishing": 7,
+                "ball_handling": 6,
+                "midrange": 6,
+                "pullup": 6,
+                "passing_playmaking": 6,
+                "decision_pressure": 6,
+            },
+            "day_participants": {"Wtorek": 2, "Środa": 4},
+            "day_activities": {
+                "Wtorek": [{"mode": "pre_post_micro", "start": "19:30", "end": "20:30", "participants_count": 2}],
+                "Środa": [
+                    {"mode": "individual", "start": "16:00", "end": "17:00", "participants_count": 4},
+                    {"mode": "team_practice", "start": "17:00", "end": "18:00"},
+                ],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    plan = gen_res.json()["development_plan"]["plan"]
+    sched = plan["weekly_schedule"]
+
+    # Wednesday individual session: reasonable use of 60-min window before team practice, never >60, not stuck at 28 min
+    wed_ind = next(a for a in sched if a["day"] == "Środa" and a["activity_type"] == "individual_basketball")
+    wed_tb = wed_ind["time_breakdown"]
+    assert 35 <= wed_ind["duration_minutes"] <= 56
+    assert wed_tb["drills_minutes"] == sum(d["estimated_duration_minutes"] for d in wed_ind["drills"])
+    assert (
+        wed_tb["warmup_minutes"] + wed_tb["drills_minutes"] + wed_tb["transitions_minutes"] + wed_tb["cooldown_minutes"]
+        == wed_tb["total_estimated_minutes"]
+        == wed_ind["duration_minutes"]
+    )
+    assert len(wed_ind["drills"]) <= 5
+
+    # Both Wtorek and Środa must be recognized in data_sources, reliability_warnings, and diagnostic export
+    team_src = next(s for s in (plan.get("data_sources") or []) if s["key"] == "team_schedule")
+    assert team_src["is_fallback"] is False
+    assert "Wtorek" in team_src["value"] and "Środa" in team_src["value"]
+
+    export_res = client.get("/app/basketball/development-plan/export?format=json", headers=headers)
+    assert export_res.status_code == 200
+    rep = export_res.json()
+    plan_team_days = rep["generator_inputs"]["saved_in_plan"]["team_training_days_in_plan"]
+    assert "Wtorek" in plan_team_days and "Środa" in plan_team_days

@@ -331,13 +331,22 @@ def _extract_plan_team_days(
                 continue
             for it in items:
                 d_it = it.model_dump() if hasattr(it, "model_dump") else (it if isinstance(it, dict) else {})
-                if d_it.get("mode") == "team_practice":
+                mode = d_it.get("mode")
+                if mode == "team_practice":
                     win = {"start": d_it["start"], "end": d_it["end"]} if d_it.get("start") and d_it.get("end") else None
+                    _add(wd, win)
+                elif mode == "pre_post_micro":
+                    win = None
+                    if d_it.get("start") and d_it.get("end"):
+                        s_m = _parse_time_minutes(d_it["start"])
+                        e_m = _parse_time_minutes(d_it["end"])
+                        if s_m is not None and e_m is not None and (e_m - s_m) > 15:
+                            win = {"start": str(d_it["start"]), "end": str(d_it["end"])}
                     _add(wd, win)
 
     if isinstance(day_modes, dict):
         for raw_d, mode in day_modes.items():
-            if mode == "team_practice":
+            if mode in {"team_practice", "pre_post_micro"}:
                 _add(_normalize_weekday_pl(raw_d), None)
 
     return days, windows
@@ -1174,6 +1183,47 @@ def _session_time_budget(target_minutes: int, *, is_micro: bool = False) -> dict
     }
 
 
+def _compute_session_time_breakdown(
+    drills: list[dict[str, Any]],
+    *,
+    warmup_minutes: int,
+    cooldown_minutes: int,
+    target_minutes: int,
+    hard_cap_minutes: Optional[int] = None,
+) -> dict[str, Any]:
+    """Single source of truth for session time breakdown and total duration."""
+    if not drills:
+        return {
+            "warmup_minutes": 0,
+            "drills_minutes": 0,
+            "transitions_minutes": 0,
+            "cooldown_minutes": 0,
+            "total_estimated_minutes": 0,
+            "target_minutes": int(target_minutes),
+            "is_estimate": True,
+        }
+    drills_min = sum(max(1, int(d.get("estimated_duration_minutes") or 5)) for d in drills if isinstance(d, dict))
+    trans_unit = 1.0 if int(target_minutes) <= 25 else 1.5
+    transitions_min = int(round(max(0, len(drills) - 1) * trans_unit))
+    w_min = max(0, int(warmup_minutes))
+    c_min = max(0, int(cooldown_minutes))
+    if hard_cap_minutes is not None:
+        rem = max(0, int(hard_cap_minutes) - drills_min - transitions_min)
+        if (w_min + c_min) > rem:
+            w_min = min(w_min, max(0, rem - min(c_min, rem // 2)))
+            c_min = min(c_min, max(0, rem - w_min))
+    total = w_min + drills_min + transitions_min + c_min
+    return {
+        "warmup_minutes": w_min,
+        "drills_minutes": drills_min,
+        "transitions_minutes": transitions_min,
+        "cooldown_minutes": c_min,
+        "total_estimated_minutes": total,
+        "target_minutes": int(target_minutes),
+        "is_estimate": True,
+    }
+
+
 def _drill_compatible_with_participants(drill: dict[str, Any], participants_count: int) -> bool:
     """Return True if the drill can be executed with the given participant count (1..5+)."""
     count = max(1, int(participants_count or 1))
@@ -1513,28 +1563,13 @@ def _select_session_drills(
         if not added_in_pass and pass_idx >= 1:
             break
 
-    transitions_minutes = int(round(max(0, len(selected) - 1) * transition_per_drill))
-    if selected:
-        # Ensure warmup + drills + transitions + cooldown NEVER exceeds hard_cap
-        remaining_for_wrap = max(0, hard_cap - drills_minutes - transitions_minutes)
-        if (warmup_min + cooldown_min) > remaining_for_wrap:
-            warmup_min = min(warmup_min, max(0, remaining_for_wrap - min(cooldown_min, remaining_for_wrap // 2)))
-            cooldown_min = min(cooldown_min, max(0, remaining_for_wrap - warmup_min))
-        total_estimated = warmup_min + drills_minutes + transitions_minutes + cooldown_min
-    else:
-        warmup_min = 0
-        cooldown_min = 0
-        total_estimated = 0
-
-    time_breakdown = {
-        "warmup_minutes": warmup_min,
-        "drills_minutes": drills_minutes,
-        "transitions_minutes": transitions_minutes,
-        "cooldown_minutes": cooldown_min,
-        "total_estimated_minutes": total_estimated,
-        "target_minutes": hard_cap,
-        "is_estimate": True,
-    }
+    time_breakdown = _compute_session_time_breakdown(
+        selected,
+        warmup_minutes=warmup_min,
+        cooldown_minutes=cooldown_min,
+        target_minutes=hard_cap,
+        hard_cap_minutes=hard_cap,
+    )
     return selected, time_breakdown
 
 
@@ -1914,9 +1949,9 @@ def _build_weekly_schedule(
                     same_day_team = is_team or has_explicit_team_in_day
                     same_day_five = any(a["mode"] == "five_on_five" for a in custom_list)
                     hard_cap = dur_override or base_dur
-                    eff_dur = min(base_dur, 35) if (same_day_team and dur_override is None) else base_dur
+                    eff_dur = min(base_dur, 40) if (same_day_team and dur_override is None) else base_dur
                     if same_day_team or same_day_five:
-                        eff_dur = min(hard_cap, max(20, int(round(eff_dur * 0.75))))
+                        eff_dur = min(hard_cap, max(20, int(round(eff_dur * 0.85))))
                     target_dur = max(15, int(round(eff_dur * volume_multiplier))) if (constraint != "none" or volume_multiplier < 1.0) else eff_dur
                     target_dur = min(target_dur, hard_cap)
                     eff_bias = ("standard" if difficulty_bias == "harder" else difficulty_bias) if (same_day_team or same_day_five) else difficulty_bias
@@ -1931,7 +1966,7 @@ def _build_weekly_schedule(
                         participants_count=part_count,
                         priority_scores=priority_scores,
                         hard_max_minutes=hard_cap,
-                        max_drills_override=3 if (same_day_team or same_day_five) else None,
+                        max_drills_override=5 if (same_day_team or same_day_five) else None,
                     )
                     skill_idx += 1
                     for d in drills:
@@ -2185,7 +2220,7 @@ def _build_weekly_schedule(
             )
             day_cond = home_cond if (primary_skill in {"ball_handling", "defense"} and "dom" in conditions and has_home_drills and skill_idx % 2 == 1) else court_cond
             part_count = normalized_day_participants.get(day) or 1
-            base_dur = min(session_dur, 35) if is_team else session_dur
+            base_dur = min(session_dur, 40) if is_team else session_dur
             target_dur = max(15, int(round(base_dur * volume_multiplier))) if (constraint != "none" or volume_multiplier < 1.0) else base_dur
             drills, time_breakdown = _select_session_drills(
                 ranked_skills=skill_cycle,
@@ -2198,7 +2233,7 @@ def _build_weekly_schedule(
                 participants_count=part_count,
                 priority_scores=priority_scores,
                 hard_max_minutes=base_dur,
-                max_drills_override=3 if is_team else None,
+                max_drills_override=5 if is_team else None,
             )
             skill_idx += 1
             for d in drills:
@@ -2325,22 +2360,6 @@ def generate_basketball_development_plan(
     team_schedule = user.get_dict("sport_training_schedule_json")
     locations_list = user.get_list("training_locations_json")
     conditions = _detect_available_conditions(user, preferred_locations)
-    plan_team_days, _ = _extract_plan_team_days(
-        day_activities=day_activities,
-        day_modes=day_modes,
-    )
-
-    data_gaps, reliability_warnings, confidence = _assess_data_credibility(
-        user=user,
-        bball_profile=bball_profile,
-        analytics=analytics,
-        recovery=recovery,
-        upcoming_games=upcoming_games,
-        availability=availability,
-        team_days=team_days,
-        locations_list=locations_list,
-        plan_team_days=plan_team_days,
-    )
 
     catalog = list_basketball_drills()
     priority_profile, priorities = _evaluate_priority_profile(
@@ -2360,12 +2379,6 @@ def generate_basketball_development_plan(
         for e in priority_profile
         if e.get("is_manual_override")
     }
-    for p in priorities:
-        prof_entry = next((e for e in priority_profile if e["skill_key"] == p["skill_key"]), None)
-        if prof_entry and prof_entry.get("available_drills_count", 0) == 0:
-            reliability_warnings.append(
-                f"Brak pasujących drillów w katalogu dla priorytetu „{p['label']}” w obecnych warunkach ({', '.join(conditions)})."
-            )
 
     chosen_weeks, horizon_reason = _choose_horizon_weeks(
         requested_weeks=horizon_weeks,
@@ -2400,6 +2413,29 @@ def generate_basketball_development_plan(
         today=today,
     )
 
+    plan_team_days_sched, plan_team_windows_sched = _extract_plan_team_days(
+        day_activities=day_activities,
+        weekly_schedule=weekly_schedule,
+        day_modes=day_modes,
+    )
+    data_gaps, reliability_warnings, confidence = _assess_data_credibility(
+        user=user,
+        bball_profile=bball_profile,
+        analytics=analytics,
+        recovery=recovery,
+        upcoming_games=upcoming_games,
+        availability=availability,
+        team_days=team_days,
+        locations_list=locations_list,
+        plan_team_days=plan_team_days_sched,
+    )
+    for p in priorities:
+        prof_entry = next((e for e in priority_profile if e["skill_key"] == p["skill_key"]), None)
+        if prof_entry and prof_entry.get("available_drills_count", 0) == 0:
+            reliability_warnings.append(
+                f"Brak pasujących drillów w katalogu dla priorytetu „{p['label']}” w obecnych warunkach ({', '.join(conditions)})."
+            )
+
     for item in weekly_schedule:
         if item.get("activity_type") in {"individual_basketball", "pre_post_practice_micro"} and not item.get("drills"):
             p_cnt = item.get("participants_count") or 1
@@ -2422,11 +2458,6 @@ def generate_basketball_development_plan(
         drill_obs=drill_obs,
         has_availability=bool(availability.get("days")),
         has_recovery=recovery.get("status") != "insufficient_data",
-    )
-    plan_team_days_sched, plan_team_windows_sched = _extract_plan_team_days(
-        day_activities=day_activities,
-        weekly_schedule=weekly_schedule,
-        day_modes=day_modes,
     )
     data_sources = _build_data_sources(
         user=user,
@@ -3601,22 +3632,21 @@ def _locate_activity_and_drill(
 
 
 def _recompute_activity_timing(activity: dict[str, Any]) -> None:
-    """Recalculate duration_minutes and time_breakdown for a single edited activity only."""
-    drills = activity.get("drills") or []
-    drills_min = sum(max(1, int(d.get("estimated_duration_minutes") or 5)) for d in drills if isinstance(d, dict))
+    """Recalculate duration_minutes and time_breakdown for a single edited activity using the canonical formula."""
+    drills = [d for d in (activity.get("drills") or []) if isinstance(d, dict)]
     tb = activity.get("time_breakdown")
     if isinstance(tb, dict):
-        warmup = int(tb.get("warmup_minutes") or 0)
-        cooldown = int(tb.get("cooldown_minutes") or 0)
-        trans_unit = 1.0 if int(tb.get("target_minutes") or 45) <= 25 else 1.5
-        transitions = int(round(max(0, len(drills) - 1) * trans_unit))
-        total = warmup + drills_min + transitions + cooldown
-        tb["drills_minutes"] = drills_min
-        tb["transitions_minutes"] = transitions
-        tb["total_estimated_minutes"] = total
-        activity["duration_minutes"] = total
+        target = int(tb.get("target_minutes") or activity.get("duration_minutes") or 45)
+        new_tb = _compute_session_time_breakdown(
+            drills,
+            warmup_minutes=int(tb.get("warmup_minutes") or 0),
+            cooldown_minutes=int(tb.get("cooldown_minutes") or 0),
+            target_minutes=target,
+        )
+        activity["time_breakdown"] = new_tb
+        activity["duration_minutes"] = new_tb["total_estimated_minutes"]
     else:
-        activity["duration_minutes"] = drills_min
+        activity["duration_minutes"] = sum(max(1, int(d.get("estimated_duration_minutes") or 5)) for d in drills)
 
 
 def _available_variants_for_drill(canonical: Optional[dict[str, Any]], participants_count: int) -> list[dict[str, str]]:
