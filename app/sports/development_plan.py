@@ -3594,19 +3594,19 @@ def build_basketball_plan_diagnostic_export(
         elif is_top or is_high:
             cov_status = "not_covered_budget_or_rotation"
             cycle_note = (
-                f" Zaplanowana w rotacji na tygodnie cyklu: {', '.join(str(w) for w in planned_weeks)}."
+                f" Wskazana jako proponowany fokus na tygodnie {', '.join(str(w) for w in planned_weeks)} (bez przypisanych drillów)."
                 if planned_weeks
                 else ""
             )
             cov_reason = (
-                "Kategoria ma wysoki priorytet, ale nie zmieściła się w budżecie czasu lub dostępności uczestników "
-                f"bieżącego tygodnia.{cycle_note}"
+                "Kategoria ma wysoki priorytet, ale nie ma przypisanych drillów w bieżącym tygodniu "
+                f"(budżet czasu lub dostępność uczestników).{cycle_note}"
             )
         elif planned_weeks:
-            cov_status = "rotated_in_cycle"
+            cov_status = "planned_focus_in_cycle"
             cov_reason = (
-                f"Kategoria celowo rotowana w cyklu (zaplanowana na tygodnie: {', '.join(str(w) for w in planned_weeks)}) "
-                "— nie jest pominięta, nie zwiększa sztucznie objętości tygodnia 1."
+                f"Proponowany przyszły fokus na tygodnie: {', '.join(str(w) for w in planned_weeks)} "
+                "— bez przypisanych jeszcze drillów (nie stanowi zrealizowanego pokrycia w cyklu)."
             )
         else:
             cov_status = "low_priority_not_scheduled"
@@ -3623,7 +3623,8 @@ def build_basketball_plan_diagnostic_export(
             "is_top_3": is_top,
             "is_high_priority": is_high,
             "covered_in_weekly_schedule": bool(scheduled_items),
-            "covered_in_cycle": bool(scheduled_items or planned_weeks),
+            "covered_in_cycle": bool(scheduled_items),
+            "has_planned_focus_in_cycle": bool(planned_weeks),
             "planned_cycle_weeks": planned_weeks,
             "scheduled_drill_count": len(scheduled_items),
             "scheduled_drill_ids": [item["drill_id"] for item in scheduled_items],
@@ -3635,9 +3636,9 @@ def build_basketball_plan_diagnostic_export(
     cycle_coverage_summary = {
         "cycle_weeks": int(row.horizon_weeks or 6),
         "covered_this_week_count": sum(1 for c in priority_coverage if c["coverage_status"] == "covered"),
-        "rotated_in_cycle_count": sum(1 for c in priority_coverage if c["coverage_status"] == "rotated_in_cycle"),
+        "planned_focus_in_cycle_count": sum(1 for c in priority_coverage if c["coverage_status"] == "planned_focus_in_cycle"),
         "high_priority_not_in_week_count": sum(
-            1 for c in priority_coverage if c["is_high_priority"] and c["coverage_status"] == "not_covered_budget_or_rotation"
+            1 for c in priority_coverage if c["is_high_priority"] and not c["covered_in_weekly_schedule"]
         ),
         "high_priority_skipped_count": sum(
             1 for c in priority_coverage

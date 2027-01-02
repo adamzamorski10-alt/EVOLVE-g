@@ -2314,14 +2314,69 @@ def test_session_title_matches_content_and_cycle_rotation_diagnostics():
     assert "three_point" in all_cycle_skills
     assert "decision_pressure" in all_cycle_skills
 
-    # 4. Diagnostics distinguish week coverage vs cycle rotation
+    # 4. Diagnostics distinguish actual drill coverage vs future planned focus without drills
     export_res = client.get("/app/basketball/development-plan/export?format=json", headers=headers)
     assert export_res.status_code == 200
     dg = export_res.json()["generator_diagnostics"]
     cov_by_key = {c["skill_key"]: c for c in dg["priority_coverage"]}
     assert cov_by_key["decision_pressure"]["coverage_status"] == "covered"
-    assert cov_by_key["three_point"]["covered_in_cycle"] is True
+    assert cov_by_key["decision_pressure"]["covered_in_cycle"] is True
+    assert cov_by_key["three_point"]["has_planned_focus_in_cycle"] is True
     if not cov_by_key["three_point"]["covered_in_weekly_schedule"]:
-        assert cov_by_key["three_point"]["coverage_status"] == "rotated_in_cycle"
+        assert cov_by_key["three_point"]["covered_in_cycle"] is False
+        assert cov_by_key["three_point"]["coverage_status"] == "planned_focus_in_cycle"
+
+    expected_high_skipped = sum(
+        1 for c in dg["priority_coverage"]
+        if c["is_high_priority"] and not c["covered_in_cycle"]
+    )
     assert dg["cycle_coverage_summary"]["cycle_weeks"] == 6
-    assert dg["cycle_coverage_summary"]["high_priority_skipped_count"] == 0
+    assert dg["cycle_coverage_summary"]["high_priority_skipped_count"] == expected_high_skipped
+
+
+def test_planned_focus_without_drills_not_marked_covered_in_cycle():
+    """High and medium priorities with future focus only (no drills) must have covered_in_cycle=False and count as skipped."""
+    _, headers = _seed_user(
+        position="PF",
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "horizon_weeks": 6,
+            "priority_ratings": {
+                "finishing": 10,
+                "defense": 10,
+                "ball_handling": 10,
+                "free_throw": 9,
+                "midrange": 8,
+                "three_point": 5,
+                "pullup": 4,
+                "passing_playmaking": 4,
+                "athleticism": 4,
+                "decision_pressure": 4,
+            },
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:00", "end": "17:20", "participants_count": 1}],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    export_res = client.get("/app/basketball/development-plan/export?format=json", headers=headers)
+    assert export_res.status_code == 200
+    dg = export_res.json()["generator_diagnostics"]
+    cov_by_key = {c["skill_key"]: c for c in dg["priority_coverage"]}
+
+    # High priority (midrange 8) skipped in 20-min session despite future focus in cycle_priority_plan
+    assert cov_by_key["midrange"]["covered_in_weekly_schedule"] is False
+    assert cov_by_key["midrange"]["has_planned_focus_in_cycle"] is True
+    assert cov_by_key["midrange"]["covered_in_cycle"] is False
+    assert cov_by_key["midrange"]["coverage_status"] == "not_covered_budget_or_rotation"
+    assert dg["cycle_coverage_summary"]["high_priority_skipped_count"] >= 1
+
+    # Medium priority (three_point 5) with future focus only -> planned_focus_in_cycle, covered_in_cycle=False
+    assert cov_by_key["three_point"]["covered_in_weekly_schedule"] is False
+    assert cov_by_key["three_point"]["has_planned_focus_in_cycle"] is True
+    assert cov_by_key["three_point"]["covered_in_cycle"] is False
+    assert cov_by_key["three_point"]["coverage_status"] == "planned_focus_in_cycle"
