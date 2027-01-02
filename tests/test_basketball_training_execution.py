@@ -44,7 +44,11 @@ def _seed_user(name: str = "Alex Example") -> tuple[str, dict[str, str]]:
 
 def test_canonical_drills_have_explicit_result_types_and_schemas():
     drills = list_basketball_drills()
-    assert len(drills) == 61
+    assert len(drills) == 82
+    ids = [d["id"] for d in drills]
+    names = [d["name"].strip().lower() for d in drills]
+    assert len(ids) == len(set(ids)), "Duplicate drill IDs in catalog"
+    assert len(names) == len(set(names)), "Duplicate drill names in catalog"
     expected_primary_15 = {
         "bball_three_point_five_spots": "shooting",
         "bball_free_throw_routine": "shooting",
@@ -722,5 +726,213 @@ def test_ball_handling_reps_errors_time_and_no_artificial_accuracy():
         )
         proc = subprocess.run([node_bin, "-e", script], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, f"JS formatter failed: {proc.stdout} {proc.stderr}"
+
+
+def test_new_drills_and_per_drill_measurement_spots():
+    drills = list_basketball_drills()
+    by_id = {d["id"]: d for d in drills}
+
+    expected_new_ids = [
+        "bball_midrange_catch_shoot_five_spots",
+        "bball_three_pullup",
+        "bball_pullup_change_direction",
+        "bball_midrange_stepback_fade",
+        "bball_game_shot_change_direction_spin",
+        "bball_screen_curl_flare_shoot",
+        "bball_spin_finish",
+        "bball_pump_fake_step_through",
+        "bball_one_step_layup",
+        "bball_reverse_mikan",
+        "bball_two_foot_reverse_finish",
+        "bball_gather_simulated_contact_finish",
+        "bball_right_corner_drive_spin_finish",
+        "bball_left_wing_rip_layup",
+        "bball_stationary_pound_dribble",
+        "bball_low_high_dribble",
+        "bball_moving_crossover",
+        "bball_stationary_twin_cross",
+        "bball_hop_and_dribble",
+        "bball_twin_between_the_legs",
+        "bball_moving_behind_between_combo",
+    ]
+    for did in expected_new_ids:
+        assert did in by_id, f"Missing new drill {did}"
+        d = by_id[did]
+        assert d["participant_uncertainty"] is False
+        assert d["goal"]
+        assert len(d["execution"]) >= 3
+        assert d["easier_variant"]
+        assert d["harder_variant"]
+        assert d["progression"]
+
+    assert [s["spot_id"] for s in by_id["bball_midrange_catch_shoot_five_spots"]["result_schema"]["spots"]] == [
+        "left_corner", "left_45", "center", "right_45", "right_corner"
+    ]
+    assert [s["spot_id"] for s in by_id["bball_catch_shoot_corner"]["result_schema"]["spots"]] == [
+        "left_corner", "right_corner"
+    ]
+    assert [s["spot_id"] for s in by_id["bball_three_point_five_spots"]["result_schema"]["spots"]] == [
+        "left_corner", "left_wing", "top", "right_wing", "right_corner"
+    ]
+    assert [s["spot_id"] for s in by_id["bball_three_pullup"]["result_schema"]["spots"]] == [
+        "left_wing", "top", "right_wing"
+    ]
+    assert by_id["bball_free_throw_routine"]["result_schema"]["spots"] == []
+
+
+def test_optional_spot_breakdown_persistence_validation_history_and_isolation():
+    user_a, headers_a = _seed_user("Shooter A")
+    _, headers_b = _seed_user("Shooter B")
+
+    # 1. Spot-enabled drill: overall-only result still works
+    s_overall = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers_a,
+        json={"drill_id": "bball_midrange_catch_shoot_five_spots"},
+    ).json()["session"]["id"]
+
+    res_overall = client.post(
+        f"/app/training/sessions/{s_overall}/basketball-results",
+        headers=headers_a,
+        json={
+            "drill_id": "bball_midrange_catch_shoot_five_spots",
+            "client_id": "mid5-overall-only",
+            "metrics": {"made": 17, "attempts": 25},
+        },
+    )
+    assert res_overall.status_code == 200, res_overall.text
+    assert res_overall.json()["result"]["made"] == 17
+    assert res_overall.json()["result"]["attempts"] == 25
+    assert "spots" not in res_overall.json()["result"]["metrics"]
+
+    # 2. Validation blocks impossible spot results & sum mismatches
+    bad_spot_made = client.post(
+        f"/app/training/sessions/{s_overall}/basketball-results",
+        headers=headers_a,
+        json={
+            "drill_id": "bball_midrange_catch_shoot_five_spots",
+            "client_id": "mid5-bad-spot-made",
+            "metrics": {"made": 6, "attempts": 5},
+            "spots": [{"spot_id": "left_corner", "made": 6, "attempts": 5}],
+        },
+    )
+    assert bad_spot_made.status_code == 422
+
+    bad_sum = client.post(
+        f"/app/training/sessions/{s_overall}/basketball-results",
+        headers=headers_a,
+        json={
+            "drill_id": "bball_midrange_catch_shoot_five_spots",
+            "client_id": "mid5-bad-sum",
+            "metrics": {"made": 10, "attempts": 10},
+            "spots": [
+                {"spot_id": "left_corner", "made": 3, "attempts": 5},
+                {"spot_id": "right_corner", "made": 4, "attempts": 5},
+            ],
+        },
+    )
+    assert bad_sum.status_code == 422
+
+    bad_unknown_spot = client.post(
+        f"/app/training/sessions/{s_overall}/basketball-results",
+        headers=headers_a,
+        json={
+            "drill_id": "bball_midrange_catch_shoot_five_spots",
+            "client_id": "mid5-bad-unknown",
+            "spots": [{"spot_id": "half_court", "made": 1, "attempts": 2}],
+        },
+    )
+    assert bad_unknown_spot.status_code == 422
+
+    # 3. Valid detailed spot breakdown persists and matches totals
+    res_spots = client.post(
+        f"/app/training/sessions/{s_overall}/basketball-results",
+        headers=headers_a,
+        json={
+            "drill_id": "bball_midrange_catch_shoot_five_spots",
+            "client_id": "mid5-with-spots",
+            "metrics": {"made": 18, "attempts": 25},
+            "spots": [
+                {"spot_id": "left_corner", "made": 4, "attempts": 5},
+                {"spot_id": "left_45", "made": 3, "attempts": 5},
+                {"spot_id": "center", "made": 5, "attempts": 5},
+                {"spot_id": "right_45", "made": 3, "attempts": 5},
+                {"spot_id": "right_corner", "made": 3, "attempts": 5},
+            ],
+            "rpe": 7,
+            "notes": "Stabilny rytm",
+        },
+    )
+    assert res_spots.status_code == 200, res_spots.text
+    saved = res_spots.json()["result"]
+    assert saved["made"] == 18
+    assert saved["attempts"] == 25
+    assert len(saved["metrics"]["spots"]) == 5
+    assert saved["metrics"]["spots"][2]["spot_id"] == "center"
+    assert saved["metrics"]["spots"][2]["made"] == 5
+
+    # Complete session and verify history + sport attempts + analytics
+    done = client.post(
+        f"/app/training/sessions/{s_overall}/complete",
+        headers=headers_a,
+        json={"final_rpe": 7, "notes": "Dobra sesja"},
+    )
+    assert done.status_code == 200
+
+    hist = client.get(f"/app/training/sessions/history/{s_overall}", headers=headers_a)
+    assert hist.status_code == 200
+    hist_results = hist.json()["drill_results"]
+    assert len(hist_results) == 2
+    assert len(hist_results[1]["metrics"]["spots"]) == 5
+
+    attempts_a = client.get("/app/sport/attempts", headers=headers_a).json()["attempts"]
+    assert any(a.get("client_id") == "mid5-with-spots" and len(a["metrics"]["spots"]) == 5 for a in attempts_a)
+
+    analytics_a = client.get("/app/basketball/analytics", headers=headers_a).json()
+    drills_list = analytics_a["drills"]["drills"]
+    mid5_group = next(d for d in drills_list if d["drill_id"] == "bball_midrange_catch_shoot_five_spots")
+    center_spot = next(s for s in mid5_group["spot_totals"] if s["spot_id"] == "center")
+    assert center_spot["made"] == 5 and center_spot["attempts"] == 5 and center_spot["pct"] == 100.0
+
+    # 4. User B isolation
+    assert client.get(f"/app/training/sessions/history/{s_overall}", headers=headers_b).status_code == 404
+    assert client.get("/app/sport/attempts", headers=headers_b).json()["attempts"] == []
+
+    # 5. Free throws drill rejects spot breakdown
+    s_ft = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers_a,
+        json={"drill_id": "bball_free_throw_routine"},
+    ).json()["session"]["id"]
+    bad_ft_spots = client.post(
+        f"/app/training/sessions/{s_ft}/basketball-results",
+        headers=headers_a,
+        json={
+            "drill_id": "bball_free_throw_routine",
+            "client_id": "ft-with-spots",
+            "metrics": {"made": 8, "attempts": 10},
+            "spots": [{"spot_id": "center", "made": 8, "attempts": 10}],
+        },
+    )
+    assert bad_ft_spots.status_code == 422
+
+    # 6. Legacy SportAttemptDB without spots still works cleanly
+    with Session(engine) as db:
+        db.add(SportAttemptDB(
+            user_id=user_a,
+            drill_id="bball_catch_shoot_corner",
+            result_type="shooting",
+            category="Catch and shoot",
+            made=12,
+            attempts=20,
+            metrics_json=None,
+            drill_name="Catch and shoot za 3 z narożników",
+            client_id="legacy-no-spots-row",
+        ))
+        db.commit()
+    attempts_after_legacy = client.get("/app/sport/attempts", headers=headers_a).json()["attempts"]
+    legacy_item = next(a for a in attempts_after_legacy if a["client_id"] == "legacy-no-spots-row")
+    assert legacy_item["made"] == 12
+    assert legacy_item["metrics"] == {}
 
 

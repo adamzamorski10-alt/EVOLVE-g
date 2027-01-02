@@ -456,3 +456,61 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         assert "EVOLVE — RAPORT DIAGNOSTYCZNY PLANU KOSZYKARSKIEGO" in txt_content
     finally:
         context.close()
+
+
+def test_basketball_optional_spot_breakdown_and_history_browser(browser_e2e_server, pw_browser):
+    token, prof = _register_and_seed(browser_e2e_server)
+    context, page = _open_authenticated_page(pw_browser, browser_e2e_server, token, prof)
+    try:
+        # 1. Free throws drill must NOT expose spot breakdown toggle
+        page.evaluate("window.evolveStartBasketballDrill('bball_free_throw_routine')")
+        exec_modal = page.locator("#evolveBasketballExecutionModal")
+        exec_modal.wait_for(state="visible", timeout=10000)
+        assert exec_modal.locator("#bballToggleSpotsBtn").count() == 0
+        exec_modal.locator("#bballCancelBtn").click()
+        exec_modal.wait_for(state="detached", timeout=10000)
+
+        # 2. Corner 3PT drill exposes 2 spots (NOT 5), allows optional breakdown, auto-syncs total, and renders in history
+        page.evaluate("window.evolveStartBasketballDrill('bball_catch_shoot_corner')")
+        exec_modal.wait_for(state="visible", timeout=10000)
+        toggle_btn = exec_modal.locator("#bballToggleSpotsBtn")
+        toggle_btn.wait_for(state="visible", timeout=5000)
+        assert "2" in toggle_btn.inner_text()
+        toggle_btn.click()
+
+        spots_section = exec_modal.locator("#bballSpotsSection")
+        spots_section.wait_for(state="visible", timeout=5000)
+        assert spots_section.locator("[data-bball-spot-row]").count() == 2
+
+        spots_section.locator("[data-bball-spot-made='left_corner']").fill("3")
+        spots_section.locator("[data-bball-spot-attempts='left_corner']").fill("5")
+        spots_section.locator("[data-bball-spot-made='right_corner']").fill("4")
+        spots_section.locator("[data-bball-spot-attempts='right_corner']").fill("5")
+
+        assert exec_modal.locator("[data-bball-field='made']").input_value() == "7"
+        assert exec_modal.locator("[data-bball-field='attempts']").input_value() == "10"
+
+        exec_modal.locator("#bballSaveResultBtn").click()
+        exec_modal.locator("text=Lewy narożnik: 3/5").wait_for(state="visible", timeout=10000)
+        assert "Prawy narożnik: 4/5" in exec_modal.inner_text()
+
+        exec_modal.locator("#bballCompleteBtn").click()
+        exec_modal.locator("text=Sesja koszykarska zakończona").wait_for(state="visible", timeout=10000)
+        exec_modal.locator("#bballCloseBtn").click()
+        exec_modal.wait_for(state="detached", timeout=10000)
+
+        # 3. Verify Sport Logs shows spot count and detail modal shows breakdown
+        page.locator('a[data-tab="basketball"]').click()
+        page.evaluate("() => { if (typeof switchPlanTab === 'function') switchPlanTab('sport', 'logi'); if (typeof syncSportHistory === 'function') syncSportHistory(true); }")
+        page.locator("#sportLogsContainer").locator("text=2 poz.").first.wait_for(state="visible", timeout=10000)
+        page.locator("#sportLogsContainer [data-log-id]").first.click()
+        detail_modal = page.locator("#sportLogDetailModal")
+        detail_modal.wait_for(state="visible", timeout=10000)
+        detail_text = detail_modal.inner_text()
+        assert "ROZBICIE NA POZYCJE" in detail_text.upper()
+        assert "Lewy narożnik" in detail_text
+        assert "3/5" in detail_text
+        assert "Prawy narożnik" in detail_text
+        assert "4/5" in detail_text
+    finally:
+        context.close()

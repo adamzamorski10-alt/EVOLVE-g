@@ -37441,6 +37441,12 @@
       if (r.duration_seconds != null) bits.push(r.duration_seconds + ' s trwania');
       if (r.value != null) bits.push(r.value + (r.unit ? ' ' + r.unit : ''));
       if (m.landing_stability != null) bits.push('Stabilność: ' + m.landing_stability + '/5');
+      if (Array.isArray(m.spots) && m.spots.length) {
+        var spotsSummary = m.spots.map(function (sp) {
+          return (sp.label || sp.spot_id) + ': ' + (sp.made ?? 0) + '/' + (sp.attempts ?? 0);
+        }).join(', ');
+        bits.push('Pozycje: ' + spotsSummary);
+      }
       if (r.rpe != null) bits.push('RPE ' + r.rpe);
       return bits.join(' · ') || 'Zapisano wynik';
     };
@@ -37604,6 +37610,7 @@
           var schemaFields = Array.isArray(schema.fields) && schema.fields.length
             ? schema.fields
             : [{ name: 'duration_seconds', label: 'Czas trwania', type: 'int', unit: 's', required: false, min: 0, step: '1', placeholder: 'np. 600' }];
+          var schemaSpots = Array.isArray(schema.spots) ? schema.spots : [];
 
           var fieldsHtml = schemaFields.map(function (f) {
             var unitSuffix = f.unit ? ' [' + f.unit + ']' : '';
@@ -37618,6 +37625,29 @@
               '<input data-bball-field="' + esc(f.name) + '" data-bball-type="' + esc(f.type || 'float') + '" type="' + inputType + '"' +
               minAttr + maxAttr + stepAttr + reqAttr + phAttr + ' style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>';
           }).join('');
+
+          var spotsHtml = schemaSpots.length
+            ? '<div style="margin-top:10px;">' +
+                '<button type="button" id="bballToggleSpotsBtn" style="padding:6px 10px;border-radius:8px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.25);color:#67e8f9;font-size:11px;font-weight:700;cursor:pointer;">+ Szczegółowy wynik wg pozycji (opcj. · ' + schemaSpots.length + ')</button>' +
+                '<div id="bballSpotsSection" style="display:none;margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.08);">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">' +
+                    '<span style="font-size:11px;font-weight:700;color:#cbd5e1;">Rozbicie na pozycje (opcjonalne)</span>' +
+                    '<span id="bballSpotsSumInfo" style="font-size:11px;color:#67e8f9;font-weight:700;">Suma z pozycji: 0 / 0</span>' +
+                  '</div>' +
+                  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;">' +
+                    schemaSpots.map(function (sp) {
+                      return '<div data-bball-spot-row="' + esc(sp.spot_id) + '" style="padding:8px;border-radius:10px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.06);">' +
+                        '<div style="font-size:11px;font-weight:700;color:#e2e8f0;margin-bottom:6px;">' + esc(sp.label || sp.spot_id) + '</div>' +
+                        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+                          '<label style="font-size:10px;color:#94a3b8;">Trafienia<input type="number" min="0" max="5000" step="1" placeholder="0" data-bball-spot-made="' + esc(sp.spot_id) + '" style="' + setInputStyle() + 'width:100%;margin-top:2px;"></label>' +
+                          '<label style="font-size:10px;color:#94a3b8;">Próby<input type="number" min="0" max="5000" step="1" placeholder="0" data-bball-spot-attempts="' + esc(sp.spot_id) + '" style="' + setInputStyle() + 'width:100%;margin-top:2px;"></label>' +
+                        '</div>' +
+                      '</div>';
+                    }).join('') +
+                  '</div>' +
+                '</div>' +
+              '</div>'
+            : '';
 
           var stepsHtml = Array.isArray(drill.execution) && drill.execution.length
             ? '<ol style="margin:8px 0 0;padding-left:18px;font-size:12px;color:#cbd5e1;line-height:1.6;">' +
@@ -37666,6 +37696,7 @@
                 '<label style="font-size:12px;color:#cbd5e1;">Data wykonania<input id="bballDateInput" type="date" value="' + esc(bballAttemptDate) + '" max="' + esc(typeof window._warsawTodayIso === 'function' ? window._warsawTodayIso() : bballAttemptDate) + '" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
                 '<label style="font-size:12px;color:#cbd5e1;">RPE (1–10)<input id="bballRpeInput" type="number" min="1" max="10" placeholder="np. 7" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
                 '</div>' +
+                spotsHtml +
                 '<label style="display:block;font-size:12px;color:#cbd5e1;margin-top:10px;">Notatka (opcj.)<input id="bballNotesInput" type="text" maxlength="1000" placeholder="Obserwacje z wykonania" style="' + setInputStyle() + 'width:100%;margin-top:4px;"></label>' +
                 '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">' +
                 '<button type="submit" id="bballSaveResultBtn" style="padding:10px 16px;border-radius:10px;background:rgba(0,229,255,.14);border:1px solid rgba(0,229,255,.35);color:#00e5ff;font-weight:800;font-size:12px;cursor:pointer;">Zapisz wynik</button>' +
@@ -37690,6 +37721,39 @@
             }
           });
           var form = document.getElementById('bballResultForm');
+          var toggleSpotsBtn = document.getElementById('bballToggleSpotsBtn');
+          var spotsSection = document.getElementById('bballSpotsSection');
+          if (toggleSpotsBtn && spotsSection) {
+            toggleSpotsBtn.addEventListener('click', function () {
+              var isOpen = spotsSection.style.display !== 'none';
+              spotsSection.style.display = isOpen ? 'none' : 'block';
+              toggleSpotsBtn.textContent = isOpen
+                ? ('+ Szczegółowy wynik wg pozycji (opcj. · ' + schemaSpots.length + ')')
+                : '− Ukryj szczegółowe pozycje';
+            });
+            spotsSection.querySelectorAll('[data-bball-spot-made],[data-bball-spot-attempts]').forEach(function (inp) {
+              inp.addEventListener('input', function () {
+                var sumMade = 0;
+                var sumAtt = 0;
+                var hasAny = false;
+                spotsSection.querySelectorAll('[data-bball-spot-row]').forEach(function (rowEl) {
+                  var mRaw = rowEl.querySelector('[data-bball-spot-made]')?.value || '';
+                  var aRaw = rowEl.querySelector('[data-bball-spot-attempts]')?.value || '';
+                  if (mRaw !== '' || aRaw !== '') hasAny = true;
+                  sumMade += mRaw !== '' ? Math.max(0, Math.round(Number(mRaw))) : 0;
+                  sumAtt += aRaw !== '' ? Math.max(0, Math.round(Number(aRaw))) : 0;
+                });
+                var sumInfo = document.getElementById('bballSpotsSumInfo');
+                if (sumInfo) sumInfo.textContent = 'Suma z pozycji: ' + sumMade + ' / ' + sumAtt;
+                if (hasAny) {
+                  var madeInput = form?.querySelector('[data-bball-field="made"]');
+                  var attInput = form?.querySelector('[data-bball-field="attempts"]');
+                  if (madeInput) madeInput.value = String(sumMade);
+                  if (attInput) attInput.value = String(sumAtt);
+                }
+              });
+            });
+          }
           if (form) {
             form.addEventListener('submit', async function (ev) {
               ev.preventDefault();
@@ -37715,11 +37779,31 @@
                   metricsObj[fname] = Number(raw);
                 }
               });
+              var spotsPayload = null;
+              if (spotsSection && spotsSection.style.display !== 'none') {
+                var collectedSpots = [];
+                spotsSection.querySelectorAll('[data-bball-spot-row]').forEach(function (rowEl) {
+                  var sid = rowEl.getAttribute('data-bball-spot-row');
+                  var mRaw = rowEl.querySelector('[data-bball-spot-made]')?.value || '';
+                  var aRaw = rowEl.querySelector('[data-bball-spot-attempts]')?.value || '';
+                  if (mRaw !== '' || aRaw !== '') {
+                    collectedSpots.push({
+                      spot_id: sid,
+                      made: mRaw !== '' ? Math.round(Number(mRaw)) : 0,
+                      attempts: aRaw !== '' ? Math.round(Number(aRaw)) : 0
+                    });
+                  }
+                });
+                if (collectedSpots.length > 0) {
+                  spotsPayload = collectedSpots;
+                }
+              }
               var body = {
                 drill_id: drill.id,
                 client_id: bballClientId,
                 attempt_date: (dateEl && dateEl.value) ? dateEl.value : bballAttemptDate,
                 metrics: metricsObj,
+                spots: spotsPayload,
                 rpe: rpeEl && rpeEl.value !== '' ? Math.round(Number(rpeEl.value)) : null,
                 notes: notesEl ? notesEl.value.trim() : ''
               };
@@ -40977,13 +41061,27 @@
         ['Odczuwana trudność (RPE)', entry.rpe != null ? (entry.rpe + '/10 (skala 1–10)') : 'Nie podano'],
         ['Próby / powt.', entry.total_attempts != null ? String(entry.total_attempts) : 'Nie podano'],
       ];
+      var spotsList = (entry.metrics && Array.isArray(entry.metrics.spots)) ? entry.metrics.spots : [];
       if (entry.metrics && typeof entry.metrics === 'object') {
         Object.entries(entry.metrics).forEach(function (kv) {
-          if (kv[1] != null && ['made', 'attempts'].indexOf(kv[0]) === -1) {
+          if (kv[1] != null && ['made', 'attempts', 'spots'].indexOf(kv[0]) === -1) {
             extraRows.push([kv[0], String(kv[1])]);
           }
         });
       }
+      var spotsDetailHtml = spotsList.length
+        ? '<div><p class="text-[10px] uppercase tracking-wider text-gray-400 mb-2">Rozbicie na pozycje</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">'
+          + spotsList.map(function (sp) {
+              var spMade = Number(sp.made || 0);
+              var spAtt = Number(sp.attempts || 0);
+              var spPct = spAtt > 0 ? Math.round(spMade / spAtt * 100) + '%' : '—';
+              return '<div class="rounded-xl px-3 py-2 flex items-center justify-between gap-2" style="background:rgba(0,229,255,.04);border:1px solid rgba(0,229,255,.14);">'
+                + '<span class="text-xs font-semibold text-gray-200">' + escapeAthlete(sp.label || sp.spot_id) + '</span>'
+                + '<span class="text-xs font-extrabold text-cyan-300">' + spMade + '/' + spAtt + ' (' + spPct + ')</span>'
+                + '</div>';
+            }).join('')
+          + '</div></div>'
+        : '';
 
       var modal = document.createElement('div');
       modal.id = 'sportLogDetailModal';
@@ -41004,6 +41102,7 @@
           }).join('')
         + '</div>'
         + (entry.notes ? '<div class="rounded-xl p-3 text-xs text-gray-300" style="background:rgba(255,255,255,.025);"><span class="text-[10px] uppercase text-gray-500 block mb-1">Notatki</span>' + escapeAthlete(entry.notes) + '</div>' : '')
+        + spotsDetailHtml
         + '<div><p class="text-[10px] uppercase tracking-wider text-gray-400 mb-2">Porównanie historyczne</p>' + historySummaryHtml + '</div>'
         + '</div>';
       document.body.appendChild(modal);
@@ -41071,7 +41170,7 @@
                 r.errors != null ? (r.errors + ' bł.') : null,
                 r.total_attempts > 0 ? (r.total_attempts + ' powt.') : 'brak prób',
               ].filter(Boolean).join(' · '))
-            : (r.total_attempts > 0 ? ((r.success_count || 0) + '/' + r.total_attempts) : (r.notes ? 'Notatka' : 'Brak prób'));
+            : (r.total_attempts > 0 ? ((r.success_count || 0) + '/' + r.total_attempts + ((r.metrics && Array.isArray(r.metrics.spots) && r.metrics.spots.length) ? (' · ' + r.metrics.spots.length + ' poz.') : '')) : (r.notes ? 'Notatka' : 'Brak prób'));
         var checkedAttr = _selectedSportLogIds[rowId] ? ' checked' : '';
         return '<div role="button" tabindex="0" onclick="openSportLogDetailModal(\'' + escapeAthlete(rowId) + '\')" class="glass rounded-2xl p-3.5 min-h-[155px] flex flex-col justify-between gap-2 cursor-pointer hover:border-cyan-400/40 transition-all" style="border:1px solid rgba(255,255,255,.08);" data-log-id="' + escapeAthlete(rowId) + '">'
           + '<div class="flex items-center justify-between gap-1.5">'
@@ -41457,6 +41556,7 @@
               date: attempt.date,
               session_date: attempt.date,
               rpe: attempt.rpe || null,
+              metrics: attempt.metrics || null,
               notes: attempt.notes,
               logged_at: attempt.created_at,
             };

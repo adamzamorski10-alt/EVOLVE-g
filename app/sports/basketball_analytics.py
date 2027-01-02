@@ -372,6 +372,27 @@ def _drills(
         history = sorted(item["history"], key=lambda value: value["date"])
         accuracy = [entry["accuracy_pct"] for entry in history if entry["accuracy_pct"] is not None]
         sources = sorted({entry["source"] for entry in history if entry.get("source")})
+        spot_agg: dict[str, dict[str, Any]] = {}
+        for entry in history:
+            spots = (entry.get("metrics") or {}).get("spots")
+            if not isinstance(spots, list):
+                continue
+            for sp in spots:
+                if not isinstance(sp, dict) or not sp.get("spot_id"):
+                    continue
+                sid = str(sp["spot_id"])
+                rec = spot_agg.setdefault(sid, {
+                    "spot_id": sid,
+                    "label": str(sp.get("label") or sid),
+                    "made": 0,
+                    "attempts": 0,
+                })
+                rec["made"] += int(sp.get("made") or 0)
+                rec["attempts"] += int(sp.get("attempts") or 0)
+        spot_totals = [
+            {**v, "pct": pct(v["made"], v["attempts"])}
+            for v in spot_agg.values()
+        ]
         drill_list.append({
             **item,
             "history": history,
@@ -379,6 +400,7 @@ def _drills(
             "observations": len(history),
             "latest_accuracy_pct": accuracy[-1] if accuracy else None,
             "sufficient": len(history) >= 3,
+            "spot_totals": spot_totals,
         })
     drill_list.sort(key=lambda item: item["name"].lower())
     return {

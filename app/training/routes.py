@@ -244,6 +244,7 @@ class BasketballDrillResultRequest(BaseModel):
     value: Optional[float] = Field(default=None, ge=0, le=100000)
     unit: Optional[str] = Field(default=None, max_length=30)
     metrics: Optional[dict[str, Any]] = None
+    spots: Optional[list[dict[str, Any]]] = None
     rpe: Optional[int] = Field(default=None, ge=1, le=10)
     notes: str = Field(default="", max_length=1000)
 
@@ -1459,8 +1460,13 @@ def log_basketball_session_result(
         fval = getattr(payload, fname)
         if fval is not None:
             merged_metrics[fname] = fval
+    raw_spots = payload.spots
     if payload.metrics:
         for k, v in payload.metrics.items():
+            if k == "spots":
+                if raw_spots is None:
+                    raw_spots = v
+                continue
             if v is not None:
                 merged_metrics[k] = v
 
@@ -1498,6 +1504,79 @@ def log_basketball_session_result(
             if fdef.get("max") is not None and num_val > fdef["max"]:
                 raise HTTPException(status_code=422, detail=f"Pole '{fdef['label']}' nie może być większe niż {fdef['max']}")
             validated_metrics[fname] = num_val
+
+    validated_spots: list[dict[str, Any]] = []
+    if raw_spots is not None:
+        allowed_spots = {s["spot_id"]: s for s in (schema.get("spots") or []) if isinstance(s, dict) and s.get("spot_id")}
+        if not allowed_spots:
+            raise HTTPException(
+                status_code=422,
+                detail="Ten drill nie obsługuje szczegółowego podziału na pozycje",
+            )
+        if not isinstance(raw_spots, list):
+            raise HTTPException(status_code=422, detail="Szczegółowe pozycje muszą być listą")
+        seen_spot_ids: set[str] = set()
+        for item in raw_spots:
+            if not isinstance(item, dict):
+                raise HTTPException(status_code=422, detail="Każda pozycja musi być obiektem")
+            spot_id = str(item.get("spot_id") or "").strip()
+            if spot_id not in allowed_spots:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Nieznana pozycja '{spot_id}' dla tego drilla",
+                )
+            if spot_id in seen_spot_ids:
+                raise HTTPException(status_code=422, detail=f"Zduplikowana pozycja '{spot_id}'")
+            seen_spot_ids.add(spot_id)
+            spot_label = str(allowed_spots[spot_id].get("label") or spot_id)
+            raw_made = item.get("made", 0)
+            raw_attempts = item.get("attempts", 0)
+            if (
+                isinstance(raw_made, bool)
+                or not isinstance(raw_made, (int, float))
+                or float(raw_made) != int(raw_made)
+                or isinstance(raw_attempts, bool)
+                or not isinstance(raw_attempts, (int, float))
+                or float(raw_attempts) != int(raw_attempts)
+            ):
+                raise HTTPException(status_code=422, detail=f"Wynik dla pozycji '{spot_label}' musi być liczbą całkowitą")
+            spot_made = int(raw_made)
+            spot_attempts = int(raw_attempts)
+            if spot_made < 0 or spot_attempts < 0 or spot_made > 5000 or spot_attempts > 5000:
+                raise HTTPException(status_code=422, detail=f"Nieprawidłowy zakres wartości dla pozycji '{spot_label}'")
+            if spot_made > spot_attempts:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Liczba trafień w pozycji '{spot_label}' nie może przekraczać liczby prób",
+                )
+            if spot_attempts == 0:
+                continue
+            validated_spots.append({
+                "spot_id": spot_id,
+                "label": spot_label,
+                "made": spot_made,
+                "attempts": spot_attempts,
+            })
+        if not validated_spots:
+            raise HTTPException(
+                status_code=422,
+                detail="Podaj wynik przynajmniej dla jednej pozycji lub zapisz sam wynik ogólny",
+            )
+        sum_made = sum(s["made"] for s in validated_spots)
+        sum_attempts = sum(s["attempts"] for s in validated_spots)
+        if "made" in validated_metrics and validated_metrics["made"] != sum_made:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Suma trafień z pozycji ({sum_made}) nie zgadza się z ogólną liczbą trafień ({validated_metrics['made']})",
+            )
+        if "attempts" in validated_metrics and validated_metrics["attempts"] != sum_attempts:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Suma prób z pozycji ({sum_attempts}) nie zgadza się z ogólną liczbą prób ({validated_metrics['attempts']})",
+            )
+        validated_metrics.setdefault("made", sum_made)
+        validated_metrics.setdefault("attempts", sum_attempts)
+        validated_metrics["spots"] = validated_spots
 
     for fdef in schema_fields:
         fname = fdef["name"]

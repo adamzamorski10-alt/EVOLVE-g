@@ -1457,7 +1457,7 @@ def test_participant_availability_solo_vs_partner_group_wall_pass_and_wizard_per
 def test_participant_catalog_classification_and_legacy_plan_compatibility():
     """Verify catalog participant rules (solo_or_partner, group, solo) and legacy plans without day_participants."""
     catalog = {d["id"]: d for d in list_basketball_drills()}
-    assert len(catalog) == 61
+    assert len(catalog) == 82
     assert all(not d.get("participant_uncertainty") for d in catalog.values())
     assert catalog["bball_chest_pass_wall"]["participant_mode"] == "solo"
     assert catalog["bball_catch_shoot_corner"]["participant_mode"] == "solo_or_partner"
