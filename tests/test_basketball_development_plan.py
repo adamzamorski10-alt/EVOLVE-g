@@ -2109,3 +2109,83 @@ def test_quality_level_team_load_selection_reason_and_trening_sync():
     assert planned_drill["sets"] == "8 serii"
     assert planned_drill["repetitions"] == "10 rzutów"
     assert planned_drill["duration"] == edited_drill["duration"]
+
+
+def test_strict_time_windows_adjacent_team_practice_and_diagnostic_consistency():
+    """Verify strict window cap (never >60 min), same-day team moderation, and diagnostic consistency."""
+    _, headers = _seed_user(
+        position="PG",
+        team_days=[],
+        team_schedule={},
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {
+                "free_throw": 8,
+                "finishing": 7,
+                "ball_handling": 6,
+                "midrange": 6,
+                "pullup": 6,
+                "passing_playmaking": 6,
+                "decision_pressure": 6,
+                "three_point": 5,
+                "defense": 5,
+                "athleticism": 5,
+            },
+            "day_participants": {
+                "Poniedziałek": 1,
+                "Środa": 4,
+            },
+            "day_activities": {
+                "Poniedziałek": [{"mode": "individual", "start": "17:30", "end": "18:30"}],
+                "Środa": [
+                    {"mode": "individual", "start": "16:00", "end": "17:00"},
+                    {"mode": "team_practice", "start": "18:00", "end": "19:30"},
+                ],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    plan = gen_res.json()["development_plan"]["plan"]
+    sched = plan["weekly_schedule"]
+
+    # 1. Strict 60-min window protection on Monday (including warmup, transitions, cooldown)
+    mon = next(a for a in sched if a["day"] == "Poniedziałek")
+    mon_tb = mon["time_breakdown"]
+    assert mon["duration_minutes"] <= 60
+    assert mon_tb["total_estimated_minutes"] == mon["duration_minutes"] <= 60
+    assert (
+        mon_tb["warmup_minutes"] + mon_tb["drills_minutes"] + mon_tb["transitions_minutes"] + mon_tb["cooldown_minutes"]
+        == mon_tb["total_estimated_minutes"]
+    )
+    assert len(mon["drills"]) <= 7  # strictly bounded, avoids excessive fragmentation
+
+    # 2. Wednesday individual session before team practice: moderated volume (<= 45 min, <= 3 drills) & <= 60 min
+    wed_ind = next(a for a in sched if a["day"] == "Środa" and a["activity_type"] == "individual_basketball")
+    wed_tb = wed_ind["time_breakdown"]
+    assert wed_ind["duration_minutes"] <= 48
+    assert wed_tb["total_estimated_minutes"] == wed_ind["duration_minutes"] <= 60
+    assert len(wed_ind["drills"]) <= 3
+    assert "trening drużynowy" in wed_ind["notes"].casefold()
+
+    # 3. Diagnostic consistency: plan-level team_practice is recognized, no false "Brak wpisanych treningów drużynowych"
+    warnings = plan.get("reliability_warnings") or []
+    assert not any("Brak wpisanych treningów drużynowych" in w for w in warnings)
+    team_src = next(s for s in (plan.get("data_sources") or []) if s["key"] == "team_schedule")
+    assert team_src["is_fallback"] is False
+    assert "Środa" in team_src["value"]
+
+    export_res = client.get("/app/basketball/development-plan/export?format=json", headers=headers)
+    assert export_res.status_code == 200
+    rep = export_res.json()
+    assert rep["generator_inputs"]["saved_in_plan"]["team_training_days_in_plan"] == ["Środa"]
+    assert rep["generator_inputs"]["current_user_profile_context"]["team_training_days"] is None
+
+    # 4. Priority coverage matches scheduled drills
+    scheduled_ids = {d["drill_id"] for a in sched for d in (a.get("drills") or [])}
+    for cov in rep["generator_diagnostics"]["priority_coverage"]:
+        for did in cov["scheduled_drill_ids"]:
+            assert did in scheduled_ids

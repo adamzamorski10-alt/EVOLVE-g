@@ -298,6 +298,51 @@ def _drill_compatible_with_condition(drill: dict[str, Any], condition: str) -> b
     } or "ściana" in loc or "linia" not in loc
 
 
+def _extract_plan_team_days(
+    day_activities: Optional[dict[str, Any]] = None,
+    weekly_schedule: Optional[list[dict[str, Any]]] = None,
+    day_modes: Optional[dict[str, str]] = None,
+) -> tuple[list[str], dict[str, dict[str, str]]]:
+    """Extract team practice days and windows configured directly inside the plan."""
+    days: list[str] = []
+    windows: dict[str, dict[str, str]] = {}
+
+    def _add(wd: Optional[str], win: Any) -> None:
+        if not wd:
+            return
+        if wd not in days:
+            days.append(wd)
+        if isinstance(win, dict) and win.get("start") and win.get("end") and wd not in windows:
+            windows[wd] = {"start": str(win["start"]), "end": str(win["end"])}
+
+    if isinstance(weekly_schedule, list):
+        for act in weekly_schedule:
+            if not isinstance(act, dict):
+                continue
+            if act.get("activity_type") in {"team_practice", "pre_post_practice_micro"}:
+                wd = _normalize_weekday_pl(act.get("day"))
+                win = act.get("team_practice_window") or (act.get("time_window") if act.get("activity_type") == "team_practice" else None)
+                _add(wd, win)
+
+    if isinstance(day_activities, dict):
+        for raw_d, items in day_activities.items():
+            wd = _normalize_weekday_pl(raw_d)
+            if not wd or not isinstance(items, list):
+                continue
+            for it in items:
+                d_it = it.model_dump() if hasattr(it, "model_dump") else (it if isinstance(it, dict) else {})
+                if d_it.get("mode") == "team_practice":
+                    win = {"start": d_it["start"], "end": d_it["end"]} if d_it.get("start") and d_it.get("end") else None
+                    _add(wd, win)
+
+    if isinstance(day_modes, dict):
+        for raw_d, mode in day_modes.items():
+            if mode == "team_practice":
+                _add(_normalize_weekday_pl(raw_d), None)
+
+    return days, windows
+
+
 def _assess_data_credibility(
     *,
     user: UserDB,
@@ -308,6 +353,7 @@ def _assess_data_credibility(
     availability: dict[str, Any],
     team_days: list[str],
     locations_list: list[dict[str, Any]],
+    plan_team_days: Optional[list[str]] = None,
 ) -> tuple[list[dict[str, str]], list[str], str]:
     """Identify missing data (never treated as 0), small samples, and contradictions."""
     data_gaps: list[dict[str, str]] = []
@@ -409,9 +455,14 @@ def _assess_data_credibility(
                 f"Samoocena rzutu za 3 ({self_3pt}/10) odbiega od aktualnej skuteczności meczowej ({game_3p_pct}% z {game_3pa} prób) — plan traktuje dane meczowe jako bardziej wiarygodne."
             )
 
-    if not team_days and not upcoming_games:
+    has_plan_team = bool(plan_team_days)
+    if not team_days and not has_plan_team and not upcoming_games:
         warnings.append(
             "Brak wpisanych treningów drużynowych i nadchodzących meczów — jeśli trenujesz w klubie, dodaj je w konfiguracji Sportu i Mecze, aby uniknąć nakładania obciążeń."
+        )
+    elif not team_days and has_plan_team:
+        warnings.append(
+            f"Treningi drużynowe uwzględniono z harmonogramu planu ({', '.join(plan_team_days or [])}), natomiast zewnętrzny kalendarz klubowy (Sport → Boisko) jest pusty."
         )
 
     # Overall confidence
@@ -496,6 +547,8 @@ def _build_data_sources(
     team_schedule: dict[str, Any],
     locations_list: list[dict[str, Any]],
     conditions: list[str],
+    plan_team_days: Optional[list[str]] = None,
+    plan_team_windows: Optional[dict[str, dict[str, str]]] = None,
 ) -> list[dict[str, Any]]:
     """Build explicit provenance items for every input domain used by the plan."""
     position = bball_profile.get("primary_position") or user.basketball_position
@@ -516,14 +569,26 @@ def _build_data_sources(
         else f"Automatyczny dobór (do 3 dni, {min(dur_val, 55) if age_capped else dur_val} min domyślnie)"
     )
 
-    team_value = (
-        ", ".join(
+    plan_t_days = [d for d in (_normalize_weekday_pl(x) for x in (plan_team_days or [])) if d]
+    plan_t_wins = plan_team_windows or {}
+    if team_norm:
+        team_value = ", ".join(
             f"{d}" + (f" ({team_windows[d]['start']}–{team_windows[d]['end']})" if isinstance(team_windows.get(d), dict) and team_windows[d].get("start") else "")
             for d in team_norm
         )
-        if team_norm
-        else "Brak wpisanych treningów drużynowych"
-    )
+        team_source = "Sport → Boisko (harmonogram drużynowy)"
+        team_fallback = False
+    elif plan_t_days:
+        team_value = "W planie: " + ", ".join(
+            f"{d}" + (f" ({plan_t_wins[d]['start']}–{plan_t_wins[d]['end']})" if isinstance(plan_t_wins.get(d), dict) and plan_t_wins[d].get("start") else "")
+            for d in plan_t_days
+        )
+        team_source = "Plan → Plan sportowy (zapisane w harmonogramie planu; kalendarz Sport → Boisko pusty)"
+        team_fallback = False
+    else:
+        team_value = "Brak wpisanych treningów drużynowych"
+        team_source = "Brak danych klubowych"
+        team_fallback = True
 
     rec_status = recovery.get("status")
     rec_score = recovery.get("readiness_score")
@@ -552,8 +617,8 @@ def _build_data_sources(
             "key": "team_schedule",
             "label": "Treningi drużynowe",
             "value": team_value,
-            "source": "Sport → Boisko (harmonogram drużynowy)" if team_norm else "Brak danych klubowych",
-            "is_fallback": not bool(team_norm),
+            "source": team_source,
+            "is_fallback": team_fallback,
         },
         {
             "key": "conditions",
@@ -1086,21 +1151,21 @@ def _session_time_budget(target_minutes: int, *, is_micro: bool = False) -> dict
     """Split target session duration into warmup, drill budget, and cooldown."""
     target = max(10, int(target_minutes))
     if is_micro:
-        warmup = 1
-        cooldown = 1
+        warmup = 1 if target >= 12 else 0
+        cooldown = 1 if target >= 12 else 0
     elif target <= 20:
         warmup = 2
         cooldown = 1
     elif target <= 35:
-        warmup = 5
+        warmup = 4
         cooldown = 3
     elif target <= 50:
-        warmup = 6
+        warmup = 5
         cooldown = 4
     else:
-        warmup = 8
-        cooldown = 5
-    drill_budget = max(6, target - warmup - cooldown)
+        warmup = 7
+        cooldown = 4
+    drill_budget = max(4, target - warmup - cooldown)
     return {
         "target_minutes": target,
         "warmup_minutes": warmup,
@@ -1222,6 +1287,7 @@ def _pick_drills_for_skill(
     exclude_ids: Optional[set[str]] = None,
     participants_count: int = 1,
     selection_reason: str = "",
+    prefer_longer: bool = False,
 ) -> list[dict[str, Any]]:
     """Select concrete canonical drills matching skill categories, training condition, and participant count."""
     norm_key = _normalize_skill_key(skill_key) or skill_key
@@ -1247,7 +1313,15 @@ def _pick_drills_for_skill(
         "harder": {LEVEL_ADVANCED: 0, LEVEL_INTERMEDIATE: 1, LEVEL_BEGINNER: 2},
     }.get(difficulty_bias, {LEVEL_INTERMEDIATE: 0, LEVEL_BEGINNER: 1, LEVEL_ADVANCED: 2})
 
-    pool.sort(key=lambda d: (level_order.get(d.get("level", LEVEL_INTERMEDIATE), 1), str(d.get("id") or "")))
+    if prefer_longer:
+        pool.sort(key=lambda d: (
+            0 if _estimate_drill_duration_minutes(d)[0] >= 5 else 1,
+            level_order.get(d.get("level", LEVEL_INTERMEDIATE), 1),
+            -_estimate_drill_duration_minutes(d)[0],
+            str(d.get("id") or ""),
+        ))
+    else:
+        pool.sort(key=lambda d: (level_order.get(d.get("level", LEVEL_INTERMEDIATE), 1), str(d.get("id") or "")))
     return [
         _format_drill_entry(
             d,
@@ -1317,11 +1391,31 @@ def _select_session_drills(
     is_micro: bool = False,
     is_pre_game: bool = False,
     priority_scores: Optional[dict[str, int]] = None,
+    hard_max_minutes: Optional[int] = None,
+    max_drills_override: Optional[int] = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Dynamically select drills weighted by priority ratings to fit the session time budget."""
-    budget = _session_time_budget(target_minutes, is_micro=is_micro)
-    drill_budget = budget["drill_budget_minutes"]
-    transition_per_drill = 1.0 if target_minutes <= 25 else 1.5
+    """Dynamically select drills weighted by priority ratings to fit strictly within the session time window."""
+    hard_cap = max(10, int(hard_max_minutes if hard_max_minutes is not None else target_minutes))
+    effective_target = min(int(target_minutes), hard_cap)
+    budget = _session_time_budget(effective_target, is_micro=is_micro)
+    transition_per_drill = 1.0 if effective_target <= 25 else 1.5
+
+    if max_drills_override is not None:
+        max_drills = max(1, int(max_drills_override))
+    elif is_micro:
+        max_drills = 2
+    elif is_pre_game:
+        max_drills = 3
+    elif effective_target <= 25:
+        max_drills = 2
+    elif effective_target <= 40:
+        max_drills = 4
+    elif effective_target <= 55:
+        max_drills = 6
+    else:
+        max_drills = 7
+
+    comfort_fill_target = int(round(effective_target * 0.85))
 
     if is_pre_game:
         eligible_skills = [s for s in ranked_skills if s in {"free_throw", "three_point", "midrange", "pullup"}]
@@ -1337,16 +1431,23 @@ def _select_session_drills(
     selected: list[dict[str, Any]] = []
     selected_ids: set[str] = set()
     drills_minutes = 0
+    warmup_min = budget["warmup_minutes"]
+    cooldown_min = budget["cooldown_minutes"]
 
     def _can_fit(candidate: dict[str, Any], allow_empty_force: bool) -> bool:
+        if len(selected) >= max_drills:
+            return False
         est = int(candidate["estimated_duration_minutes"])
         next_count = len(selected) + 1
         next_trans = int(round(max(0, next_count - 1) * transition_per_drill))
-        if allow_empty_force and not selected:
+        total_with_cand = warmup_min + drills_minutes + est + next_trans + cooldown_min
+        if total_with_cand <= hard_cap:
             return True
-        return (drills_minutes + est + next_trans) <= (drill_budget + 2)
+        if allow_empty_force and not selected and est <= hard_cap:
+            return True
+        return False
 
-    # Pass 1: Cover top 3 priorities first; Pass 2: Extra volume on primary/top-2 priorities; Pass 3: Remaining skills
+    # Pass 1: Cover top 3 priorities first; Pass 2: Deepen top 2 priorities; Pass 3: Remaining skills within cap
     pass_schedules = (
         [rotated_skills]
         if is_micro
@@ -1357,11 +1458,17 @@ def _select_session_drills(
     bias_label = {"easier": "początkujący / oszczędzający", "harder": "zaawansowany", "standard": "średniozaawansowany"}.get(eff_bias, "standardowy")
 
     for pass_idx, pass_skills in enumerate(pass_schedules):
+        if len(selected) >= max_drills:
+            break
+        cur_trans = int(round(max(0, len(selected) - 1) * transition_per_drill))
+        if pass_idx >= 1 and (warmup_min + drills_minutes + cur_trans + cooldown_min) >= comfort_fill_target:
+            break
         added_in_pass = False
         for sk in pass_skills:
-            if is_micro and len(selected) >= 2:
+            if len(selected) >= max_drills:
                 break
-            if is_pre_game and len(selected) >= 3:
+            cur_trans = int(round(max(0, len(selected) - 1) * transition_per_drill))
+            if pass_idx >= 1 and (warmup_min + drills_minutes + cur_trans + cooldown_min) >= comfort_fill_target:
                 break
             sk_label = (_SKILL_META.get(sk) or {}).get("label") or sk
             sk_score = scores_map.get(sk)
@@ -1378,6 +1485,7 @@ def _select_session_drills(
                 exclude_ids=used_drill_ids | selected_ids,
                 participants_count=participants_count,
                 selection_reason=sel_reason,
+                prefer_longer=(effective_target >= 45 and not is_micro and not is_pre_game),
             )
             if not candidates and pass_idx == 0 and not selected:
                 candidates = _pick_drills_for_skill(
@@ -1389,6 +1497,7 @@ def _select_session_drills(
                     exclude_ids=selected_ids,
                     participants_count=participants_count,
                     selection_reason=sel_reason,
+                    prefer_longer=(effective_target >= 45 and not is_micro and not is_pre_game),
                 )
 
             picked_for_skill = None
@@ -1405,18 +1514,25 @@ def _select_session_drills(
             break
 
     transitions_minutes = int(round(max(0, len(selected) - 1) * transition_per_drill))
-    total_estimated = (
-        budget["warmup_minutes"] + drills_minutes + transitions_minutes + budget["cooldown_minutes"]
-        if selected
-        else 0
-    )
+    if selected:
+        # Ensure warmup + drills + transitions + cooldown NEVER exceeds hard_cap
+        remaining_for_wrap = max(0, hard_cap - drills_minutes - transitions_minutes)
+        if (warmup_min + cooldown_min) > remaining_for_wrap:
+            warmup_min = min(warmup_min, max(0, remaining_for_wrap - min(cooldown_min, remaining_for_wrap // 2)))
+            cooldown_min = min(cooldown_min, max(0, remaining_for_wrap - warmup_min))
+        total_estimated = warmup_min + drills_minutes + transitions_minutes + cooldown_min
+    else:
+        warmup_min = 0
+        cooldown_min = 0
+        total_estimated = 0
+
     time_breakdown = {
-        "warmup_minutes": budget["warmup_minutes"] if selected else 0,
+        "warmup_minutes": warmup_min,
         "drills_minutes": drills_minutes,
         "transitions_minutes": transitions_minutes,
-        "cooldown_minutes": budget["cooldown_minutes"] if selected else 0,
+        "cooldown_minutes": cooldown_min,
         "total_estimated_minutes": total_estimated,
-        "target_minutes": budget["target_minutes"],
+        "target_minutes": hard_cap,
         "is_estimate": True,
     }
     return selected, time_breakdown
@@ -1796,19 +1912,26 @@ def _build_weekly_schedule(
                     part_count = act.get("participants_count") or normalized_day_participants.get(day) or 1
                     base_dur = dur_override or session_dur
                     same_day_team = is_team or has_explicit_team_in_day
-                    if same_day_team and dur_override is None:
-                        base_dur = min(base_dur, 35)
-                    target_dur = max(15, int(round(base_dur * volume_multiplier))) if (constraint != "none" or volume_multiplier < 1.0) else base_dur
+                    same_day_five = any(a["mode"] == "five_on_five" for a in custom_list)
+                    hard_cap = dur_override or base_dur
+                    eff_dur = min(base_dur, 35) if (same_day_team and dur_override is None) else base_dur
+                    if same_day_team or same_day_five:
+                        eff_dur = min(hard_cap, max(20, int(round(eff_dur * 0.75))))
+                    target_dur = max(15, int(round(eff_dur * volume_multiplier))) if (constraint != "none" or volume_multiplier < 1.0) else eff_dur
+                    target_dur = min(target_dur, hard_cap)
+                    eff_bias = ("standard" if difficulty_bias == "harder" else difficulty_bias) if (same_day_team or same_day_five) else difficulty_bias
                     drills, time_breakdown = _select_session_drills(
                         ranked_skills=skill_cycle,
                         primary_idx=skill_idx,
                         target_minutes=target_dur,
                         day_cond=day_cond,
                         catalog=catalog,
-                        difficulty_bias=difficulty_bias,
+                        difficulty_bias=eff_bias,
                         used_drill_ids=used_drill_ids,
                         participants_count=part_count,
                         priority_scores=priority_scores,
+                        hard_max_minutes=hard_cap,
+                        max_drills_override=3 if (same_day_team or same_day_five) else None,
                     )
                     skill_idx += 1
                     for d in drills:
@@ -1819,10 +1942,10 @@ def _build_weekly_schedule(
                         "title": custom_title or f"Sesja indywidualna: {_SKILL_META[primary_skill]['label']}",
                         "location_type": day_cond,
                         "time_window": win,
-                        "duration_minutes": time_breakdown["total_estimated_minutes"] if drills else target_dur,
+                        "duration_minutes": time_breakdown["total_estimated_minutes"] if drills else 0,
                         "time_breakdown": time_breakdown,
                         "participants_count": part_count,
-                        "team_practice_window": team_windows.get(day) if is_team else None,
+                        "team_practice_window": resolved_team_win or (team_windows.get(day) if is_team else None),
                         "drills": drills,
                         "notes": (
                             f"Brak pasujących drillów dla warunków: {day_cond} i liczby osób: {part_count}. Zmień lokalizację, liczbę osób lub dodaj własny drill w bibliotece."
@@ -1830,7 +1953,12 @@ def _build_weekly_schedule(
                             else (
                                 "Objętość zmniejszona automatycznie z uwagi na aktualną regenerację."
                                 if constraint != "none"
-                                else f"Warunki: {day_cond}. Szacowany czas obejmuje rozgrzewkę ({time_breakdown['warmup_minutes']} min), drille ({time_breakdown['drills_minutes']} min), przejścia ({time_breakdown['transitions_minutes']} min) i zakończenie ({time_breakdown['cooldown_minutes']} min)."
+                                else (
+                                    f"Objętość ograniczona z uwagi na sąsiadujący trening drużynowy lub sparing tego samego dnia (okno {hard_cap} min). "
+                                    f"Szacowany czas: rozgrzewka ({time_breakdown['warmup_minutes']} min) + drille ({time_breakdown['drills_minutes']} min) + przejścia ({time_breakdown['transitions_minutes']} min) + zakończenie ({time_breakdown['cooldown_minutes']} min) = {time_breakdown['total_estimated_minutes']} min."
+                                    if (same_day_team or same_day_five)
+                                    else f"Warunki: {day_cond}. Szacowany czas obejmuje rozgrzewkę ({time_breakdown['warmup_minutes']} min), drille ({time_breakdown['drills_minutes']} min), przejścia ({time_breakdown['transitions_minutes']} min) i zakończenie ({time_breakdown['cooldown_minutes']} min)."
+                                )
                             )
                         ),
                     })
@@ -2065,10 +2193,12 @@ def _build_weekly_schedule(
                 target_minutes=target_dur,
                 day_cond=day_cond,
                 catalog=catalog,
-                difficulty_bias=difficulty_bias,
+                difficulty_bias=("standard" if (is_team and difficulty_bias == "harder") else difficulty_bias),
                 used_drill_ids=used_drill_ids,
                 participants_count=part_count,
                 priority_scores=priority_scores,
+                hard_max_minutes=base_dur,
+                max_drills_override=3 if is_team else None,
             )
             skill_idx += 1
             for d in drills:
@@ -2195,6 +2325,10 @@ def generate_basketball_development_plan(
     team_schedule = user.get_dict("sport_training_schedule_json")
     locations_list = user.get_list("training_locations_json")
     conditions = _detect_available_conditions(user, preferred_locations)
+    plan_team_days, _ = _extract_plan_team_days(
+        day_activities=day_activities,
+        day_modes=day_modes,
+    )
 
     data_gaps, reliability_warnings, confidence = _assess_data_credibility(
         user=user,
@@ -2205,6 +2339,7 @@ def generate_basketball_development_plan(
         availability=availability,
         team_days=team_days,
         locations_list=locations_list,
+        plan_team_days=plan_team_days,
     )
 
     catalog = list_basketball_drills()
@@ -2288,6 +2423,11 @@ def generate_basketball_development_plan(
         has_availability=bool(availability.get("days")),
         has_recovery=recovery.get("status") != "insufficient_data",
     )
+    plan_team_days_sched, plan_team_windows_sched = _extract_plan_team_days(
+        day_activities=day_activities,
+        weekly_schedule=weekly_schedule,
+        day_modes=day_modes,
+    )
     data_sources = _build_data_sources(
         user=user,
         bball_profile=bball_profile,
@@ -2299,6 +2439,8 @@ def generate_basketball_development_plan(
         team_schedule=team_schedule,
         locations_list=locations_list,
         conditions=conditions,
+        plan_team_days=plan_team_days_sched,
+        plan_team_windows=plan_team_windows_sched,
     )
     serialized_day_activities: dict[str, list[dict[str, Any]]] = {}
     if isinstance(day_activities, dict):
@@ -2800,22 +2942,6 @@ def build_wizard_context(
         ).all()
     )
 
-    data_gaps, reliability_warnings, confidence = _assess_data_credibility(
-        user=user,
-        bball_profile=bball_profile,
-        analytics=analytics,
-        recovery=recovery,
-        upcoming_games=upcoming_games,
-        availability=availability,
-        team_days=team_days,
-        locations_list=locations_list,
-    )
-    latest_assessment = session.exec(
-        select(AssessmentDB)
-        .where(AssessmentDB.user_id == user.id)
-        .where(AssessmentDB.status == "completed")
-        .order_by(AssessmentDB.assessment_date.desc(), AssessmentDB.assessment_version.desc())
-    ).first()
     active_plan_row = session.exec(
         select(BasketballDevelopmentPlanDB)
         .where(BasketballDevelopmentPlanDB.user_id == user.id)
@@ -2824,6 +2950,7 @@ def build_wizard_context(
     ).first()
     saved_manual_ratings: dict[str, int] = {}
     saved_day_participants: dict[str, int] = {}
+    saved_plan: dict[str, Any] = {}
     if active_plan_row is not None:
         saved_plan = _safe_json_loads(active_plan_row.plan_json, {})
         saved_day_participants = _normalize_day_participants(saved_plan.get("day_participants"))
@@ -2839,6 +2966,29 @@ def build_wizard_context(
                 val = item.get("user_priority")
                 if nk and isinstance(val, (int, float)):
                     saved_manual_ratings[nk] = max(1, min(10, int(round(val))))
+
+    wiz_plan_team_days, wiz_plan_team_windows = _extract_plan_team_days(
+        day_activities=saved_plan.get("day_activities") if isinstance(saved_plan, dict) else None,
+        weekly_schedule=saved_plan.get("weekly_schedule") if isinstance(saved_plan, dict) else None,
+        day_modes=saved_plan.get("day_modes") if isinstance(saved_plan, dict) else None,
+    )
+    data_gaps, reliability_warnings, confidence = _assess_data_credibility(
+        user=user,
+        bball_profile=bball_profile,
+        analytics=analytics,
+        recovery=recovery,
+        upcoming_games=upcoming_games,
+        availability=availability,
+        team_days=team_days,
+        locations_list=locations_list,
+        plan_team_days=wiz_plan_team_days,
+    )
+    latest_assessment = session.exec(
+        select(AssessmentDB)
+        .where(AssessmentDB.user_id == user.id)
+        .where(AssessmentDB.status == "completed")
+        .order_by(AssessmentDB.assessment_date.desc(), AssessmentDB.assessment_version.desc())
+    ).first()
 
     priority_profile, proposed_priorities = _evaluate_priority_profile(
         user=user,
@@ -2880,6 +3030,8 @@ def build_wizard_context(
         team_schedule=team_schedule,
         locations_list=locations_list,
         conditions=conditions,
+        plan_team_days=wiz_plan_team_days,
+        plan_team_windows=wiz_plan_team_windows,
     )
     return {
         "configuration_summary": {
@@ -3032,6 +3184,11 @@ def build_basketball_plan_diagnostic_export(
     if not (bball_profile.get("primary_position") or user.basketball_position):
         missing_inputs.append("basketball_position (current_user_profile)")
 
+    plan_team_days, plan_team_windows = _extract_plan_team_days(
+        day_activities=reconciled_plan.get("day_activities") if isinstance(reconciled_plan.get("day_activities"), dict) else None,
+        weekly_schedule=weekly_schedule,
+        day_modes=reconciled_plan.get("day_modes") if isinstance(reconciled_plan.get("day_modes"), dict) else None,
+    )
     generator_inputs = {
         "saved_in_plan": {
             "data_origin": "saved_in_plan",
@@ -3039,6 +3196,8 @@ def build_basketball_plan_diagnostic_export(
             "day_modes": reconciled_plan.get("day_modes") if isinstance(reconciled_plan.get("day_modes"), dict) else None,
             "day_activities": reconciled_plan.get("day_activities") if isinstance(reconciled_plan.get("day_activities"), dict) else None,
             "day_participants": reconciled_plan.get("day_participants") if isinstance(reconciled_plan.get("day_participants"), dict) else None,
+            "team_training_days_in_plan": plan_team_days or None,
+            "team_training_windows_in_plan": plan_team_windows or None,
             "user_priority_overrides": reconciled_plan.get("user_priority_overrides") if isinstance(reconciled_plan.get("user_priority_overrides"), dict) else None,
             "recovery_snapshot": reconciled_plan.get("recovery_snapshot") if isinstance(reconciled_plan.get("recovery_snapshot"), dict) else None,
             "data_sources": reconciled_plan.get("data_sources") if isinstance(reconciled_plan.get("data_sources"), list) else None,
@@ -3262,7 +3421,7 @@ def build_basketball_plan_diagnostic_export(
         else:
             cov_status = "low_priority_not_scheduled"
             cov_reason = (
-                "Priorytet poniżej progu aktywnej puli (>= 6) lub poza top 3 — pominięty na rzecz wyższych priorytetów."
+                "Niższy priorytet — nie trafił do bieżącego tygodnia (może być rotowany w kolejnych tygodniach cyklu bez zwiększania objętości)."
                 if eff is not None
                 else "Brak zapisanej wartości priorytetu w starszym planie."
             )
