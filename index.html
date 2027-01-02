@@ -44132,6 +44132,14 @@
             : (isActive ? '<span class="rounded-full px-2 py-0.5 text-[10px] font-bold bg-cyan-500/20 text-cyan-300">● W trakcie</span>' : '');
           var win = dayItem.time_window;
           var timeLabel = (win && win.start && win.end) ? (win.start + '–' + win.end + ' · ') : '';
+          var isMicro = dayItem.activity_type === 'pre_post_practice_micro' || dayItem.is_micro_practice;
+          var microBadge = isMicro
+            ? '<span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" style="background:rgba(124,58,237,.16);color:#ddd6fe;">Mikropraca ≤15 min</span>'
+            : '';
+          var tb = dayItem.time_breakdown;
+          var tbLine = (tb && drillsList.length)
+            ? '<p class="text-[10px] text-gray-400">Czas: rozgrzewka ' + _basketballEscape(tb.warmup_minutes || 0) + ' min · drille ' + _basketballEscape(tb.drills_minutes || 0) + ' min · przejścia ' + _basketballEscape(tb.transitions_minutes || 0) + ' min · zakończenie ' + _basketballEscape(tb.cooldown_minutes || 0) + ' min = <strong class="text-gray-200">' + _basketballEscape(tb.total_estimated_minutes || dayItem.duration_minutes || 0) + ' min</strong></p>'
+            : '';
           var firstDrill = drillsList[0];
           var startWorkoutBtn = firstDrill
             ? '<button type="button" onclick="window.evolveStartBasketballDrill(\'' + _basketballEscape(firstDrill.drill_id) + '\', ' + actCtxAttr + ')" class="btn-neon px-3 py-1 rounded-lg text-[10px] font-bold">▶ Wykonaj trening</button>'
@@ -44168,13 +44176,14 @@
             '<div class="flex items-center gap-2 flex-wrap">' +
             '<span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style="background:' + badge.bg + ';color:' + badge.color + ';">' + _basketballEscape(badge.label) + '</span>' +
             '<span class="text-xs text-gray-200 font-semibold">' + _basketballEscape(dayItem.title) + '</span>' +
-            statusPill +
+            microBadge + statusPill +
             '</div>' +
             '<div class="flex items-center gap-2 flex-wrap">' +
             '<span class="text-[11px] text-gray-400">' + _basketballEscape(timeLabel) + (dayItem.duration_minutes ? _basketballEscape(dayItem.duration_minutes) + ' min · ' : '') + _basketballEscape(dayItem.location_type || '') + '</span>' +
             startWorkoutBtn +
             '</div></div>' +
             '<p class="text-[11px] text-gray-400">' + _basketballEscape(dayItem.notes || '') + '</p>' +
+            tbLine +
             obsHtml + drillsHtml +
             '</div>';
         }).join('');
@@ -44794,6 +44803,7 @@
     var harderVar = (canonical.harder_variant || '').trim();
     var progressionVal = scheduled.progression_rule || canonical.progression || '';
     var variantNote = (scheduled.variant_note || '').trim();
+    var selectionReason = (scheduled.selection_reason || '').trim();
 
     var instructionHtml = '';
     if (isSoloApplied && soloInstruction) {
@@ -44834,11 +44844,12 @@
       '<button type="button" onclick="closeBasketballPlanDrillDetail()" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold shrink-0">✕ Zamknij</button>' +
       '</div>';
 
-    // Goal & skills
-    if (goal || skills.length) {
+    // Goal, skills & selection rationale
+    if (goal || skills.length || selectionReason) {
       html += '<section class="rounded-2xl p-4 space-y-2" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);">' +
-        '<p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Cel ćwiczenia i rozwijane umiejętności</p>' +
+        '<p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Cel ćwiczenia i uzasadnienie doboru</p>' +
         (goal ? '<p class="text-xs text-gray-100 leading-relaxed">' + _basketballEscape(goal) + '</p>' : '') +
+        (selectionReason ? '<p class="text-[11px] text-emerald-300"><strong>Dlaczego w planie:</strong> ' + _basketballEscape(selectionReason) + '</p>' : '') +
         (skills.length ? '<div class="flex flex-wrap gap-1.5 pt-1">' + skills.map(function (sk) {
           return '<span class="rounded-full px-2 py-0.5 text-[10px]" style="background:rgba(255,255,255,.06);color:#cbd5e1;">' + _basketballEscape(sk) + '</span>';
         }).join('') + '</div>' : '') +
@@ -44949,6 +44960,7 @@
     var setsEl = document.getElementById('bballDrillEditSets');
     var repsEl = document.getElementById('bballDrillEditReps');
     var durEl = document.getElementById('bballDrillEditDuration');
+    var durChanged = durEl && String(durEl.value || '') !== String(durEl.defaultValue || '');
     if (status) { status.textContent = 'Zapisywanie zmian...'; status.className = 'text-xs text-gray-300'; }
     try {
       var data = await _basketballRequest('/app/basketball/development-plan/drill', {
@@ -44960,7 +44972,7 @@
           variant: variantEl ? variantEl.value : null,
           sets: setsEl ? setsEl.value : null,
           repetitions: repsEl ? repsEl.value : null,
-          estimated_duration_minutes: durEl ? parseInt(durEl.value, 10) : null
+          estimated_duration_minutes: durChanged ? parseInt(durEl.value, 10) : null
         })
       });
       _renderBasketballDevPlan(data.development_plan || null);

@@ -392,7 +392,8 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         detail_modal.wait_for(state="visible", timeout=10000)
         detail_modal.locator("#bballDrillSaveEditBtn").wait_for(state="visible", timeout=10000)
         detail_text = detail_modal.inner_text().upper()
-        assert "CEL ĆWICZENIA I ROZWIJANE UMIEJĘTNOŚCI" in detail_text
+        assert "CEL ĆWICZENIA I UZASADNIENIE DOBORU" in detail_text
+        assert "DLACZEGO W PLANIE:" in detail_text
         assert "INSTRUKCJA WYKONANIA KROK PO KROKU" in detail_text
         assert "POMIAR I KRYTERIUM JAKOŚCI" in detail_text
 
@@ -423,6 +424,14 @@ def test_plan_sportowy_modal_wizard_ten_priorities_and_error_preservation(browse
         detail_modal.locator("button:has-text('Zamknij')").first.click()
         detail_modal.wait_for(state="hidden", timeout=10000)
         assert page.locator("#basketballDevPlanContent").locator(f"text={new_drill_name}").first.is_visible()
+
+        # 4d. Start swapped drill in Trening directly from the schedule card
+        page.locator("#basketballDevPlanContent").locator(f"[data-bball-drill-card]:has-text('{new_drill_name}')").first.locator("button:has-text('Wykonaj w Treningu')").click()
+        exec_modal = page.locator("#evolveBasketballExecutionModal")
+        exec_modal.wait_for(state="visible", timeout=10000)
+        assert new_drill_name in exec_modal.inner_text()
+        exec_modal.locator("#bballCancelBtn").click()
+        exec_modal.wait_for(state="hidden", timeout=10000)
 
         # 5. Diagnostic export JSON & TXT buttons are visible and download valid files
         export_json_btn = page.locator("#bballDevPlanExportJsonBtn")

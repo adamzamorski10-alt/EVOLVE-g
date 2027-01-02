@@ -28,7 +28,7 @@ from app.auth.dependencies import get_current_user
 from app.database import get_session
 from app.decision_engine import training_start_allowed
 from app.decision_service import decision_for_user
-from app.models import AdaptivePlanRevisionDB, AssessmentDB, DailyLogDB, ExerciseProgressionDB, ExerciseResultDB, SportAttemptDB, TrainingSessionDB, TrainingSetResultDB, UserDB
+from app.models import AdaptivePlanRevisionDB, AssessmentDB, BasketballDevelopmentPlanDB, DailyLogDB, ExerciseProgressionDB, ExerciseResultDB, SportAttemptDB, TrainingSessionDB, TrainingSetResultDB, UserDB
 from app.plan.routes import _assessment_inputs, _fingerprint, _profile_inputs
 from app.recovery.routes import evaluate_recovery, recovery_for_date
 from app.schemas import TrainingCompleteRequest, TrainingSetResultRequest
@@ -1361,11 +1361,47 @@ def start_basketball_session(
             detail=f"Masz już aktywną sesję koszykarską ({active_drill.get('name') or 'drill'}) — zakończ ją przed rozpoczęciem kolejnego drilla.",
         )
 
+    drill_snapshot = dict(drill)
+    if payload.development_plan_id and payload.scheduled_activity_id:
+        dev_plan_row = session.exec(
+            select(BasketballDevelopmentPlanDB)
+            .where(BasketballDevelopmentPlanDB.id == payload.development_plan_id)
+            .where(BasketballDevelopmentPlanDB.user_id == user.id)
+        ).first()
+        if dev_plan_row and dev_plan_row.plan_json:
+            try:
+                plan_data = json.loads(dev_plan_row.plan_json)
+            except (TypeError, ValueError):
+                plan_data = {}
+            for act in (plan_data.get("weekly_schedule") or []):
+                if isinstance(act, dict) and str(act.get("activity_id") or "") == str(payload.scheduled_activity_id):
+                    matched_drill = next(
+                        (
+                            pd for pd in (act.get("drills") or [])
+                            if isinstance(pd, dict) and str(pd.get("drill_id") or "") == drill["id"]
+                        ),
+                        None,
+                    )
+                    if matched_drill:
+                        for field in (
+                            "sets",
+                            "repetitions",
+                            "duration",
+                            "estimated_duration_minutes",
+                            "target_criteria",
+                            "variant_note",
+                            "participant_variant_applied",
+                            "selected_difficulty_variant",
+                        ):
+                            if matched_drill.get(field) is not None:
+                                drill_snapshot[field] = matched_drill[field]
+                    break
+
     snapshot = {
         "session_type": "basketball",
         "session_date": target_date.isoformat(),
         "day_label": _DAY_LABELS[target_date.weekday()],
-        "drill": drill,
+        "drill": drill_snapshot,
         "exercises": [],
     }
     if payload.scheduled_activity_id or payload.development_plan_id:

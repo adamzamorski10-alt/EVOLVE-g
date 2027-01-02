@@ -2014,3 +2014,98 @@ def test_tuesday_pre_post_micro_without_profile_team_days_infers_team_practice()
     assert micro_act["duration_minutes"] <= 15
     assert micro_act["time_breakdown"]["target_minutes"] <= 15
     assert micro_act["time_window"]["start"] >= "20:30" or micro_act["time_window"]["end"] <= "19:30"
+    assert micro_act.get("is_micro_practice") is True
+
+
+def test_quality_level_team_load_selection_reason_and_trening_sync():
+    """Verify level-aware selection, same-day team load cap, time breakdown consistency, and Trening sync after drill edit."""
+    user_id, headers = _seed_user(
+        position="PG",
+        availability={"days": ["Poniedziałek", "Środa"], "session_duration_minutes": 60},
+        team_days=["Poniedziałek"],
+        team_schedule={"windows": {"Poniedziałek": {"start": "18:00", "end": "19:30"}}},
+        locations=[{"name": "Hala", "equipment": ["Kosz", "Piłka do koszykówki"]}],
+    )
+    with Session(engine) as session:
+        u = session.get(UserDB, user_id)
+        u.age = 22
+        u.training_experience = "beginner"
+        session.add(u)
+        session.commit()
+
+    gen_res = client.post(
+        "/app/basketball/development-plan/generate",
+        headers=headers,
+        json={
+            "priority_ratings": {
+                "three_point": 10,
+                "ball_handling": 9,
+                "finishing": 8,
+            },
+            "day_activities": {
+                "Poniedziałek": [
+                    {"mode": "team_practice", "start": "18:00", "end": "19:30"},
+                    {"mode": "individual", "start": "16:30", "end": "17:30"},
+                ],
+                "Środa": [
+                    {"mode": "individual", "start": "17:00", "end": "18:00"},
+                ],
+            },
+        },
+    )
+    assert gen_res.status_code == 200
+    dev_plan = gen_res.json()["development_plan"]
+    sched = dev_plan["plan"]["weekly_schedule"]
+
+    wed = next(a for a in sched if a["day"] == "Środa")
+    assert wed["drills"], "Wednesday should have drills"
+    tb = wed["time_breakdown"]
+    assert (
+        tb["warmup_minutes"] + tb["drills_minutes"] + tb["transitions_minutes"] + tb["cooldown_minutes"]
+        == tb["total_estimated_minutes"]
+        == wed["duration_minutes"]
+    )
+    for d in wed["drills"]:
+        assert d.get("selection_reason"), "Each drill must include selection_reason"
+        assert d.get("target_criteria"), "Each drill must include target_criteria"
+
+    # Edit sets on first Wednesday drill without manually specifying duration -> auto re-estimate & Trening sync
+    target_drill = wed["drills"][0]
+    patch_res = client.patch(
+        "/app/basketball/development-plan/drill",
+        headers=headers,
+        json={
+            "activity_id": wed["activity_id"],
+            "drill_index": 0,
+            "drill_id": target_drill["drill_id"],
+            "sets": "8 serii",
+            "repetitions": "10 rzutów",
+        },
+    )
+    assert patch_res.status_code == 200
+    patched_wed = next(
+        a for a in patch_res.json()["development_plan"]["plan"]["weekly_schedule"]
+        if a["activity_id"] == wed["activity_id"]
+    )
+    edited_drill = patched_wed["drills"][0]
+    assert edited_drill["sets"] == "8 serii"
+    assert edited_drill["repetitions"] == "10 rzutów"
+    assert edited_drill["estimated_duration_minutes"] >= target_drill["estimated_duration_minutes"]
+
+    # Starting the drill in Trening must carry the edited sets/reps/duration into planned_snapshot
+    start_res = client.post(
+        "/app/training/sessions/basketball/start",
+        headers=headers,
+        json={
+            "drill_id": edited_drill["drill_id"],
+            "development_plan_id": dev_plan["id"],
+            "scheduled_activity_id": wed["activity_id"],
+            "scheduled_day": wed["day"],
+            "scheduled_title": wed["title"],
+        },
+    )
+    assert start_res.status_code == 200
+    planned_drill = start_res.json()["session"]["planned"]["drill"]
+    assert planned_drill["sets"] == "8 serii"
+    assert planned_drill["repetitions"] == "10 rzutów"
+    assert planned_drill["duration"] == edited_drill["duration"]
